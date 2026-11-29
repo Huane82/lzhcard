@@ -1358,9 +1358,11 @@ async function updateLeaderboardSeasonBannerUI() {
     if (!badgeEl && !schedEl) return;
 
     let season = null;
-    const workerBase = (typeof window !== 'undefined' && typeof window.SHARED_BACKEND_URL === 'string' && window.SHARED_BACKEND_URL)
-        ? window.SHARED_BACKEND_URL.replace(/\/+$/, '')
-        : 'https://lzhcard.tomlin980415.workers.dev';
+    const workerBase = (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE)
+        ? window.LZH_API_BASE.replace(/\/+$/, '')
+        : ((typeof window !== 'undefined' && typeof window.SHARED_BACKEND_URL === 'string' && window.SHARED_BACKEND_URL)
+            ? window.SHARED_BACKEND_URL.replace(/\/+$/, '')
+            : 'https://lzhcard-server.tailee5605.ts.net');
 
     try {
         const res = await fetch(`${workerBase}/season/status`);

@@ -2,8 +2,10 @@
  * LZHCard - AI 萬能多語系解析模組 (AI Core Engine - 雲端會員配額 & 班級共享通道)
  */
 
-// 🌐 Cloudflare Worker 共用後端中繼站網址
-const SHARED_BACKEND_URL = "https://lzhcard.tomlin980415.workers.dev";
+// 🌐 自建 Ubuntu 伺服器（Tailscale Funnel HTTPS）共用後端網址
+const SHARED_BACKEND_URL = (typeof window !== 'undefined' && window.LZH_API_BASE)
+    ? window.LZH_API_BASE
+    : "https://lzhcard-server.tailee5605.ts.net";
 
 try {
     localStorage.removeItem('lzhcard_groq_key_v1');

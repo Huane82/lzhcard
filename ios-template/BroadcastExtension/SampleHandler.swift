@@ -15,7 +15,7 @@ private struct TranslationRuntimeConfig {
     var model: String = "apple_translation"
     var sourceLang: String = "en"
     var targetLang: String = "zh-Hant"
-    var workerBaseUrl: String = "https://lzhcard.tomlin980415.workers.dev"
+    var workerBaseUrl: String = "https://lzhcard-server.tailee5605.ts.net"
     var authToken: String = ""
     var regionMode: String = "auto"
     var regionX: Double = 0.12

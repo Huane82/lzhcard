@@ -1630,9 +1630,11 @@ async function purchaseStoreDeck(deckId) {
         } catch (e) {}
     }
 
-    const backendUrl = typeof SHARED_BACKEND_URL !== 'undefined'
-        ? SHARED_BACKEND_URL
-        : 'https://lzhcard.tomlin980415.workers.dev';
+    const backendUrl = (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE)
+        ? window.LZH_API_BASE
+        : (typeof SHARED_BACKEND_URL !== 'undefined'
+            ? SHARED_BACKEND_URL
+            : 'https://lzhcard-server.tailee5605.ts.net');
 
     const isAdminAccount = Boolean(window.userData && (window.userData.role === 'admin' || window.userData.isAdmin === true));
     const confirmMsg = isAdminAccount

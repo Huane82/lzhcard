@@ -24,9 +24,11 @@
     const STORAGE_IOS_BALL_VISIBLE_KEY = 'lzhcard_ios_inapp_ball_visible';
     const IDB_DICT_KEY = 'lzhcard_ft_trilingual_dict_v1';
     const SESSION_DICT_KEY = 'lzhcard_ft_trilingual_session_v1';
-    const SHARED_WORKER_BASE = (typeof global.SHARED_BACKEND_URL === 'string' && global.SHARED_BACKEND_URL)
-        ? global.SHARED_BACKEND_URL.replace(/\/+$/, '')
-        : 'https://lzhcard.tomlin980415.workers.dev';
+    const SHARED_WORKER_BASE = (typeof global.LZH_API_BASE === 'string' && global.LZH_API_BASE)
+        ? global.LZH_API_BASE.replace(/\/+$/, '')
+        : ((typeof global.SHARED_BACKEND_URL === 'string' && global.SHARED_BACKEND_URL)
+            ? global.SHARED_BACKEND_URL.replace(/\/+$/, '')
+            : 'https://lzhcard-server.tailee5605.ts.net');
 
     let cachedEnvInsets = null;
     function getEffectiveSafeInsets() {

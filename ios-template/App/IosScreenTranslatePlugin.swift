@@ -115,7 +115,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         "model": "apple_translation",
         "sourceLang": "en",
         "targetLang": "zh-Hant",
-        "workerBaseUrl": "https://lzhcard.tomlin980415.workers.dev",
+        "workerBaseUrl": "https://lzhcard-server.tailee5605.ts.net",
         "authToken": "",
         "regionMode": "auto",
         "region": [
@@ -1222,7 +1222,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         let model = call.getString("model") ?? (engine == "apple_offline" ? "apple_translation" : "gemini-2.0-flash")
         let sourceLang = call.getString("sourceLang") ?? "en"
         let targetLang = call.getString("targetLang") ?? "zh-Hant"
-        let workerBaseUrl = call.getString("workerBaseUrl") ?? "https://lzhcard.tomlin980415.workers.dev"
+        let workerBaseUrl = call.getString("workerBaseUrl") ?? "https://lzhcard-server.tailee5605.ts.net"
         let authToken = call.getString("authToken") ?? ""
         let regionMode = call.getString("regionMode") ?? "auto"
         let portraitRegionMode = call.getString("portraitRegionMode") ?? regionMode
@@ -2175,7 +2175,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
 
     private func translateViaCloudFallback(_ sourceText: String) {
         let cfg = currentConfigDictionary()
-        let workerUrl = ((cfg["workerBaseUrl"] as? String) ?? "https://lzhcard.tomlin980415.workers.dev").trimmingCharacters(in: .whitespacesAndNewlines)
+        let workerUrl = ((cfg["workerBaseUrl"] as? String) ?? "https://lzhcard-server.tailee5605.ts.net").trimmingCharacters(in: .whitespacesAndNewlines)
         let authToken = ((cfg["authToken"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let sourceLang = (cfg["sourceLang"] as? String) ?? "auto"
 

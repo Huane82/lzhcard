@@ -6,7 +6,9 @@
 (function (global) {
     'use strict';
 
-    const DEFAULT_WORKER_BASE = 'https://lzhcard.tomlin980415.workers.dev';
+    const DEFAULT_WORKER_BASE = (typeof global.LZH_API_BASE === 'string' && global.LZH_API_BASE)
+        ? global.LZH_API_BASE.replace(/\/+$/, '')
+        : 'https://lzhcard-server.tailee5605.ts.net';
     const RANK_TIER_OPTIONS = [
         '青銅 III',
         '青銅 II',

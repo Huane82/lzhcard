@@ -618,9 +618,11 @@
         try {
             const authUser = firebase.auth().currentUser;
             const idToken = await authUser.getIdToken(false);
-            const backendUrl = (typeof global.SHARED_BACKEND_URL === 'string' && global.SHARED_BACKEND_URL)
-                ? global.SHARED_BACKEND_URL
-                : 'https://lzhcard.tomlin980415.workers.dev';
+            const backendUrl = (typeof global.LZH_API_BASE === 'string' && global.LZH_API_BASE)
+                ? global.LZH_API_BASE
+                : ((typeof global.SHARED_BACKEND_URL === 'string' && global.SHARED_BACKEND_URL)
+                    ? global.SHARED_BACKEND_URL
+                    : 'https://lzhcard-server.tailee5605.ts.net');
             const res = await fetch(`${backendUrl}/shop/buy-shield`, {
                 method: 'POST',
                 headers: {

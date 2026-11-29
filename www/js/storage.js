@@ -286,7 +286,7 @@ const StorageEngine = {
   LOCAL_OWNER_KEY: 'lzhcard_active_uid',
   LOCAL_SETTINGS_DIRTY_KEY: 'lzhcard_settings_dirty',
   LOCAL_MANIFEST_KEY: 'lzhcard_deck_manifest_v2',
-  SYNC_BEACON_URL: 'https://lzhcard.tomlin980415.workers.dev/sync/beacon',
+  SYNC_BEACON_URL: ((typeof window !== 'undefined' && window.LZH_API_BASE) ? window.LZH_API_BASE : 'https://lzhcard-server.tailee5605.ts.net') + '/sync/beacon',
   TOMBSTONE_TTL_MS: 90 * 24 * 60 * 60 * 1000,
   MAX_DECK_TOMBSTONES: 400,
   MAX_CARD_TOMBSTONES: 1200,

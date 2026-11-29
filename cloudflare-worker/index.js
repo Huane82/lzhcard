@@ -28,6 +28,7 @@ import {
 } from "./src/shopHandler.js";
 import { handleYoutubeSubtitles } from "./src/youtubeHandler.js";
 import { handleSyncBeacon } from "./src/syncHandler.js";
+import { maybeForwardToSelfHosted } from "./src/hmacProxy.js";
 
 export default {
   async fetch(request, env) {
@@ -65,6 +66,12 @@ export default {
     }
 
     try {
+      // Transition compatibility proxy: forwards signed requests to self-hosted Fastify once BACKEND_ORIGIN + WORKER_HMAC_SECRET are configured
+      const proxied = await maybeForwardToSelfHosted(request, env, pathname, corsHeaders);
+      if (proxied) {
+        return proxied;
+      }
+
       // 管理員專區路由（嚴格 Origin CORS + 雙重管理員身分驗證）
       if (pathname.endsWith("/admin/players") && request.method === "GET") {
         return await handleAdminListPlayers(request, env);

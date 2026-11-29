@@ -7,7 +7,9 @@
 
     const MEMBERSHIP_CYCLE_DAYS = 30;
     const MEMBERSHIP_CYCLE_MS = MEMBERSHIP_CYCLE_DAYS * 24 * 60 * 60 * 1000;
-    const SHARED_WORKER_BASE = 'https://lzhcard.tomlin980415.workers.dev';
+    const SHARED_WORKER_BASE = (typeof global.LZH_API_BASE === 'string' && global.LZH_API_BASE)
+        ? global.LZH_API_BASE.replace(/\/+$/, '')
+        : 'https://lzhcard-server.tailee5605.ts.net';
     const ANDROID_PACKAGE_NAME = 'com.lzhcard.app';
 
     const MANDATORY_DISCLOSURE_TEXT = 'LZHCard 核心單字卡、FSRS 記憶排程、內建題庫測驗、本地離線拍照取詞與即時字幕直譯皆永久免費；雲端 AI 解析、AI 文章／考題出題、拍照 OCR 與語境字幕精修由會員方案或班級教師方案提供雲端運算配額。';

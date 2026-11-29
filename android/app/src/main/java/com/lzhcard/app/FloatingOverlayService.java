@@ -133,7 +133,7 @@ public class FloatingOverlayService extends Service {
     public static final String KEY_VIDEO_ROI_RECT_JSON = "overlay_video_roi_rect_json";
     public static final String KEY_VIDEO_SOURCE_LANG = "overlay_video_source_lang";
 
-    private static final String WORKER_FAST_REFINE_URL = "https://lzhcard.tomlin980415.workers.dev/ai/fast-refine";
+    private static final String WORKER_FAST_REFINE_URL = "https://lzhcard-server.tailee5605.ts.net/ai/fast-refine";
     private static final String CHANNEL_ID = "lzhcard_overlay_service";
     private static final int NOTIFICATION_ID = 4901;
     private static final long SCAN_WATCHDOG_TIMEOUT_MS = 8000L;

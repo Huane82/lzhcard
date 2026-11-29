@@ -1459,9 +1459,11 @@ auth.onAuthStateChanged(async (user) => {
           if (isExpired) {
             try {
               const tok = await withAuthTimeout(user.getIdToken(false), 4000, 'getIdToken');
-              const workerBase = (typeof SHARED_BACKEND_URL === 'string' && SHARED_BACKEND_URL)
-                ? SHARED_BACKEND_URL
-                : 'https://lzhcard.tomlin980415.workers.dev';
+              const workerBase = (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE)
+                ? window.LZH_API_BASE
+                : ((typeof SHARED_BACKEND_URL === 'string' && SHARED_BACKEND_URL)
+                  ? SHARED_BACKEND_URL
+                  : 'https://lzhcard-server.tailee5605.ts.net');
               const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
               const abortTimer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
               const banStatusRes = await fetch(`${workerBase}/ban/status`, {
@@ -1654,7 +1656,20 @@ auth.onAuthStateChanged(async (user) => {
     if (typeof LZHEntitlements !== 'undefined' && typeof LZHEntitlements.notifyStateChange === 'function') {
       LZHEntitlements.notifyStateChange('auth_signed_in', { uid: user.uid, isAdmin: userIsAdmin });
     }
+    if (window.LzhApi && typeof user.getIdToken === 'function') {
+      user.getIdToken(false).then((fbTok) => {
+        if (!fbTok) return;
+        return window.LzhApi.auth.exchangeFirebase(fbTok).then(() => {
+          return window.LzhApi.realtime.connect({ electronSse: true });
+        });
+      }).catch((err) => {
+        console.warn('[LzhApi] 背景換發第一方憑證或即時連線失敗：', err && err.message ? err.message : err);
+      });
+    }
   } else {
+    if (window.LzhApi && window.LzhApi.auth) {
+      window.LzhApi.auth.logout().catch(() => {});
+    }
     if (typeof SessionGuard !== 'undefined') {
       SessionGuard.stop();
     }
