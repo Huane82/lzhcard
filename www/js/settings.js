@@ -840,7 +840,9 @@ async function unblockUserFromSettings(targetUid) {
 
 if (typeof window !== 'undefined') {
     window.updatePlatformComplianceUI = updatePlatformComplianceUI;
-    window.updateSettingsApiModeBadge = updateSettingsApiModeBadge;
+    if (typeof updateSettingsApiModeBadge === 'function') {
+        window.updateSettingsApiModeBadge = updateSettingsApiModeBadge;
+    }
     window.renderBlockedUsersSettingsList = renderBlockedUsersSettingsList;
     window.unblockUserFromSettings = unblockUserFromSettings;
 }

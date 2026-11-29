@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
@@ -15,8 +17,9 @@ import { registerAdminRoutes } from './routes/admin.js';
 import { registerAiRoutes } from './routes/ai.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerBillingRoutes } from './routes/billing.js';
+import { registerLearningRoutes } from './routes/learning.js';
 import { registerMultiplayerRoutes } from './routes/multiplayer.js';
-import { registerSocialRoutes } from './routes/social.js';
+import { publishDueScheduledAnnouncements, registerSocialRoutes } from './routes/social.js';
 import { registerStoreRoutes } from './routes/store.js';
 import { registerSyncRoutes } from './routes/sync.js';
 
@@ -203,6 +206,89 @@ export async function buildApp(deps: BuildAppDeps) {
     hub,
     authMiddleware
   });
+  await registerLearningRoutes(app, {
+    pool,
+    config,
+    authMiddleware
+  });
+
+  // Periodic scheduler for admin scheduled announcements (every 30s)
+  const annSchedulerTimer = setInterval(() => {
+    void publishDueScheduledAnnouncements(pool, hub).catch(() => {});
+  }, 30_000);
+  annSchedulerTimer.unref?.();
+  app.addHook('onClose', async () => {
+    clearInterval(annSchedulerTimer);
+  });
+
+  // Serve static frontend (www/) when mounted at /app/www (read-only volume)
+  const wwwRoot = path.resolve(process.env.WWW_ROOT || '/app/www');
+  if (fs.existsSync(path.join(wwwRoot, 'index.html'))) {
+    const MIME_TYPES: Record<string, string> = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+      '.png': 'image/png',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.gif': 'image/gif',
+      '.svg': 'image/svg+xml',
+      '.webp': 'image/webp',
+      '.ico': 'image/x-icon',
+      '.txt': 'text/plain; charset=utf-8',
+      '.woff': 'font/woff',
+      '.woff2': 'font/woff2'
+    };
+
+    const sendStaticFile = (relPath: string, reply: import('fastify').FastifyReply) => {
+      const cleanRel = relPath.replace(/^\/+/, '') || 'index.html';
+      const resolved = path.resolve(wwwRoot, cleanRel);
+      if (resolved !== wwwRoot && !resolved.startsWith(wwwRoot + path.sep)) {
+        return reply.code(403).send({ ok: false, error: 'Forbidden' });
+      }
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+        return null;
+      }
+      const ext = path.extname(resolved).toLowerCase();
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const cacheControl = ext === '.html' || cleanRel === 'sw.js' ? 'no-cache' : 'public, max-age=300';
+      reply.header('Content-Type', mime);
+      reply.header('Cache-Control', cacheControl);
+      return reply.send(fs.createReadStream(resolved));
+    };
+
+    app.get('/', async (_req, reply) => {
+      return sendStaticFile('index.html', reply) ?? reply.code(404).send({ ok: false, error: 'Not Found' });
+    });
+
+    app.setNotFoundHandler(async (req, reply) => {
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const rawPath = (req.url || '/').split('?')[0];
+        let decodedPath = rawPath;
+        try {
+          decodedPath = decodeURIComponent(rawPath);
+        } catch {
+          return reply.code(400).send({ ok: false, error: 'Bad Request' });
+        }
+        const isApiPrefix =
+          decodedPath.startsWith('/v1/') ||
+          decodedPath.startsWith('/api/') ||
+          decodedPath.startsWith('/admin/') ||
+          decodedPath.startsWith('/ai/') ||
+          decodedPath === '/ws';
+        if (!isApiPrefix) {
+          const served = sendStaticFile(decodedPath, reply);
+          if (served) return served;
+        }
+      }
+      return reply.code(404).send({
+        message: `Route ${req.method}:${req.url} not found`,
+        error: 'Not Found',
+        statusCode: 404
+      });
+    });
+  }
 
   return app;
 }

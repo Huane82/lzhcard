@@ -1660,6 +1660,9 @@ auth.onAuthStateChanged(async (user) => {
       user.getIdToken(false).then((fbTok) => {
         if (!fbTok) return;
         return window.LzhApi.auth.exchangeFirebase(fbTok).then(() => {
+          if (window.LearningStudio && typeof window.LearningStudio.syncAndRenderHome === 'function') {
+            window.LearningStudio.syncAndRenderHome({ checkOnboarding: true });
+          }
           return window.LzhApi.realtime.connect({ electronSse: true });
         });
       }).catch((err) => {

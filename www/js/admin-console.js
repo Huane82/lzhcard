@@ -35,6 +35,8 @@
     let selectedPlayer = null;
     let appealsList = [];
     let appealsLoadError = '';
+    let adminAnnouncementsList = [];
+    let isLoadingAnnouncements = false;
     let seasonState = {
         seasonNumber: 1,
         lastResetAt: 0,
@@ -199,7 +201,7 @@
     }
 
     function switchAdminTab(tab) {
-        activeTab = ['players', 'appeals', 'season'].includes(tab) ? tab : 'players';
+        activeTab = ['players', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
         selectedPlayer = null;
         renderAdminTabs();
         if (activeTab === 'players') {
@@ -211,6 +213,8 @@
             }
         } else if (activeTab === 'appeals') {
             fetchAppealsList().then(renderAdminBody);
+        } else if (activeTab === 'announcements') {
+            fetchAdminAnnouncements().then(renderAdminBody);
         } else {
             fetchSeasonState().then(renderAdminBody);
         }
@@ -221,7 +225,8 @@
         const tabs = [
             { id: 'players', elId: 'adminTabPlayersBtn' },
             { id: 'appeals', elId: 'adminTabAppealsBtn' },
-            { id: 'season', elId: 'adminTabSeasonBtn' }
+            { id: 'season', elId: 'adminTabSeasonBtn' },
+            { id: 'announcements', elId: 'adminTabAnnouncementsBtn' }
         ];
         tabs.forEach((t) => {
             const btn = document.getElementById(t.elId);
@@ -359,8 +364,118 @@
             return;
         }
 
+        if (activeTab === 'announcements') {
+            body.innerHTML = renderAdminAnnouncementsHtml();
+            bindAdminAnnouncementsEvents();
+            return;
+        }
+
         body.innerHTML = renderSeasonHtml();
         bindSeasonEvents();
+    }
+
+    async function fetchAdminAnnouncements() {
+        isLoadingAnnouncements = true;
+        try {
+            if (global.LzhApi && global.LzhApi.adminAnnouncements) {
+                const res = await global.LzhApi.adminAnnouncements.list();
+                if (res && res.ok) adminAnnouncementsList = res.announcements || [];
+            }
+        } catch (e) {}
+        isLoadingAnnouncements = false;
+    }
+
+    function renderAdminAnnouncementsHtml() {
+        const rows = adminAnnouncementsList.map((a) => {
+            const stBadge = a.status === 'scheduled'
+                ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">⏰ 排程中 (${a.scheduledAt ? new Date(a.scheduledAt).toLocaleString() : ''})</span>`
+                : a.status === 'cancelled'
+                    ? `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">已取消</span>`
+                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">✅ 已發布</span>`;
+            return `
+                <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-start justify-between gap-2">
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            ${stBadge}
+                            ${a.priority === 'high' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">重要</span>' : ''}
+                            <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeHtml(a.title || '無標題')}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(a.content || '')}</div>
+                    </div>
+                    ${a.status !== 'cancelled' ? `<button type="button" data-cancel-ann="${escapeHtml(a.id)}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold shrink-0">取消／下架</button>` : ''}
+                </div>`;
+        }).join('');
+
+        return `
+            <div class="space-y-4">
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">📢 發布或預約排程全服公告</div>
+                    <input id="adminAnnTitle" type="text" placeholder="公告標題" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    <textarea id="adminAnnContent" rows="3" placeholder="公告內容..." class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <select id="adminAnnPriority" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                            <option value="normal">一般優先度</option>
+                            <option value="high">高優先度（重要置頂）</option>
+                        </select>
+                        <input id="adminAnnSchedule" type="datetime-local" title="留空代表立即發布；填寫未來時間則自動排程推播" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <input id="adminAnnExpires" type="datetime-local" title="選填：公告自動過期下架時間" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>時間欄留空＝立即發布；設定未來時間＝系統每 30 秒自動掃描並全服推播</span>
+                        <button type="button" id="adminAnnSubmitBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">發布／排程公告</button>
+                    </div>
+                </div>
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-slate-600 dark:text-slate-300">公告與排程清單（${adminAnnouncementsList.length} 則）</div>
+                    ${isLoadingAnnouncements ? '<div class="py-6 text-center text-xs text-slate-400">載入中...</div>' : (rows || '<div class="py-6 text-center text-xs text-slate-400">尚無公告紀錄</div>')}
+                </div>
+            </div>`;
+    }
+
+    function bindAdminAnnouncementsEvents() {
+        const submitBtn = document.getElementById('adminAnnSubmitBtn');
+        if (submitBtn) {
+            submitBtn.onclick = async () => {
+                const title = document.getElementById('adminAnnTitle')?.value?.trim() || '';
+                const content = document.getElementById('adminAnnContent')?.value?.trim() || '';
+                const priority = document.getElementById('adminAnnPriority')?.value || 'normal';
+                const schedVal = document.getElementById('adminAnnSchedule')?.value || '';
+                const expVal = document.getElementById('adminAnnExpires')?.value || '';
+                if (!title && !content) return;
+                submitBtn.disabled = true;
+                try {
+                    const res = await global.LzhApi.adminAnnouncements.create({
+                        title,
+                        content,
+                        priority,
+                        scheduledAt: schedVal ? new Date(schedVal).toISOString() : null,
+                        expiresAt: expVal ? new Date(expVal).toISOString() : null
+                    });
+                    if (res && res.ok) {
+                        if (typeof global.showToast === 'function') {
+                            global.showToast(res.announcement?.status === 'scheduled' ? '已建立排程公告！時間到將自動全服推播' : '公告已立即發布！', 'success');
+                        }
+                        await fetchAdminAnnouncements();
+                        renderAdminBody();
+                    }
+                } catch (e) {
+                    if (typeof global.showToast === 'function') global.showToast('公告發布失敗：' + (e.message || e), 'error');
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            };
+        }
+        document.querySelectorAll('[data-cancel-ann]').forEach((btn) => {
+            btn.onclick = async () => {
+                const id = btn.getAttribute('data-cancel-ann');
+                if (!id) return;
+                try {
+                    await global.LzhApi.adminAnnouncements.cancel(id);
+                    await fetchAdminAnnouncements();
+                    renderAdminBody();
+                } catch (_) {}
+            };
+        });
     }
 
     function buildPlayerRowsMarkup() {

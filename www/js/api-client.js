@@ -661,6 +661,86 @@
           body: { questionIndex, selectedIndex }
         });
       }
+    },
+
+    adminAnnouncements: {
+      list() {
+        return request('/v1/admin/announcements');
+      },
+      create(payload) {
+        return request('/v1/announcements', { method: 'POST', body: payload });
+      },
+      cancel(id) {
+        return request(`/v1/admin/announcements/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      }
+    },
+
+    learning: {
+      onboardingStatus() {
+        return request('/v1/learning/onboarding-status');
+      },
+      completeOnboarding(payload) {
+        return request('/v1/learning/onboarding/complete', { method: 'POST', body: payload });
+      },
+      updatePreferences(payload) {
+        return request('/v1/learning/preferences', { method: 'PATCH', body: payload });
+      },
+      subjects() {
+        return request('/v1/learning/subjects');
+      },
+      createSubject(payload) {
+        return request('/v1/learning/subjects', { method: 'POST', body: payload });
+      },
+      updateSubject(id, payload) {
+        return request(`/v1/learning/subjects/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+      },
+      deleteSubject(id) {
+        return request(`/v1/learning/subjects/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      },
+      templates() {
+        return request('/v1/learning/templates');
+      },
+      createTemplate(payload) {
+        return request('/v1/learning/templates', { method: 'POST', body: payload });
+      },
+      notes(params) {
+        const qs = new URLSearchParams(params || {}).toString();
+        return request(`/v1/learning/notes${qs ? '?' + qs : ''}`);
+      },
+      createNote(payload) {
+        return request('/v1/learning/notes', { method: 'POST', body: payload });
+      },
+      updateNote(id, payload) {
+        return request(`/v1/learning/notes/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+      },
+      deleteNote(id) {
+        return request(`/v1/learning/notes/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      },
+      dueCards(params) {
+        const qs = new URLSearchParams(params || {}).toString();
+        return request(`/v1/learning/cards/due${qs ? '?' + qs : ''}`);
+      },
+      reviewCard(id, rating) {
+        return request(`/v1/learning/cards/${encodeURIComponent(id)}/review`, {
+          method: 'POST',
+          body: { rating }
+        });
+      },
+      exams() {
+        return request('/v1/learning/exams');
+      },
+      createExam(payload) {
+        return request('/v1/learning/exams', { method: 'POST', body: payload });
+      },
+      updateExam(id, payload) {
+        return request(`/v1/learning/exams/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload });
+      },
+      deleteExam(id) {
+        return request(`/v1/learning/exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      },
+      aiGenerate(payload) {
+        return request('/v1/learning/ai-generate', { method: 'POST', body: payload });
+      }
     }
   };
 

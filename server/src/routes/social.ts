@@ -69,6 +69,39 @@ async function ensurePublicRoomThread(client: pg.Pool | pg.PoolClient): Promise<
   return res.rows[0].id;
 }
 
+export async function publishDueScheduledAnnouncements(
+  pool: pg.Pool,
+  hub: RealtimeHub
+): Promise<number> {
+  const res = await pool.query<{
+    id: string;
+    author_name_snapshot: string;
+    title: string;
+    content: string;
+    priority: string;
+    published_at: Date;
+    created_at: Date;
+  }>(
+    `UPDATE announcements
+     SET status = 'published', published_at = now()
+     WHERE status = 'scheduled' AND scheduled_at IS NOT NULL AND scheduled_at <= now()
+     RETURNING id, author_name_snapshot, title, content, priority, published_at, created_at`
+  );
+  for (const a of res.rows) {
+    await hub.broadcastAll('announcement:created', {
+      id: a.id,
+      authorName: a.author_name_snapshot,
+      title: a.title,
+      content: a.content,
+      priority: a.priority,
+      status: 'published',
+      publishedAt: a.published_at ? new Date(a.published_at).getTime() : Date.now(),
+      createdAt: new Date(a.created_at).getTime()
+    });
+  }
+  return res.rows.length;
+}
+
 export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRoutesDeps) {
   const { pool, hub, authMiddleware } = deps;
   const authOpts = { allowTransitionFirebase: true };
@@ -153,10 +186,12 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRou
 
   app.get('/v1/announcements', async () => {
     const res = await pool.query(
-      `SELECT id, legacy_rtdb_id, author_name_snapshot, title, content, priority, payload, created_at
+      `SELECT id, legacy_rtdb_id, author_name_snapshot, title, content, priority, payload,
+              status, scheduled_at, published_at, expires_at, created_at
        FROM announcements
-       WHERE expires_at IS NULL OR expires_at > now()
-       ORDER BY created_at DESC
+       WHERE status = 'published'
+         AND (expires_at IS NULL OR expires_at > now())
+       ORDER BY COALESCE(published_at, created_at) DESC
        LIMIT 30`
     );
     return {
@@ -168,10 +203,51 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRou
         content: a.content,
         priority: a.priority,
         payload: a.payload,
+        status: a.status || 'published',
+        publishedAt: a.published_at ? new Date(a.published_at).getTime() : new Date(a.created_at).getTime(),
+        expiresAt: a.expires_at ? new Date(a.expires_at).getTime() : 0,
         createdAt: new Date(a.created_at).getTime()
       }))
     };
   });
+
+  app.get(
+    '/v1/admin/announcements',
+    { preHandler: authMiddleware.requireAuth(authOpts) },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const userId = req.authUser!.userId;
+      const roleRes = await pool.query<{ role: string }>(
+        'SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL',
+        [userId]
+      );
+      if (roleRes.rows[0]?.role !== 'admin') {
+        return reply.code(403).send({ ok: false, error: '僅限管理員查詢公告排程清單' });
+      }
+      const res = await pool.query(
+        `SELECT id, author_name_snapshot, title, content, priority, status,
+                scheduled_at, published_at, expires_at, created_at
+         FROM announcements
+         ORDER BY CASE WHEN status = 'scheduled' THEN 0 ELSE 1 END,
+                  COALESCE(scheduled_at, published_at, created_at) DESC
+         LIMIT 50`
+      );
+      return reply.send({
+        ok: true,
+        announcements: res.rows.map((a) => ({
+          id: a.id,
+          authorName: a.author_name_snapshot,
+          title: a.title,
+          content: a.content,
+          priority: a.priority,
+          status: a.status,
+          scheduledAt: a.scheduled_at ? new Date(a.scheduled_at).getTime() : 0,
+          publishedAt: a.published_at ? new Date(a.published_at).getTime() : 0,
+          expiresAt: a.expires_at ? new Date(a.expires_at).getTime() : 0,
+          createdAt: new Date(a.created_at).getTime()
+        }))
+      });
+    }
+  );
 
   app.post(
     '/v1/announcements',
@@ -188,7 +264,13 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRou
         return reply.code(403).send({ ok: false, error: '僅限管理員可發布全服公告' });
       }
 
-      const body = (req.body || {}) as { title?: string; content?: string; priority?: string };
+      const body = (req.body || {}) as {
+        title?: string;
+        content?: string;
+        priority?: string;
+        scheduledAt?: string | number | null;
+        expiresAt?: string | number | null;
+      };
       const title = String(body.title || '').trim().slice(0, 140);
       const content = String(body.content || '').trim().slice(0, 3000);
       const priority = body.priority === 'high' ? 'high' : 'normal';
@@ -196,12 +278,41 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRou
         return reply.code(400).send({ ok: false, error: '請填寫公告標題或內容' });
       }
 
+      let scheduledDate: Date | null = null;
+      if (body.scheduledAt) {
+        const d = new Date(body.scheduledAt);
+        if (!Number.isNaN(d.getTime()) && d.getTime() > Date.now() + 5000) {
+          scheduledDate = d;
+        }
+      }
+      let expiresDate: Date | null = null;
+      if (body.expiresAt) {
+        const d = new Date(body.expiresAt);
+        if (!Number.isNaN(d.getTime())) {
+          expiresDate = d;
+        }
+      }
+
+      const status = scheduledDate ? 'scheduled' : 'published';
       const authorName = roleRes.rows[0].nickname || '官方管理員';
-      const ins = await pool.query<{ id: string; created_at: Date }>(
-        `INSERT INTO announcements (author_user_id, author_name_snapshot, title, content, priority, payload)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb)
-         RETURNING id, created_at`,
-        [userId, authorName, title, content, priority, JSON.stringify({ title, content, priority })]
+      const ins = await pool.query<{ id: string; created_at: Date; published_at: Date | null }>(
+        `INSERT INTO announcements (
+           author_user_id, author_name_snapshot, title, content, priority, payload,
+           status, scheduled_at, published_at, expires_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, CASE WHEN $7 = 'published' THEN now() ELSE NULL END, $9)
+         RETURNING id, created_at, published_at`,
+        [
+          userId,
+          authorName,
+          title,
+          content,
+          priority,
+          JSON.stringify({ title, content, priority }),
+          status,
+          scheduledDate,
+          expiresDate
+        ]
       );
 
       const annPayload = {
@@ -210,10 +321,40 @@ export async function registerSocialRoutes(app: FastifyInstance, deps: SocialRou
         title,
         content,
         priority,
+        status,
+        scheduledAt: scheduledDate ? scheduledDate.getTime() : 0,
+        publishedAt: ins.rows[0].published_at ? ins.rows[0].published_at.getTime() : 0,
+        expiresAt: expiresDate ? expiresDate.getTime() : 0,
         createdAt: ins.rows[0].created_at.getTime()
       };
-      await hub.broadcastAll('announcement:created', annPayload);
+      if (status === 'published') {
+        await hub.broadcastAll('announcement:created', annPayload);
+      }
       return reply.code(201).send({ ok: true, announcement: annPayload });
+    }
+  );
+
+  app.delete(
+    '/v1/admin/announcements/:id',
+    { preHandler: authMiddleware.requireAuth(authOpts) },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const userId = req.authUser!.userId;
+      const roleRes = await pool.query<{ role: string }>(
+        'SELECT role FROM users WHERE id = $1 AND deleted_at IS NULL',
+        [userId]
+      );
+      if (roleRes.rows[0]?.role !== 'admin') {
+        return reply.code(403).send({ ok: false, error: '僅限管理員操作公告' });
+      }
+      const id = String((req.params as { id?: string }).id || '');
+      const upd = await pool.query(
+        `UPDATE announcements SET status = 'cancelled' WHERE id = $1 RETURNING id`,
+        [id]
+      );
+      if ((upd.rowCount || 0) === 0) {
+        return reply.code(404).send({ ok: false, error: '找不到該則公告' });
+      }
+      return reply.send({ ok: true, id, status: 'cancelled' });
     }
   );
 

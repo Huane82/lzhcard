@@ -544,6 +544,9 @@
                 </button>
             </div>
 
+            <!-- 📚 多領域專業知識、我的考試與個人化學習中樞 -->
+            <div id="homeLearningHubContainer" class="pt-1"></div>
+
             <!-- 🎮 Part 4：冒險狀態列、每日寶箱與四大挑戰入口 -->
             <div id="homeGamePortalContainer" class="pt-1"></div>
         </section>
@@ -2811,6 +2814,7 @@
                 <button type="button" id="adminTabPlayersBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('players');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-extrabold bg-rose-600 text-white cursor-pointer">玩家管理</button>
                 <button type="button" id="adminTabAppealsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('appeals');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">封鎖申訴</button>
                 <button type="button" id="adminTabSeasonBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('season');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">賽季控制</button>
+                <button type="button" id="adminTabAnnouncementsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('announcements');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">排程公告</button>
             </div>
             <div id="adminConsoleBody" class="p-4 overflow-y-auto flex-1"></div>
         </div>
@@ -2854,6 +2858,7 @@
     <!-- 腳本載入順序 (vocab-7000.js 提供 7000 單難度比對，優先載入) -->
     <script src="js/vocab-7000.js"></script>
     <script src="js/api-client.js"></script>
+    <script src="js/learning-studio.js"></script>
     <script src="js/firebase.js"></script>
     <script src="js/membership.js"></script>
     <script src="js/entitlements.js"></script>
