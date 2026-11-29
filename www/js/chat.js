@@ -661,10 +661,17 @@ function initChatRealtimeListeners() {
     checkAdminPermissions();
     initUserPresenceTracker();
 
+    let _onlineUiDebounceTimer = null;
     if (presenceStatusListener) rtdb.ref('status').off('value', presenceStatusListener);
     presenceStatusListener = rtdb.ref('status').on('value', snapshot => {
         onlineUsersMap = snapshot.val() || {};
-        renderOnlineStatusUI();
+        const drawer = document.getElementById('chatDrawer');
+        if (drawer && drawer.classList.contains('hidden')) return;
+        if (_onlineUiDebounceTimer) return;
+        _onlineUiDebounceTimer = setTimeout(() => {
+            _onlineUiDebounceTimer = null;
+            renderOnlineStatusUI();
+        }, 250);
     });
 
     if (!onlineUiRefreshTimer) {
@@ -786,8 +793,14 @@ function initChatRealtimeListeners() {
             renderFriendsList();
         }
         const chatsView = document.getElementById('chatsView');
-        if (chatsView && !chatsView.classList.contains('hidden')) {
-            renderChatThreads(false);
+        const activeWin = document.getElementById('activeChatWindow');
+        if (chatsView && !chatsView.classList.contains('hidden') && (!activeWin || activeWin.classList.contains('hidden'))) {
+            if (!window._chatThreadsRenderTimer) {
+                window._chatThreadsRenderTimer = setTimeout(() => {
+                    window._chatThreadsRenderTimer = null;
+                    renderChatThreads(false);
+                }, 120);
+            }
         }
     });
 
@@ -891,8 +904,14 @@ function initChatRealtimeListeners() {
 
         updateUnreadBadgeUI();
         const chatsView = document.getElementById('chatsView');
-        if (chatsView && !chatsView.classList.contains('hidden')) {
-            renderChatThreads(false);
+        const activeWin = document.getElementById('activeChatWindow');
+        if (chatsView && !chatsView.classList.contains('hidden') && (!activeWin || activeWin.classList.contains('hidden'))) {
+            if (!window._chatThreadsRenderTimer) {
+                window._chatThreadsRenderTimer = setTimeout(() => {
+                    window._chatThreadsRenderTimer = null;
+                    renderChatThreads(false);
+                }, 120);
+            }
         }
     });
 

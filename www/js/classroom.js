@@ -414,6 +414,8 @@
             return;
         }
 
+        let lastMetaFingerprint = '';
+        let initialSnapshotDone = false;
         groupMetaListener = rtdb.ref(`chats/${activeGroupId}`).on('value', (snap) => {
             const val = snap.val();
             if (!val) return;
@@ -423,12 +425,35 @@
             }
             if (val.teacherMode === true) {
                 ensureClassroomSubListeners(activeGroupId);
-                syncMyStudentSnapshotForGroup(activeGroupId);
+                if (!initialSnapshotDone) {
+                    initialSnapshotDone = true;
+                    void syncMyStudentSnapshotForGroup(activeGroupId);
+                }
             }
-            renderClassroomShell();
+            const nextFingerprint = JSON.stringify({
+                teacherMode: Boolean(val.teacherMode),
+                ownerUid: val.ownerUid || '',
+                muteAll: Boolean(val.classroomSettings && val.classroomSettings.muteAll),
+                mutedUids: (val.classroomSettings && val.classroomSettings.mutedUids) || {},
+                progressVisibility: (val.classroomSettings && val.classroomSettings.progressVisibility) || 'all',
+                memberCount: val.members && typeof val.members === 'object' ? Object.keys(val.members).filter((k) => val.members[k] === true).length : 0
+            });
+            if (nextFingerprint !== lastMetaFingerprint) {
+                lastMetaFingerprint = nextFingerprint;
+                scheduleRenderClassroomShell();
+            }
         });
 
-        renderClassroomShell();
+        scheduleRenderClassroomShell();
+    }
+
+    let _classroomRenderTimer = null;
+    function scheduleRenderClassroomShell() {
+        if (_classroomRenderTimer) return;
+        _classroomRenderTimer = setTimeout(() => {
+            _classroomRenderTimer = null;
+            renderClassroomShell();
+        }, 60);
     }
 
     function ensureClassroomSubListeners(chatId) {
@@ -437,19 +462,19 @@
         if (!groupChallengesListener) {
             groupChallengesListener = rtdb.ref(`chats/${chatId}/challenges`).on('value', (snap) => {
                 challengesMap = snap.val() || {};
-                renderClassroomShell();
+                if (activeSubTab === 'challenges') scheduleRenderClassroomShell();
             });
         }
         if (!groupTasksListener) {
             groupTasksListener = rtdb.ref(`chats/${chatId}/dailyTasks`).on('value', (snap) => {
                 tasksMap = snap.val() || {};
-                renderClassroomShell();
+                if (activeSubTab === 'tasks' || activeSubTab === 'members') scheduleRenderClassroomShell();
             });
         }
         if (!groupSnapshotsListener) {
             groupSnapshotsListener = rtdb.ref(`chats/${chatId}/studentSnapshots`).on('value', (snap) => {
                 snapshotsMap = snap.val() || {};
-                renderClassroomShell();
+                if (activeSubTab === 'members') scheduleRenderClassroomShell();
             });
         }
     }
@@ -1282,10 +1307,17 @@ Return STRICT JSON array only (no markdown fences):
         };
     }
 
-    async function syncMyStudentSnapshotForGroup(chatId) {
+    const _lastSnapshotSyncByGroup = new Map();
+    const SNAPSHOT_SYNC_COOLDOWN_MS = 60000;
+
+    async function syncMyStudentSnapshotForGroup(chatId, force = false) {
         const rtdb = getRtdbSafe();
         const uid = getCurrentUidSafe();
         if (!rtdb || !uid || !chatId) return;
+        const now = Date.now();
+        const lastAt = _lastSnapshotSyncByGroup.get(chatId) || 0;
+        if (!force && (now - lastAt) < SNAPSHOT_SYNC_COOLDOWN_MS) return;
+        _lastSnapshotSyncByGroup.set(chatId, now);
         const payload = buildMySnapshotPayload(tasksMap);
         await rtdb.ref(`chats/${chatId}/studentSnapshots/${uid}`).set(payload).catch(() => {});
     }
