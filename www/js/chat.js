@@ -4137,6 +4137,9 @@ async function sendFriendOnlyInvite(targetUid, btnElem = null) {
                 }
             }
         }
+        if (ctx.mode === 'group' && ctx.groupId) {
+            await rtdb.ref(`chats/${ctx.groupId}/invitedUids/${cleanUid}`).set(true).catch(() => {});
+        }
         await rtdb.ref('groupInvites').push().set({
             inviteType: ctx.mode,
             groupId: ctx.mode === 'group' ? ctx.groupId : '',
@@ -4174,23 +4177,8 @@ async function handleAcceptGroupInvite(invId, targetId, encodedName = '', invite
     try { decodedName = decodeURIComponent(encodedName || ''); } catch (e) { decodedName = encodedName || ''; }
 
     try {
-        if (inviteType !== 'raid' && targetId) {
-            const roomSnap = await rtdb.ref(`chats/${targetId}`).once('value');
-            const roomVal = roomSnap.val();
-            if (roomVal && roomVal.teacherMode === true) {
-                const maxMembers = Number(roomVal.maxMembers) || 50;
-                const membersObj = roomVal.members || {};
-                const count = Object.keys(membersObj).filter(k => membersObj[k] === true).length;
-                if (!membersObj[currentUid] && count >= maxMembers) {
-                    if (typeof showToast === 'function') showToast(`此班級群組已額滿（上限 ${maxMembers} 人）`, 'warning');
-                    return false;
-                }
-            }
-        }
-
-        await rtdb.ref(`groupInvites/${invId}`).update({ status: 'accepted' });
-
         if (inviteType === 'raid') {
+            await rtdb.ref(`groupInvites/${invId}`).update({ status: 'accepted' });
             if (typeof showToast === 'function') {
                 showToast(`🎮 正在加入打王隊伍（房號 ${targetId}）...`, 'success');
             }
@@ -4202,11 +4190,40 @@ async function handleAcceptGroupInvite(invId, targetId, encodedName = '', invite
         }
 
         if (targetId) {
+            // 先把自己加入 members（配合 RTDB 規則允許受邀者加入群組），取得讀取權限後再檢查 50 人班級上限
             await rtdb.ref(`chats/${targetId}/members/${currentUid}`).set(true);
+            let roomVal = null;
+            try {
+                const roomSnap = await rtdb.ref(`chats/${targetId}`).once('value');
+                roomVal = roomSnap.val();
+            } catch (_) {}
+
+            if (roomVal && roomVal.teacherMode === true) {
+                const maxMembers = Number(roomVal.maxMembers) || 50;
+                const membersObj = roomVal.members || {};
+                const count = Object.keys(membersObj).filter(k => membersObj[k] === true).length;
+                if (count > maxMembers) {
+                    await rtdb.ref(`chats/${targetId}/members/${currentUid}`).remove().catch(() => {});
+                    if (typeof showToast === 'function') showToast(`此班級群組已額滿（上限 ${maxMembers} 人）`, 'warning');
+                    return false;
+                }
+            }
+
+            await rtdb.ref(`groupInvites/${invId}`).update({ status: 'accepted' });
+            if (typeof registerCreatedChatThread === 'function') {
+                registerCreatedChatThread(targetId, roomVal || {
+                    type: 'group',
+                    name: decodedName || '群組對話',
+                    members: { [currentUid]: true },
+                    updatedAt: Date.now()
+                });
+            }
             if (typeof showToast === 'function') {
                 showToast(`🎉 已加入群組「${decodedName || targetId}」！`, 'success');
             }
             await openChatWindow(targetId, encodeURIComponent(decodedName || '群組對話'));
+        } else {
+            await rtdb.ref(`groupInvites/${invId}`).update({ status: 'accepted' });
         }
         return true;
     } catch (e) {
