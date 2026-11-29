@@ -510,7 +510,7 @@ function renderStats() {
    🤖 統計頁左上角漢堡選單：AI 學習問題診斷報告（消耗長文額度 article_gen）
    ========================================================================== */
 
-let activeStatsAiScope = 'all';
+let activeStatsAiScope = '';
 let isStatsAiDiagnosing = false;
 
 function buildStatsDiagnosisTelemetry(scope = 'all') {
@@ -601,7 +601,7 @@ function ensureStatsAiDrawerDom() {
             </div>
             <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-xs">
                 <div class="grid grid-cols-3 gap-2">
-                    <button type="button" data-stats-scope="all" onclick="runStatsAiDiagnosis('all')" class="min-h-[44px] py-2 px-3 rounded-xl font-extrabold border transition cursor-pointer bg-indigo-600 text-white border-indigo-600 shadow-xs">
+                    <button type="button" data-stats-scope="all" onclick="runStatsAiDiagnosis('all')" class="min-h-[44px] py-2 px-3 rounded-xl font-bold border transition cursor-pointer bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-slate-100">
                         🌐 全模式綜合分析
                     </button>
                     <button type="button" data-stats-scope="flashcard" onclick="runStatsAiDiagnosis('flashcard')" class="min-h-[44px] py-2 px-3 rounded-xl font-bold border transition cursor-pointer bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700">
@@ -638,7 +638,7 @@ function updateStatsDiagnosisScopeButtons(scope) {
 function openStatsAiDiagnosisModal() {
     const modal = ensureStatsAiDrawerDom();
     if (!modal) return;
-    const snap = buildStatsDiagnosisTelemetry(activeStatsAiScope);
+    const snap = buildStatsDiagnosisTelemetry(activeStatsAiScope || 'all');
     const sumEl = document.getElementById('statsAiDiagnosisTelemetrySummary');
     if (sumEl) {
         sumEl.innerHTML = `📊 目前分析範圍樣本：<strong>${snap.totalUniqueWords}</strong> 字 ｜ 記憶保留率：<strong>${snap.avgRetentionPct}%</strong> ｜ 到期未複習：<strong>${snap.dueNowCount}</strong> 字 ｜ 高遺忘難字：<strong>${snap.topLeeches.length}</strong> 字`;
