@@ -74,6 +74,8 @@ export async function buildApp(deps: BuildAppDeps) {
       'Authorization',
       'X-AI-Feature',
       'X-Client-Platform',
+      'X-LZH-Platform',
+      'X-LZH-Device-Id',
       'X-Class-Group-Id',
       'X-Lzh-Worker-Timestamp',
       'X-Lzh-Worker-Signature',

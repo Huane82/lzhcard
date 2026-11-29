@@ -1320,6 +1320,14 @@ function saveLocalCachedGroup(uid, threadObj) {
     } catch (_) {}
 }
 
+function removeLocalCachedGroup(uid, chatId) {
+    if (!uid || !chatId) return;
+    try {
+        const list = readLocalCachedGroups(uid).filter(g => g && g.id !== chatId);
+        localStorage.setItem(getLocalGroupsCacheKey(uid), JSON.stringify(list));
+    } catch (_) {}
+}
+
 function mergeLocalCachedGroups(baseThreads, uid) {
     const map = new Map();
     (baseThreads || []).forEach(t => { if (t && t.id) map.set(t.id, t); });
@@ -2664,7 +2672,7 @@ async function renderChatThreads(isAdminInspector = false) {
                     </div>
                 </div>
 
-                ${isAdmin ? `
+                ${(isAdmin || (c.id !== 'chat_group_public' && (!isGroup || c.ownerUid === currentUid))) ? `
                     <button type="button" onclick="event.stopPropagation(); deleteChatThread('${safeChatId}')" title="${typeof t === 'function' ? t('btnBatchDelete') : '刪除'}" class="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition ml-2 shrink-0 cursor-pointer">
                         <i class="fa-solid fa-trash-can text-xs"></i>
                     </button>
@@ -3905,21 +3913,35 @@ async function confirmDeleteChatThreadAction() {
         return false;
     }
 
-    if (hardDelete && isAdmin && rtdb) {
+    const foundThread = userChatThreads.find(c => c && c.id === chatId);
+    const isOwner = Boolean(foundThread && foundThread.ownerUid && currentUid && foundThread.ownerUid === currentUid);
+
+    if ((hardDelete || isOwner) && (isAdmin || isOwner) && rtdb) {
         try {
             await rtdb.ref(`chats/${chatId}`).remove();
+            removeLocalCachedGroup(currentUid, chatId);
+            setChatDeleted(chatId, true);
+            userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
             if (currentActiveChatId === chatId) backToChatThreads();
-            if (typeof showToast === 'function') showToast('🗑️ 已永久刪除該聊天頻道！', 'info');
+            else renderChatThreads(false);
+            if (typeof showToast === 'function') showToast('🗑️ 已永久刪除該聊天群組！', 'info');
         } catch (e) {
-            console.error('刪除聊天頻道失敗：', e);
-            if (typeof showToast === 'function') showToast('刪除失敗：' + e.message, 'error');
-            return false;
+            console.error('刪除聊天頻道失敗，改以移除本人列表處理：', e);
+            removeLocalCachedGroup(currentUid, chatId);
+            setChatDeleted(chatId, true);
+            userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
+            if (currentActiveChatId === chatId) backToChatThreads();
+            else renderChatThreads(false);
+            if (typeof showToast === 'function') showToast('🗑️ 已從您的對話列表中移除該群組', 'info');
         }
     } else {
+        removeLocalCachedGroup(currentUid, chatId);
         setChatDeleted(chatId, true);
+        userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
         setChatManuallyUnread(chatId, false, { silentSync: true });
         if (isChatPinned(chatId)) toggleChatPin(chatId);
         if (currentActiveChatId === chatId) backToChatThreads();
+        else renderChatThreads(false);
         if (typeof showToast === 'function') showToast('🗑️ 已從聊天清單中移除此對話', 'info');
     }
 
