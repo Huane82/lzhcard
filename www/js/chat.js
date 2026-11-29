@@ -2358,7 +2358,11 @@ async function cleanupFriendRequestsBetween(uidA, uidB, targetEmail = '') {
                 (r.fromUid === a && r.toUid === b) ||
                 (r.fromUid === b && r.toUid === a)
             ));
-            const matchesEmailFallback = Boolean(cleanEmail && r.fromUid === a && String(r.toEmail || '').trim().toLowerCase() === cleanEmail);
+            const myEmail = String(firebase.auth()?.currentUser?.email || '').trim().toLowerCase();
+            const matchesEmailFallback = Boolean(
+                (cleanEmail && r.fromUid === a && String(r.toEmail || '').trim().toLowerCase() === cleanEmail) ||
+                (myEmail && b && r.fromUid === b && String(r.toEmail || '').trim().toLowerCase() === myEmail)
+            );
             if (matchesUidPair || matchesEmailFallback) {
                 deletes.push(rtdb.ref(`friendRequests/${reqId}`).remove().catch(() => {}));
             }
@@ -2599,7 +2603,16 @@ async function renderChatThreads(isAdminInspector = false) {
     }
 
     threads = threads.filter(c => {
-        if (!c || !c.id || isChatDeleted(c.id)) return false;
+        if (!c || !c.id) return false;
+        const isActiveGroupMember = Boolean(
+            c.type === 'group' &&
+            c.members &&
+            typeof c.members === 'object' &&
+            currentUid &&
+            (Array.isArray(c.members) ? c.members.includes(currentUid) : c.members[currentUid] === true)
+        );
+        // 只要仍是群組有效成員，絕不因「刪除對話紀錄」而將群組隱藏，避免人還在群組卻看不到群組
+        if (!isActiveGroupMember && isChatDeleted(c.id)) return false;
         if (!isAdminInspector && c.type !== 'group' && c.members && typeof c.members === 'object') {
             const memberUids = Array.isArray(c.members) ? c.members : Object.keys(c.members).filter(k => c.members[k]);
             const peerUids = memberUids.filter(uid => uid && uid !== currentUid);
@@ -2800,12 +2813,19 @@ async function openChatWindow(chatId, encodedName = '') {
                 ? Object.keys(currentActiveChatData.members).filter(k => currentActiveChatData.members[k] === true).length
                 : 1;
             const canInvite = !isTeacherClass || currentActiveChatData?.ownerUid === currentUid;
+            const isOwner = Boolean(currentActiveChatData?.ownerUid && currentUid && currentActiveChatData.ownerUid === currentUid);
             actionsEl.innerHTML = `
                 ${isTeacherClass ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold tabular-nums">${memberCount}/50</span>` : ''}
                 ${canInvite ? `
                     <button type="button" onclick="openFriendOnlyInviteModal({ mode: 'group', groupId: '${escapeHTML(chatId)}', groupName: decodeURIComponent('${encodeURIComponent(displayName)}') })" class="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold rounded-lg transition shadow-2xs flex items-center gap-1 cursor-pointer">
                         <i class="fa-solid fa-user-plus text-[10px]"></i>
                         <span>邀請好友</span>
+                    </button>
+                ` : ''}
+                ${!isOwner ? `
+                    <button type="button" onclick="leaveGroupChat('${escapeHTML(chatId)}', '${encodeURIComponent(displayName)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-600 dark:hover:text-white border border-rose-200 dark:border-rose-800 text-[11px] font-bold rounded-lg transition flex items-center gap-1 cursor-pointer">
+                        <i class="fa-solid fa-right-from-bracket text-[10px]"></i>
+                        <span>退出群組</span>
                     </button>
                 ` : ''}
             `;
@@ -3892,6 +3912,60 @@ function closeChatDeleteConfirmModal() {
     if (modal) modal.classList.add('hidden');
 }
 
+async function cleanupGroupInvitesForChat(chatId, onlyForUid = '') {
+    const rtdb = getRtdb();
+    if (!rtdb || !chatId) return;
+    try {
+        const snap = await rtdb.ref('groupInvites').once('value');
+        const map = snap.val() || {};
+        const tasks = [];
+        Object.keys(map).forEach(invId => {
+            const inv = map[invId];
+            if (!inv || inv.groupId !== chatId) return;
+            if (onlyForUid && inv.toUid !== onlyForUid) return;
+            tasks.push(rtdb.ref(`groupInvites/${invId}`).remove().catch(() => {}));
+        });
+        if (tasks.length > 0) await Promise.all(tasks);
+    } catch (_) {}
+}
+
+async function leaveGroupChat(chatId, encodedName = '') {
+    const rtdb = getRtdb();
+    const currentUid = firebase.auth()?.currentUser?.uid || '';
+    if (!rtdb || !currentUid || !chatId || chatId === 'chat_group_public') return false;
+
+    let decodedName = '';
+    try { decodedName = decodeURIComponent(encodedName || ''); } catch (_) { decodedName = encodedName || ''; }
+    const found = userChatThreads.find(c => c && c.id === chatId);
+    const label = decodedName || (found && found.name) || '此群組';
+
+    const confirmed = typeof window.lzhConfirm === 'function'
+        ? await window.lzhConfirm(`確定要退出群組「${label}」嗎？退出後將不再收到該群組訊息。`)
+        : true;
+    if (!confirmed) return false;
+
+    try {
+        await rtdb.ref(`chats/${chatId}/members/${currentUid}`).remove();
+        await rtdb.ref(`chats/${chatId}/invitedUids/${currentUid}`).remove().catch(() => {});
+        await cleanupGroupInvitesForChat(chatId, currentUid);
+        removeLocalCachedGroup(currentUid, chatId);
+        setChatDeleted(chatId, false, { silentSync: true });
+        userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
+        if (currentActiveChatId === chatId) backToChatThreads();
+        else renderChatThreads(false);
+        updateUnreadBadgeUI();
+        if (typeof showToast === 'function') showToast(`👋 已退出群組「${label}」`, 'info');
+        return true;
+    } catch (e) {
+        console.error('退出群組失敗：', e);
+        if (typeof showToast === 'function') showToast('退出群組失敗：' + (e.message || '權限不足'), 'error');
+        return false;
+    }
+}
+if (typeof window !== 'undefined') {
+    window.leaveGroupChat = leaveGroupChat;
+}
+
 async function confirmDeleteChatThreadAction() {
     const target = _pendingDeleteChatTarget;
     closeChatDeleteConfirmModal();
@@ -3915,10 +3989,12 @@ async function confirmDeleteChatThreadAction() {
 
     const foundThread = userChatThreads.find(c => c && c.id === chatId);
     const isOwner = Boolean(foundThread && foundThread.ownerUid && currentUid && foundThread.ownerUid === currentUid);
+    const isGroupThread = Boolean(foundThread && foundThread.type === 'group' && chatId !== 'chat_group_public');
 
     if ((hardDelete || isOwner) && (isAdmin || isOwner) && rtdb) {
         try {
             await rtdb.ref(`chats/${chatId}`).remove();
+            if (isGroupThread) await cleanupGroupInvitesForChat(chatId);
             removeLocalCachedGroup(currentUid, chatId);
             setChatDeleted(chatId, true);
             userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
@@ -3927,6 +4003,7 @@ async function confirmDeleteChatThreadAction() {
             if (typeof showToast === 'function') showToast('🗑️ 已永久刪除該聊天群組！', 'info');
         } catch (e) {
             console.error('刪除聊天頻道失敗，改以移除本人列表處理：', e);
+            if (isGroupThread) await cleanupGroupInvitesForChat(chatId, currentUid);
             removeLocalCachedGroup(currentUid, chatId);
             setChatDeleted(chatId, true);
             userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
@@ -3934,6 +4011,17 @@ async function confirmDeleteChatThreadAction() {
             else renderChatThreads(false);
             if (typeof showToast === 'function') showToast('🗑️ 已從您的對話列表中移除該群組', 'info');
         }
+    } else if (isGroupThread && rtdb && currentUid) {
+        // 非群主成員對群組執行刪除時，真正退出群組（移除 members/$uid），避免人還在群組裡卻看不到群組
+        await rtdb.ref(`chats/${chatId}/members/${currentUid}`).remove().catch(() => {});
+        await rtdb.ref(`chats/${chatId}/invitedUids/${currentUid}`).remove().catch(() => {});
+        await cleanupGroupInvitesForChat(chatId, currentUid);
+        removeLocalCachedGroup(currentUid, chatId);
+        setChatDeleted(chatId, false, { silentSync: true });
+        userChatThreads = userChatThreads.filter(c => c && c.id !== chatId);
+        if (currentActiveChatId === chatId) backToChatThreads();
+        else renderChatThreads(false);
+        if (typeof showToast === 'function') showToast('👋 已退出該群組並從對話清單移除', 'info');
     } else {
         removeLocalCachedGroup(currentUid, chatId);
         setChatDeleted(chatId, true);

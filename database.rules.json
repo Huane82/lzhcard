@@ -18,7 +18,7 @@
         ".write": "auth != null && ($chatId === 'chat_group_public' || !data.exists() || data.child('members/' + auth.uid).exists() || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)",
         "members": {
           "$uid": {
-            ".write": "auth != null && ($uid === auth.uid && newData.val() === true && (data.parent().parent().child('invitedUids/' + auth.uid).val() === true || data.parent().parent().child('type').val() === 'group'))"
+            ".write": "auth != null && ($uid === auth.uid && (!newData.exists() || (newData.val() === true && (data.parent().parent().child('invitedUids/' + auth.uid).val() === true || data.parent().parent().child('type').val() === 'group'))))"
           }
         },
         "ownerUid": {
