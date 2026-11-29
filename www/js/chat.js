@@ -828,9 +828,10 @@ function initChatRealtimeListeners() {
     if (chatsListListener) rtdb.ref('chats').off('value', chatsListListener);
     chatsListListener = rtdb.ref('chats').on('value', snapshot => {
         const data = snapshot.val() || {};
-        userChatThreads = Object.keys(data)
+        const rtdbThreads = Object.keys(data)
             .map(key => ({ id: key, ...data[key] }))
             .filter(chat => chat.members && (Array.isArray(chat.members) ? chat.members.includes(currentUid) : chat.members[currentUid]));
+        userChatThreads = mergeLocalCachedGroups(rtdbThreads, currentUid);
 
         if (!_chatsBaselineReady) {
             userChatThreads.forEach(chat => {
@@ -1295,6 +1296,60 @@ async function togglePrivacyHideStatus(enableHide) {
     }
 }
 
+function getLocalGroupsCacheKey(uid) {
+    return `lzhcard_my_groups_v1_${uid || 'guest'}`;
+}
+
+function readLocalCachedGroups(uid) {
+    if (!uid) return [];
+    try {
+        const raw = localStorage.getItem(getLocalGroupsCacheKey(uid));
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function saveLocalCachedGroup(uid, threadObj) {
+    if (!uid || !threadObj || !threadObj.id) return;
+    try {
+        const list = readLocalCachedGroups(uid).filter(g => g && g.id !== threadObj.id);
+        list.unshift(threadObj);
+        localStorage.setItem(getLocalGroupsCacheKey(uid), JSON.stringify(list.slice(0, 60)));
+    } catch (_) {}
+}
+
+function mergeLocalCachedGroups(baseThreads, uid) {
+    const map = new Map();
+    (baseThreads || []).forEach(t => { if (t && t.id) map.set(t.id, t); });
+    readLocalCachedGroups(uid).forEach(g => {
+        if (g && g.id && !map.has(g.id)) {
+            map.set(g.id, g);
+        }
+    });
+    return Array.from(map.values());
+}
+
+function registerCreatedChatThread(chatId, payload) {
+    const currentUid = firebase.auth()?.currentUser ? firebase.auth().currentUser.uid : '';
+    if (!chatId || !payload) return;
+    const threadObj = Object.assign({ id: chatId }, payload);
+    if (currentUid) saveLocalCachedGroup(currentUid, threadObj);
+    const idx = userChatThreads.findIndex(c => c && c.id === chatId);
+    if (idx >= 0) {
+        userChatThreads[idx] = Object.assign({}, userChatThreads[idx], threadObj);
+    } else {
+        userChatThreads.unshift(threadObj);
+    }
+    if (typeof renderChatThreads === 'function') {
+        renderChatThreads(false);
+    }
+}
+if (typeof window !== 'undefined') {
+    window.registerCreatedChatThread = registerCreatedChatThread;
+}
+
 function openChatDrawer(options = {}) {
     const isTourPreview = Boolean(options && options.tourPreview);
     if (!isTourPreview && isGuestUser()) {
@@ -1304,6 +1359,12 @@ function openChatDrawer(options = {}) {
 
     const drawer = document.getElementById('chatDrawer');
     if (drawer) {
+        // 每次打開抽屜時先收起舊的單一對話視窗，確保對話與群組列表清晰可見
+        document.getElementById('activeChatWindow')?.classList.add('hidden');
+        const currentUid = firebase.auth()?.currentUser ? firebase.auth().currentUser.uid : '';
+        if (currentUid) {
+            userChatThreads = mergeLocalCachedGroups(userChatThreads, currentUid);
+        }
         drawer.classList.remove('hidden');
         initStaticLongPressBindings();
         syncChatNotificationMuteIndicators();
@@ -1314,11 +1375,15 @@ function openChatDrawer(options = {}) {
         }
         renderOnlineStatusUI();
         switchChatTab((options && options.initialTab) ? options.initialTab : 'chats');
+        renderChatThreads(false);
     }
 }
 
 function closeChatDrawer() {
     closeChatThreadContextMenu();
+    if (typeof ClassroomEngine !== 'undefined' && typeof ClassroomEngine.detachGroupListeners === 'function') {
+        ClassroomEngine.detachGroupListeners();
+    }
     const rtdb = getRtdb();
     if (activeChatListener && currentActiveChatId && rtdb) {
         rtdb.ref(`chats/${currentActiveChatId}/messages`).off('value', activeChatListener);
@@ -1326,7 +1391,9 @@ function closeChatDrawer() {
         activeChatListener = null;
         activeChatReadListener = null;
     }
+    currentActiveChatId = null;
     currentChatMessages = [];
+    document.getElementById('activeChatWindow')?.classList.add('hidden');
     const drawer = document.getElementById('chatDrawer');
     if (drawer) drawer.classList.add('hidden');
 }

@@ -308,6 +308,16 @@
             }
 
             await newChatRef.set(payload);
+            if (typeof global.registerCreatedChatThread === 'function') {
+                global.registerCreatedChatThread(newChatRef.key, payload);
+            }
+            if (global.LzhApi && global.LzhApi.social && typeof global.LzhApi.social.createGroup === 'function') {
+                global.LzhApi.social.createGroup({
+                    name: groupName,
+                    teacherMode,
+                    maxMembers: teacherMode ? MAX_CLASSROOM_MEMBERS : 50
+                }).catch(() => {});
+            }
             closeCreateGroupModal();
             if (typeof showToast === 'function') {
                 showToast(teacherMode ? `🎓 已建立班級教室「${groupName}」` : `🎉 已成功建立群組「${groupName}」`, 'success');
