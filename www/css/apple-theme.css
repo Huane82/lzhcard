@@ -1,0 +1,409 @@
+/* ==========================================================================
+   LZHCard v15 — Apple HIG 簡潔設計系統 + 全螢幕彈窗 + 極簡全域翻譯條
+   強調色：Apple Blue (#007AFF / Dark #0A84FF)
+   ========================================================================== */
+
+:root {
+  --apple-accent: #007AFF;
+  --apple-accent-hover: #0062CC;
+  --apple-accent-soft: rgba(0, 122, 255, 0.10);
+  --apple-bg: #F2F2F7;
+  --apple-surface: #FFFFFF;
+  --apple-surface-2: #F9F9FB;
+  --apple-border: rgba(60, 60, 67, 0.12);
+  --apple-text: #1C1C1E;
+  --apple-text-2: #636366;
+  --apple-text-3: #8E8E93;
+  --apple-glass: rgba(255, 255, 255, 0.78);
+  --apple-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+  --apple-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06), 0 12px 28px rgba(0, 0, 0, 0.05);
+  --apple-radius-card: 18px;
+  --apple-radius-btn: 12px;
+  --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+}
+
+.dark {
+  --apple-accent: #0A84FF;
+  --apple-accent-hover: #409CFF;
+  --apple-accent-soft: rgba(10, 132, 255, 0.16);
+  --apple-bg: #000000;
+  --apple-surface: #1C1C1E;
+  --apple-surface-2: #2C2C2E;
+  --apple-border: rgba(84, 84, 88, 0.45);
+  --apple-text: #F2F2F7;
+  --apple-text-2: #AEAEB2;
+  --apple-text-3: #8E8E93;
+  --apple-glass: rgba(28, 28, 30, 0.82);
+  --apple-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --apple-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* 1. 全站字體、底色與質感 */
+html, body {
+  font-family: var(--apple-font) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.008em;
+}
+
+body {
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+}
+
+.dark body {
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+}
+
+/* 2. 毛玻璃導覽列與底部導覽列 */
+header, nav, #main-header, #bottom-nav {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+#main-header,
+header.sticky {
+  background-color: var(--apple-glass) !important;
+  border-bottom: 0.5px solid var(--apple-border) !important;
+  box-shadow: none !important;
+}
+
+#bottom-nav,
+nav.fixed.bottom-0 {
+  background-color: var(--apple-glass) !important;
+  border-top: 0.5px solid var(--apple-border) !important;
+  box-shadow: none !important;
+}
+
+/* 3. 蘋果感卡片與暗色表面覆寫（取代原本偏藍紫的 slate-800 AI 風） */
+.dark #main-header,
+.dark #bottom-nav {
+  background-color: var(--apple-glass) !important;
+  border-color: var(--apple-border) !important;
+}
+
+.dark #sec-settings > div,
+.dark #sec-list > div,
+.dark #sec-home button:not([class*="bg-brand"]):not([class*="bg-rose"]):not([class*="bg-emerald"]):not([class*="bg-sky"]):not([class*="bg-amber"]),
+.dark #quizContainer,
+.dark .modal-container,
+.dark .apple-card {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
+  color: var(--apple-text) !important;
+}
+
+.dark input[type="text"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="email"],
+.dark input[type="search"],
+.dark textarea,
+.dark select {
+  background-color: var(--apple-surface-2) !important;
+  border-color: var(--apple-border) !important;
+  color: var(--apple-text) !important;
+  border-radius: 12px;
+}
+
+/* 亮色卡片清爽邊框與細陰影 */
+#sec-home > div button.rounded-2xl,
+#sec-home > div .rounded-2xl,
+#flashcard,
+.apple-card {
+  border-radius: var(--apple-radius-card);
+  box-shadow: var(--apple-shadow-sm);
+}
+
+#flashcard {
+  box-shadow: var(--apple-shadow-md);
+  border: 0.5px solid var(--apple-border) !important;
+}
+
+/* 亮/暗模式下字卡正背面統一純淨底色（解決 #12 亮色背面仍暗色） */
+#flashcard > div {
+  background: var(--apple-surface) !important;
+  color: var(--apple-text) !important;
+}
+.dark #flashcard > div {
+  background: var(--apple-surface) !important;
+  color: var(--apple-text) !important;
+}
+
+/* 去 AI 感：把誇張的多彩大漸層弱化成蘋果單一強調色 */
+#sec-home .bg-gradient-to-br,
+#sec-home .bg-gradient-to-r {
+  background-image: none;
+}
+
+/* ==========================================================================
+   4. 全螢幕彈窗系統（#3：幾乎所有彈窗全螢幕化，左上角統一「‹ 返回」）
+   ========================================================================== */
+
+.lzh-fs-sheet {
+  padding: 0 !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  background-color: var(--apple-bg) !important;
+  backdrop-filter: none !important;
+}
+
+.lzh-fs-sheet > .lzh-fs-panel,
+.lzh-fs-sheet > div:not(.lzh-fs-backdrop) {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  margin: 0 !important;
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  animation: lzhSheetSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Drawer 類（chatDrawer, settingsDrawer, storeDrawer）隱藏半透明遮罩並讓內容區佔滿全螢幕 */
+.lzh-fs-drawer {
+  background-color: var(--apple-bg) !important;
+}
+
+.lzh-fs-drawer > .lzh-drawer-backdrop {
+  display: none !important;
+}
+
+.lzh-fs-drawer .lzh-drawer-panel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background-color: var(--apple-bg) !important;
+  box-shadow: none !important;
+  animation: lzhSheetSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 統一左上角「‹ 返回」頂部列 */
+.lzh-fs-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 8px) 16px 10px 8px;
+  background-color: var(--apple-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--apple-border);
+  flex-shrink: 0;
+}
+
+.lzh-fs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 10px;
+  color: var(--apple-accent);
+  font-size: 15px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.lzh-fs-back-btn:hover {
+  background-color: var(--apple-accent-soft);
+}
+
+.lzh-fs-back-btn:active {
+  opacity: 0.65;
+}
+
+.lzh-fs-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 56vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--apple-text);
+  pointer-events: none;
+}
+
+.lzh-fs-body-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+  padding-bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 28px);
+}
+
+.lzh-fs-body-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+@keyframes lzhSheetSlideIn {
+  from {
+    opacity: 0.5;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   5. 極簡全域翻譯＋快速拍照收入字庫控制條（#4 取代複雜的 App 內懸浮視窗）
+   ========================================================================== */
+
+/* 在一般 App / 網頁模式隱藏舊版複雜懸浮球與頁內多頁籤懸浮視窗（電腦桌寵殼層例外） */
+html:not([data-widget-mode="desktop"]) #floatingTranslatorBall {
+  display: none !important;
+}
+
+#lzhQuickGlobalBar {
+  position: fixed;
+  right: 14px;
+  bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 78px);
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 999px;
+  background-color: var(--apple-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 0.5px solid var(--apple-border);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.10);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.dark #lzhQuickGlobalBar {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+html[data-widget-mode="desktop"] #lzhQuickGlobalBar {
+  display: none !important;
+}
+
+.lzh-qgb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.lzh-qgb-btn:active {
+  transform: scale(0.96);
+}
+
+.lzh-qgb-toggle-on {
+  background-color: var(--apple-accent);
+  color: #FFFFFF;
+}
+
+.lzh-qgb-toggle-off {
+  background-color: rgba(142, 142, 147, 0.16);
+  color: var(--apple-text-2);
+}
+
+.lzh-qgb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.lzh-qgb-toggle-on .lzh-qgb-dot {
+  background-color: #34C759;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+}
+
+.lzh-qgb-toggle-off .lzh-qgb-dot {
+  background-color: #8E8E93;
+}
+
+.lzh-qgb-camera {
+  background-color: var(--apple-surface-2);
+  color: var(--apple-text);
+  border: 0.5px solid var(--apple-border);
+  padding: 0 11px;
+}
+
+.lzh-qgb-camera:hover {
+  background-color: var(--apple-accent-soft);
+  color: var(--apple-accent);
+}
+
+/* ==========================================================================
+   6. Apple Segmented Control / Buttons
+   ========================================================================== */
+.apple-btn-primary {
+  background-color: var(--apple-accent);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: var(--apple-radius-btn);
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.apple-btn-primary:hover {
+  background-color: var(--apple-accent-hover);
+}
+
+.apple-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.apple-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background-color: rgba(142, 142, 147, 0.14);
+  gap: 2px;
+}
+
+.apple-segmented > button {
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--apple-text-2);
+  transition: all 0.15s ease;
+}
+
+.apple-segmented > button[aria-selected="true"],
+.apple-segmented > button.active {
+  background-color: var(--apple-surface);
+  color: var(--apple-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}

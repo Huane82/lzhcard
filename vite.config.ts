@@ -15,7 +15,7 @@ function copyStaticWwwAssets() {
   return {
     name: 'copy-static-www-assets',
     closeBundle() {
-      const staticDirs = ['js', 'css', 'images'];
+      const staticDirs = ['js', 'css', 'images', 'data', 'audio'];
       for (const dir of staticDirs) {
         const src = path.join(wwwRoot, dir);
         const dest = path.join(distOut, dir);

@@ -4630,7 +4630,7 @@
 
     function isFeatureEnabled() {
         if (isDesktopWidgetShell()) return true;
-        return localStorage.getItem(STORAGE_ENABLED_KEY) === 'true';
+        return localStorage.getItem(STORAGE_ENABLED_KEY) !== 'false';
     }
 
     function setFeatureEnabled(enabled) {
@@ -7681,7 +7681,7 @@
                 if (raw === 'true') return true;
                 if (raw === 'false') return false;
             } catch (e) {}
-            return localStorage.getItem(STORAGE_ENABLED_KEY) === 'true';
+            return localStorage.getItem(STORAGE_ENABLED_KEY) !== 'false';
         }
         return isFeatureEnabled();
     }

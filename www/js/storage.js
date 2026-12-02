@@ -394,8 +394,8 @@ const StorageEngine = {
       phoneticPos: 'front',
       theme: 'system',
       studyMode: 'fsrs',
-      autoPlayAudio: false,
-      showSentenceFront: false,
+      autoPlayAudio: true,
+      showSentenceFront: true,
       notifFriendMsg: true,
       notifAnnouncements: true,
       notifFriendRequests: true,
@@ -415,10 +415,10 @@ const StorageEngine = {
     localStorage.setItem('lzhcard_phonetic_pos', defaults.phoneticPos);
     localStorage.setItem('theme_preference', defaults.theme);
     localStorage.setItem('lzhcard_study_mode', defaults.studyMode);
-    localStorage.setItem('lzhcard_auto_audio', 'false');
-    localStorage.setItem('lzhcard_show_sentence_front', 'false');
+    localStorage.setItem('lzhcard_auto_audio', 'true');
+    localStorage.setItem('lzhcard_show_sentence_front', 'true');
     localStorage.setItem('lzhcard_show_morphemes', 'true');
-    localStorage.setItem('lzhcard_floating_translator_enabled', 'false');
+    localStorage.setItem('lzhcard_floating_translator_enabled', 'true');
     localStorage.setItem('lzhcard_notif_friend_msg', 'true');
     localStorage.setItem('lzhcard_notif_announcements', 'true');
     localStorage.setItem('lzhcard_notif_friend_requests', 'true');
@@ -1407,8 +1407,8 @@ const StorageEngine = {
       phoneticPos: localStorage.getItem('lzhcard_phonetic_pos') || 'front',
       theme: localStorage.getItem('theme_preference') || 'system',
       studyMode: (localStorage.getItem('lzhcard_study_mode') === 'free' || (typeof window !== 'undefined' && window.isManualFreePractice)) ? 'free' : 'fsrs',
-      autoPlayAudio: localStorage.getItem('lzhcard_auto_audio') === 'true',
-      showSentenceFront: localStorage.getItem('lzhcard_show_sentence_front') === 'true',
+      autoPlayAudio: localStorage.getItem('lzhcard_auto_audio') !== 'false',
+      showSentenceFront: localStorage.getItem('lzhcard_show_sentence_front') !== 'false',
       showMorphemes: localStorage.getItem('lzhcard_show_morphemes') !== 'false',
       notifFriendMsg: localStorage.getItem('lzhcard_notif_friend_msg') !== 'false',
       notifAnnouncements: localStorage.getItem('lzhcard_notif_announcements') !== 'false',

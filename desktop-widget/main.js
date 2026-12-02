@@ -52,6 +52,7 @@ const MIME_TYPES = {
 
 let mainWin = null;
 let subtitleWin = null;
+let petWin = null;
 let tray = null;
 let localStaticServer = null;
 let localStaticServerOrigin = '';
@@ -94,17 +95,9 @@ function getCliArgValue(prefix) {
 
 function createWidgetTrayIcon() {
     if (trayIconCache) return trayIconCache;
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-        <defs>
-            <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#4f46e5"/>
-                <stop offset="100%" stop-color="#2563eb"/>
-            </linearGradient>
-        </defs>
-        <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#g)"/>
-        <circle cx="32" cy="32" r="16" fill="none" stroke="#ffffff" stroke-width="3.2"/>
-        <ellipse cx="32" cy="32" rx="8" ry="16" fill="none" stroke="#ffffff" stroke-width="2.6"/>
-        <line x1="16" y1="32" x2="48" y2="32" stroke="#ffffff" stroke-width="2.8"/>
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 120 120">
+        <rect width="120" height="120" rx="28" fill="#007AFF"/>
+        <path d="M29 31.5C29 28.4 32.6 26.8 34.9 28.9L49.5 42.2C52.8 41.2 56.3 40.7 60 40.7C63.7 40.7 67.2 41.2 70.5 42.2L85.1 28.9C87.4 26.8 91 28.4 91 31.5V56.8C91 74.2 77.6 87.5 62.1 92.6C60.7 93.1 59.3 93.1 57.9 92.6C42.4 87.5 29 74.2 29 56.8V31.5Z" fill="#FFFFFF"/>
     </svg>`;
     const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
     const img = nativeImage.createFromDataURL(dataUrl);
@@ -159,6 +152,18 @@ function ensureLocalHttpStaticServer() {
             try {
                 const reqUrl = new URL(req.url || '/', WIDGET_HTTP_ORIGIN);
                 let relPath = decodeURIComponent(reqUrl.pathname || '/');
+                if (relPath === '/__pet.html') {
+                    const petFile = path.join(__dirname, 'pet.html');
+                    fs.readFile(petFile, (err, buf) => {
+                        if (err) {
+                            res.writeHead(404);
+                            return res.end('Not Found');
+                        }
+                        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+                        res.end(buf);
+                    });
+                    return;
+                }
                 if (relPath === '/' || relPath === '') {
                     relPath = '/index.html';
                 }
@@ -398,6 +403,10 @@ function updateTrayMenu() {
                 mainWin.focus();
                 setExpandedStateFromMain(!isExpanded);
             }
+        },
+        {
+            label: (petWin && !petWin.isDestroyed() && petWin.isVisible()) ? '隱藏狐狸桌寵' : '顯示狐狸桌寵',
+            click: () => togglePetWindow()
         },
         { type: 'separator' },
         {
@@ -863,6 +872,95 @@ function registerIpcHandlers() {
             subtitleWin.webContents.send('subtitle:update', lastSubtitlePayload);
         }
     });
+
+    // v15 狐狸桌寵 IPC
+    ipcMain.handle('pet:open', async () => {
+        await createOrShowPetWindow();
+        return true;
+    });
+    ipcMain.handle('pet:toggle', async () => {
+        await togglePetWindow();
+        return Boolean(petWin && !petWin.isDestroyed() && petWin.isVisible());
+    });
+    ipcMain.on('pet:move-by', (_event, delta) => {
+        if (!petWin || petWin.isDestroyed()) return;
+        const b = petWin.getBounds();
+        const nx = Math.round(b.x + (Number(delta && delta.dx) || 0));
+        const ny = Math.round(b.y + (Number(delta && delta.dy) || 0));
+        petWin.setBounds({ x: nx, y: ny, width: b.width, height: b.height });
+        writeWidgetConfig({ petPos: { x: nx, y: ny } });
+    });
+    ipcMain.handle('pet:set-size', (_event, sz) => {
+        if (!petWin || petWin.isDestroyed()) return false;
+        const b = petWin.getBounds();
+        const w = Math.max(220, Math.min(420, Number(sz && sz.width) || 268));
+        const h = Math.max(240, Math.min(540, Number(sz && sz.height) || 300));
+        // 保持底部位置對齊，往上展開抽屜
+        const ny = Math.max(20, b.y + (b.height - h));
+        petWin.setBounds({ x: b.x, y: ny, width: w, height: h });
+        return true;
+    });
+}
+
+async function createOrShowPetWindow() {
+    if (petWin && !petWin.isDestroyed()) {
+        petWin.show();
+        petWin.setAlwaysOnTop(true, 'screen-saver');
+        updateTrayMenu();
+        return petWin;
+    }
+    const cfg = readWidgetConfig();
+    const wa = screen.getPrimaryDisplay().workArea;
+    const width = 268;
+    const height = 300;
+    const x = (cfg.petPos && typeof cfg.petPos.x === 'number') ? cfg.petPos.x : (wa.x + wa.width - width - 24);
+    const y = (cfg.petPos && typeof cfg.petPos.y === 'number') ? cfg.petPos.y : (wa.y + wa.height - height - 24);
+
+    petWin = new BrowserWindow({
+        width,
+        height,
+        x,
+        y,
+        frame: false,
+        transparent: true,
+        backgroundColor: '#00000000',
+        resizable: false,
+        alwaysOnTop: true,
+        skipTaskbar: true,
+        hasShadow: false,
+        icon: createWidgetTrayIcon(),
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    // 透過本機靜態伺服器載入，方便直接讀取 /images/companions/* 與語音
+    const origin = await ensureLocalHttpStaticServer();
+    if (origin) {
+        petWin.loadURL(`${origin}/__pet.html`);
+    } else {
+        petWin.loadFile(path.join(__dirname, 'pet.html'));
+    }
+
+    petWin.on('closed', () => {
+        petWin = null;
+        updateTrayMenu();
+    });
+    writeWidgetConfig({ petEnabled: true });
+    updateTrayMenu();
+    return petWin;
+}
+
+async function togglePetWindow() {
+    if (petWin && !petWin.isDestroyed() && petWin.isVisible()) {
+        petWin.hide();
+        writeWidgetConfig({ petEnabled: false });
+        updateTrayMenu();
+        return;
+    }
+    await createOrShowPetWindow();
 }
 
 const gotSingleLock = app.requestSingleInstanceLock();
@@ -911,6 +1009,10 @@ if (!gotSingleLock) {
         tray.on('click', () => toggleWidgetVisibilityOrExpand());
 
         await createMainWindow();
+        const savedCfg = readWidgetConfig();
+        if (savedCfg.petEnabled !== false) {
+            await createOrShowPetWindow();
+        }
 
         let registered = false;
         try {

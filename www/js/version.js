@@ -1,47 +1,82 @@
 /**
- * LZHCard - 版本檢查與本地快取徹底清洗腳本 (js/version.js)
+ * LZHCard v15 — 版本檢查與安全快取清洗腳本 (js/version.js)
+ * 修正：升版時保留離線音庫、離線辭典包、3D 資源包與使用者自訂伴侶圖片，避免更新後離線資料被洗掉。
  */
 (async function () {
-    // 👇 每次需要徹底清空使用者本地舊資料時，修改這個版號（需與 index.html 的 ?v= 一致）
-    const CURRENT_VERSION = '9.26.11.16.11.42';
+    const CURRENT_VERSION = '15.0.0';
     const VERSION_KEY = 'lzhcard_app_version';
+    const PRESERVED_CACHE_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
+    const PRESERVED_IDB_NAMES = new Set(['LzhOfflineAssetsDB', 'LzhCompanionMediaDB']);
+    const PRESERVED_LS_PREFIXES = [
+        'lzh_companion_',
+        'lzh_offline_pack_',
+        'lzh_daily_goal_',
+        'lzh_gamification_',
+        'lzh_currency_',
+        'lzhcard_auto_audio',
+        'lzhcard_show_sentence_front',
+        'lzhcard_floating_translator_enabled',
+        'theme_preference'
+    ];
+
     const savedVersion = localStorage.getItem(VERSION_KEY);
+    if (savedVersion === CURRENT_VERSION) return;
 
-    if (savedVersion !== CURRENT_VERSION) {
-        // 1. 同步清空 localStorage 與 sessionStorage
-        localStorage.clear();
+    // 1. 保留關鍵使用者偏好與離線資源紀錄，其餘舊快取安全清理
+    const preservedLs = {};
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k) continue;
+            if (PRESERVED_LS_PREFIXES.some((p) => k.startsWith(p))) {
+                preservedLs[k] = localStorage.getItem(k);
+            }
+        }
+    } catch (e) {}
+
+    // 僅對非常舊的 v9 以下版本做全面清洗；v15+ 採平滑升級不洗使用者本地單字
+    const isLegacyWipe = savedVersion && savedVersion.startsWith('9.');
+    if (isLegacyWipe) {
         sessionStorage.clear();
-
-        // 2. 清空所有 IndexedDB 資料庫（含單字庫與舊登入狀態）
-        if ('indexedDB' in window && typeof indexedDB.databases === 'function') {
-            try {
-                const dbs = await indexedDB.databases();
-                await Promise.all(
-                    dbs.map(db => new Promise(resolve => {
-                        if (!db.name) return resolve();
-                        const req = indexedDB.deleteDatabase(db.name);
-                        req.onsuccess = resolve;
-                        req.onerror = resolve;
-                        req.onblocked = resolve;
-                    }))
-                );
-            } catch (e) {
-                console.warn('IndexedDB 清除失敗:', e);
-            }
-        }
-
-        // 3. 清空瀏覽器 Cache Storage
-        if ('caches' in window) {
-            try {
-                const cacheNames = await caches.keys();
-                await Promise.all(cacheNames.map(name => caches.delete(name)));
-            } catch (e) {
-                console.warn('Cache Storage 清除失敗:', e);
-            }
-        }
-
-        // 4. 寫入新版號並強制重新載入頁面
-        localStorage.setItem(VERSION_KEY, CURRENT_VERSION);
-        window.location.reload();
     }
+
+    // 2. 清空非白名單的 IndexedDB（若為舊版遷移）
+    if (isLegacyWipe && 'indexedDB' in window && typeof indexedDB.databases === 'function') {
+        try {
+            const dbs = await indexedDB.databases();
+            await Promise.all(
+                dbs.map((db) => new Promise((resolve) => {
+                    if (!db.name || PRESERVED_IDB_NAMES.has(db.name)) return resolve();
+                    const req = indexedDB.deleteDatabase(db.name);
+                    req.onsuccess = resolve;
+                    req.onerror = resolve;
+                    req.onblocked = resolve;
+                }))
+            );
+        } catch (e) {
+            console.warn('IndexedDB 清除略過:', e);
+        }
+    }
+
+    // 3. 僅清理舊的 App Shell Cache，絕不刪除離線語音／辭典／3D 資源包
+    if ('caches' in window) {
+        try {
+            const cacheNames = await caches.keys();
+            await Promise.all(
+                cacheNames
+                    .filter((name) => !PRESERVED_CACHE_PREFIXES.some((p) => name.startsWith(p)))
+                    .map((name) => caches.delete(name))
+            );
+        } catch (e) {
+            console.warn('Cache Storage 清除略過:', e);
+        }
+    }
+
+    // 4. 還原白名單偏好並寫入新版號
+    try {
+        Object.keys(preservedLs).forEach((k) => {
+            if (preservedLs[k] !== null) localStorage.setItem(k, preservedLs[k]);
+        });
+        localStorage.setItem(VERSION_KEY, CURRENT_VERSION);
+    } catch (e) {}
 })();

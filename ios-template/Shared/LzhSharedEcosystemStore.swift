@@ -275,6 +275,57 @@ public enum LzhSharedEcosystemStore {
         return result
     }
 
+    private static let kCompanionSnapshotKey = "lzh_v15_companion_snapshot_json"
+
+    public struct CompanionSnapshot: Codable, Equatable {
+        public var companionName: String
+        public var mode: String
+        public var isAngry: Bool
+        public var todayReviews: Int
+        public var targetReviews: Int
+        public var streakDays: Int
+        public var greeting: String
+        public var updatedAt: TimeInterval
+
+        public init(
+            companionName: String = "小狐",
+            mode: String = "partner",
+            isAngry: Bool = false,
+            todayReviews: Int = 0,
+            targetReviews: Int = 20,
+            streakDays: Int = 1,
+            greeting: String = "準備好一起背單字了嗎？",
+            updatedAt: TimeInterval = Date().timeIntervalSince1970
+        ) {
+            self.companionName = companionName
+            self.mode = mode
+            self.isAngry = isAngry
+            self.todayReviews = todayReviews
+            self.targetReviews = targetReviews
+            self.streakDays = streakDays
+            self.greeting = greeting
+            self.updatedAt = updatedAt
+        }
+    }
+
+    public static func saveCompanionSnapshot(_ snapshot: CompanionSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        for ud in resolveUserDefaultsTargets() {
+            ud.set(data, forKey: kCompanionSnapshotKey)
+            ud.synchronize()
+        }
+    }
+
+    public static func loadCompanionSnapshot() -> CompanionSnapshot {
+        for ud in resolveUserDefaultsTargets() {
+            if let data = ud.data(forKey: kCompanionSnapshotKey),
+               let decoded = try? JSONDecoder().decode(CompanionSnapshot.self, from: data) {
+                return decoded
+            }
+        }
+        return CompanionSnapshot()
+    }
+
     public static func dispatchShortcutAction(_ action: String) {
         let clean = action.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }

@@ -169,6 +169,41 @@ public struct SaveLatestSubtitleShortcutIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+public struct CheckCompanionGoalIntent: AppIntent {
+    public static var title: LocalizedStringResource = "詢問伴侶今日目標進度"
+    public static var description = IntentDescription("由你的 LZHCard 伴侶回報今日剩餘複習數、連勝與情緒狀態。")
+    public static var openAppWhenRun: Bool = false
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        let snap = LzhSharedEcosystemStore.loadCompanionSnapshot()
+        let remain = max(0, snap.targetReviews - snap.todayReviews)
+        if snap.isAngry {
+            return .result(dialog: "\(snap.companionName)氣鼓鼓地說：昨天偷懶囉！今天還差 \(remain) 張達標，快回來補進度吧！")
+        }
+        if remain == 0 {
+            return .result(dialog: "\(snap.companionName)開心地說：今日目標 \(snap.todayReviews)/\(snap.targetReviews) 張全部完成啦！連續 \(snap.streakDays) 天超棒的！")
+        }
+        return .result(dialog: "\(snap.companionName)提醒你：今天已完成 \(snap.todayReviews)/\(snap.targetReviews) 張，只差 \(remain) 張就能達標囉！")
+    }
+}
+
+@available(iOS 16.0, *)
+public struct StartCompanionDialogueIntent: AppIntent {
+    public static var title: LocalizedStringResource = "與 LZHCard 伴侶情境對話"
+    public static var description = IntentDescription("立即開啟 LZHCard 情境對話模式，與伴侶用英文或日文聊天練口說。")
+    public static var openAppWhenRun: Bool = true
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        LzhSharedEcosystemStore.dispatchShortcutAction("open_companion_dialogue")
+        return .result(dialog: "正在開啟 LZHCard 情境對話模式。")
+    }
+}
+
+@available(iOS 16.0, *)
 public struct LzhShortcutsProvider: AppShortcutsProvider {
     public static var appShortcuts: [AppShortcut] {
         AppShortcut(
@@ -233,6 +268,24 @@ public struct LzhShortcutsProvider: AppShortcutsProvider {
             ],
             shortTitle: "收藏字幕",
             systemImageName: "bookmark.fill"
+        )
+        AppShortcut(
+            intent: CheckCompanionGoalIntent(),
+            phrases: [
+                "問問 \(.applicationName) 伴侶今天目標",
+                "\(.applicationName) 小狐今天還差幾張"
+            ],
+            shortTitle: "伴侶進度",
+            systemImageName: "heart.text.square.fill"
+        )
+        AppShortcut(
+            intent: StartCompanionDialogueIntent(),
+            phrases: [
+                "用 \(.applicationName) 情境對話",
+                "跟 \(.applicationName) 伴侶聊英文"
+            ],
+            shortTitle: "伴侶對話",
+            systemImageName: "bubble.left.and.bubble.right.fill"
         )
     }
 }

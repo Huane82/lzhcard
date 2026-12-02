@@ -239,15 +239,15 @@ function startOnboardingFlow() {
     if (obCustomNotice) obCustomNotice.classList.toggle('hidden', savedTarget !== 'custom');
     if (cardSelect) cardSelect.value = localStorage.getItem('lzhcard_display_mode') || 'target_front';
 
-    // 🔒 若使用者先前已設定過則保留原設定；未設定過才套用預設（句子在背面、自動語音關閉）
+    // 🔒 若使用者先前已設定過則保留原設定；未設定過才套用預設（句子在正面、自動語音開啟）
     const savedSentenceFront = localStorage.getItem('lzhcard_show_sentence_front');
     if (sentencePosSelect) {
-        sentencePosSelect.value = (savedSentenceFront === 'true') ? 'front' : 'back';
+        sentencePosSelect.value = (savedSentenceFront === 'false') ? 'back' : 'front';
     }
 
     const savedAutoAudio = localStorage.getItem('lzhcard_auto_audio');
     if (autoAudioSelect) {
-        autoAudioSelect.value = (savedAutoAudio === 'true') ? 'true' : 'false';
+        autoAudioSelect.value = (savedAutoAudio === 'false') ? 'false' : 'true';
     }
 
     if (typeof openModal === 'function') openModal('onboardingSetupModal');
@@ -258,10 +258,10 @@ function startOnboardingFlow() {
  */
 async function skipOnboardingSetup() {
     if (localStorage.getItem('lzhcard_auto_audio') === null) {
-        localStorage.setItem('lzhcard_auto_audio', 'false');
+        localStorage.setItem('lzhcard_auto_audio', 'true');
     }
     if (localStorage.getItem('lzhcard_show_sentence_front') === null) {
-        localStorage.setItem('lzhcard_show_sentence_front', 'false');
+        localStorage.setItem('lzhcard_show_sentence_front', 'true');
     }
     markOnboardingSetupSeen(false);
     if (typeof syncSettingsUI === 'function') syncSettingsUI();

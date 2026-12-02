@@ -7,6 +7,7 @@ import { verifySelfJwt } from '../auth/tokens.js';
 import { applyCoinDeltaTx } from '../billing/coinLedger.js';
 import { sanitizeJsonValue } from '../etl/normalizers.js';
 import { extractBearerFromRequest, type createAuthenticateMiddleware } from '../middleware/authenticate.js';
+import { backfillFirebaseUsers, isFirebaseAdminConfigured } from '../admin/firebaseBackfill.js';
 
 export interface AdminRoutesDeps {
   pool: pg.Pool;
@@ -173,11 +174,18 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: AdminRoute
   const handleListPlayers = async (req: FastifyRequest) => {
     const query = (req.query || {}) as Record<string, unknown>;
     const q = String(query.q || '').trim().toLowerCase();
-    const sortBy = String(query.sort || 'rankPoints').trim();
+    const sortBy = String(query.sort || 'newest').trim();
+
+    // 先回補 Firebase 上已註冊、但尚未進入 PostgreSQL 的新用戶與暱稱（2 分鐘節流；refresh=1 強制）
+    const forceSync = String(query.refresh || '') === '1';
+    const backfill = isFirebaseAdminConfigured()
+      ? await backfillFirebaseUsers(pool, { force: forceSync })
+      : null;
 
     const res = await pool.query(
       `SELECT u.id, u.firebase_uid, u.email, u.role, u.coins_balance,
               u.is_banned, u.ban_reason, u.banned_at, u.ban_expires_at,
+              u.created_at AS user_created_at,
               u.updated_at AS user_updated_at,
               up.nickname, up.nickname_lower,
               up.cosmetic_frame, up.cosmetic_banner, up.cosmetic_title,
@@ -248,7 +256,8 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: AdminRoute
           bannedAt: r.banned_at ? new Date(r.banned_at).getTime() : 0,
           expiresAt: r.ban_expires_at ? new Date(r.ban_expires_at).getTime() : 0
         },
-        lastActiveAt
+        lastActiveAt,
+        createdAt: r.user_created_at ? new Date(r.user_created_at).getTime() : 0
       };
     });
 
@@ -264,6 +273,7 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: AdminRoute
     }
 
     players.sort((a, b) => {
+      if (sortBy === 'newest') return b.createdAt - a.createdAt;
       if (sortBy === 'level') return b.progression.level - a.progression.level || b.progression.xp - a.progression.xp;
       if (sortBy === 'coins') return b.coins - a.coins;
       if (sortBy === 'banned') return Number(b.ban.isBanned) - Number(a.ban.isBanned);
@@ -271,11 +281,41 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: AdminRoute
       return b.progression.rankPoints - a.progression.rankPoints || b.progression.level - a.progression.level;
     });
 
-    return { ok: true, total: players.length, players };
+    return {
+      ok: true,
+      total: players.length,
+      players,
+      firebaseSync: backfill
+        ? {
+            available: backfill.available,
+            ok: backfill.ok,
+            created: backfill.created,
+            linked: backfill.linked,
+            nicknamesUpdated: backfill.nicknamesUpdated,
+            ranAt: backfill.ranAt,
+            error: backfill.error || ''
+          }
+        : { available: false, ok: false, created: 0, linked: 0, nicknamesUpdated: 0, ranAt: 0, error: '' }
+    };
   };
 
   app.get('/v1/admin/players', { preHandler: requireAdminPreHandler }, handleListPlayers);
   app.get('/admin/players', { preHandler: requireAdminPreHandler }, handleListPlayers);
+
+  // 手動強制同步 Firebase 用戶（管理面板「同步新用戶」按鈕）
+  const handleSyncFirebaseUsers = async () => {
+    if (!isFirebaseAdminConfigured()) {
+      return {
+        ok: false,
+        available: false,
+        error: '伺服器尚未設定 GOOGLE_APPLICATION_CREDENTIALS（Firebase 服務帳戶），無法直接讀取 Firebase 用戶'
+      };
+    }
+    const result = await backfillFirebaseUsers(pool, { force: true });
+    return { ...result };
+  };
+  app.post('/v1/admin/players/sync-firebase', { preHandler: requireAdminPreHandler }, handleSyncFirebaseUsers);
+  app.post('/admin/players/sync-firebase', { preHandler: requireAdminPreHandler }, handleSyncFirebaseUsers);
 
   // ==========================================================================
   // 2. Admin Update Player (Coins via coin_ledger, Membership, Quota, Progression, Cosmetics)

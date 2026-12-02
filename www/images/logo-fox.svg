@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="appleBlue" x1="0" y1="0" x2="0" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#007AFF"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="28" fill="url(#appleBlue)"/>
+  <!-- Minimalist geometric fox head silhouette -->
+  <path d="M29 31.5C29 28.4 32.6 26.8 34.9 28.9L49.5 42.2C52.8 41.2 56.3 40.7 60 40.7C63.7 40.7 67.2 41.2 70.5 42.2L85.1 28.9C87.4 26.8 91 28.4 91 31.5V56.8C91 74.2 77.6 87.5 62.1 92.6C60.7 93.1 59.3 93.1 57.9 92.6C42.4 87.5 29 74.2 29 56.8V31.5Z" fill="#FFFFFF"/>
+  <!-- Clean negative-space inner snout cheek cut -->
+  <path d="M46.5 62.5C46.5 60.4 48.2 58.7 50.3 58.7C52.4 58.7 54.1 60.4 54.1 62.5C54.1 64.6 52.4 66.3 50.3 66.3C48.2 66.3 46.5 64.6 46.5 62.5Z" fill="#007AFF"/>
+  <path d="M65.9 62.5C65.9 60.4 67.6 58.7 69.7 58.7C71.8 58.7 73.5 60.4 73.5 62.5C73.5 64.6 71.8 66.3 69.7 66.3C67.6 66.3 65.9 64.6 65.9 62.5Z" fill="#007AFF"/>
+  <path d="M55.8 76.2C55.2 75.3 55.9 74 57 74H63C64.1 74 64.8 75.3 64.2 76.2L61.2 80.4C60.6 81.2 59.4 81.2 58.8 80.4L55.8 76.2Z" fill="#007AFF"/>
+</svg>

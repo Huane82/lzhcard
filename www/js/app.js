@@ -1087,9 +1087,9 @@ function renderFrontContextSentence(card) {
     const textEl = document.getElementById('cardFrontSentence');
     if (!box || !textEl) return false;
 
-    let enabled = false;
+    let enabled = true;
     try {
-        enabled = localStorage.getItem('lzhcard_show_sentence_front') === 'true';
+        enabled = localStorage.getItem('lzhcard_show_sentence_front') !== 'false';
     } catch (e) {}
 
     if (!enabled || !card || !isUsableFrontSentence(card.sentence)) {
@@ -1532,14 +1532,14 @@ function speakWord(options = {}) {
 
 function triggerAutoPlayCardAudio(card, shouldSpeak) {
     if (!shouldSpeak) return;
-    if (localStorage.getItem('lzhcard_auto_audio') !== 'true') return;
+    if (localStorage.getItem('lzhcard_auto_audio') === 'false') return;
     if (!card || !card.word || !isFlashcardScreenActive()) return;
 
     stopSpeakingWord();
     const scheduledCard = card;
     autoSpeakTimer = setTimeout(() => {
         autoSpeakTimer = null;
-        if (localStorage.getItem('lzhcard_auto_audio') !== 'true') return;
+        if (localStorage.getItem('lzhcard_auto_audio') === 'false') return;
         if (!isFlashcardScreenActive()) return;
         if (!currentCard || currentCard !== scheduledCard) return;
         speakWord({ isAuto: true });
@@ -2828,11 +2828,11 @@ function getMasterFloatingEnabledState() {
     if (typeof FloatingTranslator !== 'undefined' && typeof FloatingTranslator.isEnabled === 'function') {
         return Boolean(FloatingTranslator.isEnabled());
     }
-    return localStorage.getItem('lzhcard_floating_translator_enabled') === 'true';
+    return localStorage.getItem('lzhcard_floating_translator_enabled') !== 'false';
 }
 
 function toggleHomeAutoAudioBtn() {
-    const cur = localStorage.getItem('lzhcard_auto_audio') === 'true';
+    const cur = localStorage.getItem('lzhcard_auto_audio') !== 'false';
     const next = !cur;
     if (typeof handleAutoPlayAudioChange === 'function') {
         handleAutoPlayAudioChange(next);
@@ -2845,7 +2845,7 @@ function toggleHomeAutoAudioBtn() {
 function updateFloatingMasterSwitchUI() {
     const isIos = isIosClientDevice();
     const enabled = getMasterFloatingEnabledState();
-    const autoAudioEnabled = localStorage.getItem('lzhcard_auto_audio') === 'true';
+    const autoAudioEnabled = localStorage.getItem('lzhcard_auto_audio') !== 'false';
 
     const btn = document.getElementById('quickActionFloatingToggleBtn');
     const iconWrap = document.getElementById('quickFloatingIconWrap');

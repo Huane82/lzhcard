@@ -7,13 +7,13 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "background_color": "#F2F2F7",
+  "theme_color": "#007AFF",
   "lang": "zh-TW",
   "icons": [
     {
-      "src": "images/logo.png",
-      "sizes": "512x512",
+      "src": "images/icon-192.png",
+      "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
@@ -21,7 +21,7 @@
       "src": "images/logo.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "maskable"
+      "purpose": "any maskable"
     }
   ]
 }

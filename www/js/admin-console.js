@@ -30,8 +30,9 @@
     let allPlayersList = [];
     let playersList = [];
     let playerSearchQuery = '';
-    let playerSortBy = 'rankPoints';
+    let playerSortBy = 'newest';
     let playersLoadError = '';
+    let lastFirebaseSyncInfo = null;
     let selectedPlayer = null;
     let appealsList = [];
     let appealsLoadError = '';
@@ -82,6 +83,11 @@
         try {
             if (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) {
                 return await firebase.auth().currentUser.getIdToken(forceRefresh);
+            }
+        } catch (e) {}
+        try {
+            if (global.LzhApi && typeof global.LzhApi.getAccessToken === 'function') {
+                return global.LzhApi.getAccessToken() || '';
             }
         } catch (e) {}
         return '';
@@ -240,13 +246,14 @@
 
     function applyClientFilterAndSort() {
         const q = String(playerSearchQuery || '').trim().toLowerCase();
-        const sortBy = String(playerSortBy || 'rankPoints').trim();
+        const sortBy = String(playerSortBy || 'newest').trim();
 
         let filtered = allPlayersList.slice();
         if (q) {
             filtered = filtered.filter((p) => {
                 return (
                     String(p.uid || '').toLowerCase().includes(q) ||
+                    String(p.uuid || '').toLowerCase().includes(q) ||
                     String(p.email || '').toLowerCase().includes(q) ||
                     String(p.nickname || '').toLowerCase().includes(q) ||
                     String(p.nicknameLower || '').toLowerCase().includes(q)
@@ -257,6 +264,9 @@
         filtered.sort((a, b) => {
             const pa = a.progression || { level: 1, xp: 0, rankPoints: 0 };
             const pb = b.progression || { level: 1, xp: 0, rankPoints: 0 };
+            if (sortBy === 'newest') {
+                return ((Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)) || ((Number(b.lastActiveAt) || 0) - (Number(a.lastActiveAt) || 0));
+            }
             if (sortBy === 'level') {
                 return ((pb.level || 1) - (pa.level || 1)) || ((pb.xp || 0) - (pa.xp || 0));
             }
@@ -295,7 +305,7 @@
         bindPlayerRowClicks();
     }
 
-    async function fetchPlayersList({ resetFilter = false } = {}) {
+    async function fetchPlayersList({ resetFilter = false, forceSync = false } = {}) {
         if (resetFilter) {
             playerSearchQuery = '';
         }
@@ -304,16 +314,40 @@
         renderAdminBody();
         try {
             const params = new URLSearchParams();
-            params.set('sort', playerSortBy || 'rankPoints');
+            params.set('sort', playerSortBy || 'newest');
+            if (forceSync) params.set('refresh', '1');
             const data = await adminApiFetch(`/admin/players?${params.toString()}`);
             allPlayersList = Array.isArray(data.players) ? data.players : [];
+            lastFirebaseSyncInfo = data.firebaseSync || null;
             applyClientFilterAndSort();
+            if (forceSync && lastFirebaseSyncInfo && lastFirebaseSyncInfo.ok) {
+                const added = Number(lastFirebaseSyncInfo.created || 0) + Number(lastFirebaseSyncInfo.linked || 0);
+                if (added > 0 || Number(lastFirebaseSyncInfo.nicknamesUpdated || 0) > 0) {
+                    toast(`已同步 Firebase：補入 ${added} 位新用戶、更新 ${lastFirebaseSyncInfo.nicknamesUpdated || 0} 筆暱稱`, 'success');
+                }
+            }
         } catch (err) {
             playersLoadError = err.message || '載入玩家列表失敗';
             toast(playersLoadError, 'error');
         } finally {
             isLoadingPlayers = false;
             renderAdminBody();
+        }
+    }
+
+    async function triggerFirebaseUserSync() {
+        try {
+            toast('正在從 Firebase 同步最新註冊用戶...', 'info');
+            const res = await adminApiFetch('/admin/players/sync-firebase', { method: 'POST' });
+            if (res && res.ok) {
+                toast(`同步完成：新增 ${res.created || 0} 位、關聯 ${res.linked || 0} 位、更新暱稱 ${res.nicknamesUpdated || 0} 筆`, 'success');
+                await fetchPlayersList({ forceSync: false });
+            } else {
+                toast((res && res.error) || '無法同步 Firebase 用戶（伺服器可能未設定 Firebase 憑證）', 'warning');
+                await fetchPlayersList({ forceSync: true });
+            }
+        } catch (err) {
+            toast(`同步失敗：${err.message || '請稍後再試'}`, 'error');
         }
     }
 
@@ -497,6 +531,7 @@
             const isBanned = Boolean(p.ban && p.ban.isBanned);
             const tier = (p.membership && p.membership.tier) || 'free';
             const prog = p.progression || { level: 1, xp: 0, rankPoints: 0, rankTier: '青銅 III' };
+            const createdLabel = p.createdAt ? new Date(p.createdAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
             return `
                 <button type="button" data-admin-select-uid="${escapeHtml(p.uid)}"
                     class="w-full p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 hover:bg-rose-50/60 dark:hover:bg-slate-800 border ${isBanned ? 'border-rose-400 dark:border-rose-700' : 'border-slate-200 dark:border-slate-700'} text-left transition flex items-center justify-between gap-3 cursor-pointer">
@@ -506,6 +541,7 @@
                             ${p.isAdmin ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-600 text-white">ADMIN</span>' : ''}
                             ${isBanned ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-700">🚫 已封鎖</span>' : ''}
                             ${tier !== 'free' ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 uppercase">${escapeHtml(tier)}</span>` : ''}
+                            ${createdLabel ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">註冊 ${escapeHtml(createdLabel)}</span>` : ''}
                         </div>
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">${escapeHtml(p.email || p.uid)}</div>
                         <div class="text-[11px] text-slate-600 dark:text-slate-300 font-semibold">
@@ -520,7 +556,7 @@
 
     function renderPlayersListHtml() {
         const searchVal = playerSearchQuery || '';
-        const sortVal = playerSortBy || 'rankPoints';
+        const sortVal = playerSortBy || 'newest';
         const totalText = allPlayersList.length !== playersList.length
             ? `顯示 ${playersList.length} / ${allPlayersList.length} 位玩家（點擊玩家即可修改數值與封鎖控制）`
             : `共 ${playersList.length} 位玩家（點擊玩家即可修改數值與封鎖控制）`;
@@ -529,15 +565,17 @@
             <div class="space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2">
                     <div class="flex-1 flex items-center gap-1.5">
-                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、Email 或 UID 即時篩選..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
-                        <button type="button" id="adminPlayerRefreshBtn" title="重新從伺服器載入" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
+                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、Email 或 UID 即時篩選（Enter 同步最新）..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
+                        <button type="button" id="adminPlayerRefreshBtn" title="重新從伺服器載入並同步新用戶" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
+                        <button type="button" id="adminPlayerSyncFbBtn" title="立即從 Firebase 補齊最新註冊用戶與暱稱" class="min-h-[38px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer shrink-0">同步新用戶</button>
                     </div>
                     <select id="adminPlayerSortSelect" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
+                        <option value="newest" ${sortVal === 'newest' ? 'selected' : ''}>排序：最新註冊優先</option>
+                        <option value="lastActive" ${sortVal === 'lastActive' ? 'selected' : ''}>排序：最近活躍時間</option>
                         <option value="rankPoints" ${sortVal === 'rankPoints' ? 'selected' : ''}>排序：排位積分高到低</option>
                         <option value="level" ${sortVal === 'level' ? 'selected' : ''}>排序：等級經驗高到低</option>
                         <option value="coins" ${sortVal === 'coins' ? 'selected' : ''}>排序：金幣數高到低</option>
                         <option value="banned" ${sortVal === 'banned' ? 'selected' : ''}>排序：封鎖帳號優先</option>
-                        <option value="lastActive" ${sortVal === 'lastActive' ? 'selected' : ''}>排序：最近活躍時間</option>
                     </select>
                 </div>
                 <div id="adminPlayersCountLabel" class="text-[11px] font-bold text-slate-500 dark:text-slate-400">${escapeHtml(totalText)}</div>
@@ -562,11 +600,15 @@
 
     function bindPlayersListEvents() {
         const refreshBtn = document.getElementById('adminPlayerRefreshBtn');
+        const syncFbBtn = document.getElementById('adminPlayerSyncFbBtn');
         const searchInp = document.getElementById('adminPlayerSearchInput');
         const sortSel = document.getElementById('adminPlayerSortSelect');
 
         if (refreshBtn) {
-            refreshBtn.onclick = () => fetchPlayersList();
+            refreshBtn.onclick = () => fetchPlayersList({ forceSync: true });
+        }
+        if (syncFbBtn) {
+            syncFbBtn.onclick = () => triggerFirebaseUserSync();
         }
         if (searchInp) {
             searchInp.oninput = () => {
@@ -579,13 +621,17 @@
                     e.preventDefault();
                     playerSearchQuery = searchInp.value || '';
                     applyClientFilterAndSort();
-                    updatePlayersRowsDomOnly();
+                    if (playerSearchQuery.trim() && playersList.length === 0) {
+                        fetchPlayersList({ forceSync: true });
+                    } else {
+                        updatePlayersRowsDomOnly();
+                    }
                 }
             };
         }
         if (sortSel) {
             sortSel.onchange = () => {
-                playerSortBy = sortSel.value || 'rankPoints';
+                playerSortBy = sortSel.value || 'newest';
                 applyClientFilterAndSort();
                 updatePlayersRowsDomOnly();
             };

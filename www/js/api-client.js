@@ -552,6 +552,9 @@
       },
       patch(payload) {
         return request('/v1/sync/state', { method: 'PATCH', body: payload });
+      },
+      patchProfile(payload) {
+        return request('/v1/sync/profile', { method: 'PATCH', body: payload });
       }
     },
 

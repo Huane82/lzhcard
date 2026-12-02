@@ -141,16 +141,16 @@ function syncSettingsUI() {
         privacyToggle.checked = !!(window.userData && window.userData.privacyHideStatus);
     }
 
-    // 🔊 同步「切換單字卡自動播放發音」開關 (autoPlayAudioToggle)
+    // 🔊 同步「切換單字卡自動播放發音」開關 (autoPlayAudioToggle，預設開啟)
     const autoAudioToggle = document.getElementById('autoPlayAudioToggle');
     if (autoAudioToggle) {
-        autoAudioToggle.checked = localStorage.getItem('lzhcard_auto_audio') === 'true';
+        autoAudioToggle.checked = localStorage.getItem('lzhcard_auto_audio') !== 'false';
     }
 
-    // 📖 同步「字卡正面顯示例句（語境推理模式）」開關 (showSentenceFrontToggle)
+    // 📖 同步「字卡正面顯示例句（語境推理模式）」開關 (showSentenceFrontToggle，預設開啟)
     const sentenceFrontToggle = document.getElementById('showSentenceFrontToggle');
     if (sentenceFrontToggle) {
-        sentenceFrontToggle.checked = localStorage.getItem('lzhcard_show_sentence_front') === 'true';
+        sentenceFrontToggle.checked = localStorage.getItem('lzhcard_show_sentence_front') !== 'false';
     }
 
     // 🧩 同步「刷字卡自動標示字根字首字尾」開關 (showMorphemesToggle，預設開啟)
@@ -170,7 +170,7 @@ function syncSettingsUI() {
     if (floatingToggle) {
         floatingToggle.checked = typeof window.getMasterFloatingEnabledState === 'function'
             ? Boolean(window.getMasterFloatingEnabledState())
-            : (localStorage.getItem('lzhcard_floating_translator_enabled') === 'true');
+            : (localStorage.getItem('lzhcard_floating_translator_enabled') !== 'false');
     }
     if (typeof window.updateFloatingMasterSwitchUI === 'function') {
         window.updateFloatingMasterSwitchUI();
@@ -580,16 +580,16 @@ if (typeof window !== 'undefined') {
  */
 function initStudyPreferenceDefaults() {
     if (localStorage.getItem('lzhcard_auto_audio') === null) {
-        localStorage.setItem('lzhcard_auto_audio', 'false');
+        localStorage.setItem('lzhcard_auto_audio', 'true');
     }
     if (localStorage.getItem('lzhcard_show_sentence_front') === null) {
-        localStorage.setItem('lzhcard_show_sentence_front', 'false');
+        localStorage.setItem('lzhcard_show_sentence_front', 'true');
     }
     if (localStorage.getItem('lzhcard_show_morphemes') === null) {
         localStorage.setItem('lzhcard_show_morphemes', 'true');
     }
     if (localStorage.getItem('lzhcard_floating_translator_enabled') === null) {
-        localStorage.setItem('lzhcard_floating_translator_enabled', 'false');
+        localStorage.setItem('lzhcard_floating_translator_enabled', 'true');
     }
     if (localStorage.getItem('lzhcard_study_mode') === null) {
         localStorage.setItem('lzhcard_study_mode', 'fsrs');

@@ -1058,6 +1058,9 @@ async function claimUniqueNicknameTransaction(uid, newNickname, extraUserFields 
     }
   });
 
+  if (window.LzhApi && window.LzhApi.sync && typeof window.LzhApi.sync.patchProfile === 'function') {
+    window.LzhApi.sync.patchProfile({ nickname: trimmed }).catch(() => {});
+  }
   return { nickname: trimmed, nicknameLower: newNorm };
 }
 
@@ -1657,17 +1660,30 @@ auth.onAuthStateChanged(async (user) => {
       LZHEntitlements.notifyStateChange('auth_signed_in', { uid: user.uid, isAdmin: userIsAdmin });
     }
     if (window.LzhApi && typeof user.getIdToken === 'function') {
-      user.getIdToken(false).then((fbTok) => {
-        if (!fbTok) return;
-        return window.LzhApi.auth.exchangeFirebase(fbTok).then(() => {
+      const attemptExchangeWithRetry = async (attempt = 0) => {
+        try {
+          const fbTok = await user.getIdToken(attempt > 0);
+          if (!fbTok) return;
+          await window.LzhApi.auth.exchangeFirebase(fbTok);
+          if (window.userData && window.userData.nickname && window.LzhApi.sync && typeof window.LzhApi.sync.patchProfile === 'function') {
+            window.LzhApi.sync.patchProfile({
+              nickname: window.userData.nickname,
+              avatarUrl: window.userData.photoURL || undefined
+            }).catch(() => {});
+          }
           if (window.LearningStudio && typeof window.LearningStudio.syncAndRenderHome === 'function') {
             window.LearningStudio.syncAndRenderHome({ checkOnboarding: true });
           }
-          return window.LzhApi.realtime.connect({ electronSse: true });
-        });
-      }).catch((err) => {
-        console.warn('[LzhApi] 背景換發第一方憑證或即時連線失敗：', err && err.message ? err.message : err);
-      });
+          await window.LzhApi.realtime.connect({ electronSse: true });
+        } catch (err) {
+          console.warn(`[LzhApi] 背景換發第一方憑證失敗（第 ${attempt + 1} 次）：`, err && err.message ? err.message : err);
+          if (attempt < 3 && firebase.auth().currentUser && firebase.auth().currentUser.uid === user.uid) {
+            const delayMs = [2000, 6000, 15000][attempt] || 15000;
+            setTimeout(() => { attemptExchangeWithRetry(attempt + 1); }, delayMs);
+          }
+        }
+      };
+      attemptExchangeWithRetry(0);
     }
   } else {
     if (window.LzhApi && window.LzhApi.auth) {

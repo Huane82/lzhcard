@@ -544,6 +544,32 @@ async function autoFillWithAI(word) {
     const cleaned = sanitizeWordAndPos(word, '', '');
     const cleanWord = cleaned.word;
     const { targetLang, targetName, nativeName } = getLanguageConfig();
+
+    // v15：優先查詢內建離線辭典與社群共享辭典（命中即秒填，0 AI 額度，斷網也可用）
+    if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
+        try {
+            const dictHit = await window.LZHDictionary.lookup(cleanWord, targetLang || 'auto');
+            if (dictHit && dictHit.meaning && dictHit.sentence) {
+                const wordInputElem = document.getElementById('formWord');
+                if (wordInputElem && dictHit.word && dictHit.word.trim() && dictHit.word.trim() !== cleanWord) {
+                    wordInputElem.value = dictHit.word.trim();
+                }
+                if (typeof showToast === 'function') {
+                    const label = dictHit.source === 'community' ? '社群共享字庫' : '內建辭典';
+                    showToast(`⚡ 已從${label}快速填入（不消耗 AI 額度）`, 'success');
+                }
+                return {
+                    word: dictHit.word || cleanWord,
+                    phonetic: dictHit.phonetic || '',
+                    pos: dictHit.pos || '',
+                    meaning: dictHit.meaning,
+                    sentence: dictHit.sentence,
+                    translation: dictHit.translation || ''
+                };
+            }
+        } catch (e) {}
+    }
+
     const phoneticRule = targetLang === 'ja'
         ? 'Pure Hiragana reading ONLY (純平假名讀音, e.g. はじめ; NEVER use Romaji like [hajime] or IPA)'
         : 'IPA or pronunciation guide for the corrected word';
@@ -578,6 +604,10 @@ Return ONLY a valid raw JSON object:
             const wordInputElem = document.getElementById('formWord');
             if (wordInputElem && parsed.word.trim() && parsed.word.trim() !== cleanWord) {
                 wordInputElem.value = parsed.word.trim();
+            }
+            // v15：字庫尚無此字時，背景計數提交社群辭典（滿 10 名玩家自動收錄）
+            if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.submitCommunityEntry === 'function') {
+                window.LZHDictionary.submitCommunityEntry(parsed).catch(() => {});
             }
         }
         return parsed;
@@ -758,8 +788,41 @@ Return ONLY a valid JSON array with no markdown or extra text:
         }
     };
 
-    for (let i = 0; i < total; i += batchSize) {
-        const chunk = targetItems.slice(i, i + batchSize);
+    // v15：批次自動填入前先過內建離線辭典＋社群辭典，命中者直接秒填且 0 AI 額度
+    let remainingItems = targetItems;
+    if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
+        const localHits = [];
+        const needAi = [];
+        for (const item of targetItems) {
+            const hit = await window.LZHDictionary.lookup(item.word, targetLang || 'auto');
+            if (hit && hit.meaning && hit.sentence) {
+                if (forceOverwrite || isFieldIncomplete(item.meaning, 'meaning')) item.meaning = hit.meaning;
+                if (forceOverwrite || isFieldIncomplete(item.pos, 'pos')) item.pos = hit.pos || item.pos;
+                if (forceOverwrite || isFieldIncomplete(item.phonetic, 'phonetic')) item.phonetic = hit.phonetic || item.phonetic;
+                if (forceOverwrite || isFieldIncomplete(item.sentence, 'sentence')) item.sentence = hit.sentence;
+                if (forceOverwrite || isFieldIncomplete(item.translation, 'translation')) item.translation = hit.translation || item.translation;
+                item.updatedAt = Date.now();
+                updatedKeys.add(item.id || item);
+                successUpdatedCount += 1;
+                completedCount += 1;
+                localHits.push(item);
+            } else {
+                needAi.push(item);
+            }
+        }
+        if (localHits.length > 0) {
+            if (typeof saveStorage === 'function') saveStorage();
+            if (typeof renderWordList === 'function') renderWordList(false);
+            if (progressCallback) progressCallback(completedCount, total);
+            if (typeof showToast === 'function') {
+                showToast(`⚡ 已由內建辭典免額度秒填 ${localHits.length} 個單字${needAi.length > 0 ? `，其餘 ${needAi.length} 字由 AI 補齊` : ''}`, 'success');
+            }
+        }
+        remainingItems = needAi;
+    }
+
+    for (let i = 0; i < remainingItems.length; i += batchSize) {
+        const chunk = remainingItems.slice(i, i + batchSize);
         await executeChunkWithRetry(chunk, true);
 
         completedCount += chunk.length;
@@ -767,7 +830,7 @@ Return ONLY a valid JSON array with no markdown or extra text:
             progressCallback(completedCount, total);
         }
 
-        if (i + batchSize < total) {
+        if (i + batchSize < remainingItems.length) {
             await new Promise(resolve => setTimeout(resolve, 1000));
         }
     }
@@ -998,10 +1061,22 @@ Return ONLY a valid JSON array with no markdown or extra text:
 
         if (!options.keepPrevious) {
             stopAllAudio();
+            if (global.LZHAudioEngine && typeof global.LZHAudioEngine.stop === 'function') {
+                global.LZHAudioEngine.stop();
+            }
         }
         const mySeq = ttsPlaySeq;
         const rate = Number(options.rate) || 1.0;
         const pitch = Number(options.pitch) || 1.0;
+
+        // 0. v15 統一離線音庫優先（所有裝置使用一致音色，離線快取命中即 0 延遲播放）
+        if (global.LZHAudioEngine && typeof global.LZHAudioEngine.speak === 'function') {
+            try {
+                const unifiedOk = await global.LZHAudioEngine.speak(clean, locale, { rate, keepPrevious: options.keepPrevious });
+                if (unifiedOk) return true;
+            } catch (e) {}
+            if (mySeq !== ttsPlaySeq) return true;
+        }
 
         // 1. Android 原生優先：呼叫 NativeTtsPlugin（支援 AudioAttributes / AudioFocus / 缺語音包明確 reject）
         const nativeTts = global.Capacitor?.Plugins?.NativeTts;

@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('LZHDesktopWidget', {
     openExternalUrl: (url) => ipcRenderer.invoke('widget:open-external', String(url || '')),
     openSubtitleWindow: () => ipcRenderer.invoke('widget:open-subtitle'),
     closeSubtitleWindow: () => ipcRenderer.invoke('widget:close-subtitle'),
+    openPetWindow: () => ipcRenderer.invoke('pet:open'),
+    togglePetWindow: () => ipcRenderer.invoke('pet:toggle'),
+    movePetBy: (dx, dy) => ipcRenderer.send('pet:move-by', { dx: Number(dx) || 0, dy: Number(dy) || 0 }),
+    setPetSize: (width, height) => ipcRenderer.invoke('pet:set-size', { width: Number(width) || 268, height: Number(height) || 300 }),
     updateSubtitleText: (payload) => ipcRenderer.send('widget:update-subtitle', payload || {}),
     onSubtitleUpdate: (callback) => {
         if (typeof callback !== 'function') return () => {};

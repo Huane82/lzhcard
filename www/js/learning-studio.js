@@ -184,9 +184,6 @@
     if (!container) return;
 
     const prefs = state.preferences || {};
-    const order = Array.isArray(prefs.homeModules) && prefs.homeModules.length > 0
-      ? prefs.homeModules
-      : ['knowledge', 'exams', 'ai_studio'];
     const totalDueKnowledge = state.subjects.reduce((acc, s) => acc + (Number(s.due_count) || 0), 0);
     const totalSubjects = state.subjects.length;
     const totalExams = state.exams.length;
@@ -196,77 +193,39 @@
     const sugNew = Number(prefs.suggestedNewCards) || 0;
     const sugRev = Number(prefs.suggestedReviewCards) || 0;
 
-    const cardMap = {
-      knowledge: `
-        <div onclick="LearningStudio.openWorkspace('subjects')" role="button" tabindex="0" class="group cursor-pointer p-4 bg-white dark:bg-slate-800 hover:bg-emerald-50/50 dark:hover:bg-slate-700/60 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-layer-group"></i>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              ${totalSubjects > 0 ? `${totalSubjects} 科目 · ${totalDueKnowledge} 待複習` : '六大專業模式'}
-            </span>
-          </div>
-          <div>
-            <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">專業知識學習</h4>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">數學、物理、醫學、法律、程式等六大字卡與圖片遮罩</p>
-          </div>
-        </div>`,
-      exams: `
-        <div onclick="LearningStudio.openWorkspace('exams')" role="button" tabindex="0" class="group cursor-pointer p-4 bg-white dark:bg-slate-800 hover:bg-amber-50/50 dark:hover:bg-slate-700/60 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-300 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-calendar-check"></i>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-              ${nextExam ? (nextExamDays !== null && nextExamDays >= 0 ? `倒數 ${nextExamDays} 天` : `${totalExams} 個專案`) : '獨立考試專案'}
-            </span>
-          </div>
-          <div>
-            <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">我的考試${nextExam ? ` · ${esc(nextExam.name)}` : ''}</h4>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">獨立科目進度、考試倒數與專屬錯題特訓本</p>
-          </div>
-        </div>`,
-      ai_studio: `
-        <div onclick="LearningStudio.openWorkspace('ai')" role="button" tabindex="0" class="group cursor-pointer p-4 bg-white dark:bg-slate-800 hover:bg-indigo-50/50 dark:hover:bg-slate-700/60 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-          <div class="flex items-start justify-between gap-2">
-            <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-wand-magic-sparkles"></i>
-            </div>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-              預覽確認入庫
-            </span>
-          </div>
-          <div>
-            <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">AI 智慧製卡</h4>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">貼上教材、公式或筆記，AI 自動拆解考點並檢查重複</p>
-          </div>
-        </div>`
-    };
-
-    const renderedKeys = [];
-    order.forEach((k) => {
-      if (cardMap[k] && !renderedKeys.includes(k)) renderedKeys.push(k);
-    });
-    ['knowledge', 'exams', 'ai_studio'].forEach((k) => {
-      if (!renderedKeys.includes(k)) renderedKeys.push(k);
-    });
-
-    const dailyBanner = dailyMin > 0
-      ? `<div class="flex items-center justify-between flex-wrap gap-2 px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
-           <span><i class="fa-solid fa-bullseye text-brand-500 mr-1.5"></i>個人化建議（每日 ${dailyMin} 分鐘）：新卡約 <strong>${sugNew}</strong> 張、複習約 <strong>${sugRev}</strong> 張（不更動 FSRS 演算法）</span>
-           <button type="button" onclick="LearningStudio.openPersonalizationWizard(true)" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">調整學習偏好</button>
-         </div>`
-      : `<div class="flex items-center justify-between flex-wrap gap-2 px-3.5 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300">
-           <span><i class="fa-solid fa-sparkles text-brand-500 mr-1.5"></i>已擴充多領域專業字卡、圖片遮罩、獨立考試專案與 AI 製卡</span>
-           <button type="button" onclick="LearningStudio.openPersonalizationWizard(true)" class="text-brand-600 dark:text-brand-400 font-bold hover:underline">自訂個人化首頁</button>
-         </div>`;
+    const summaryChips = [
+      totalSubjects > 0 ? `${totalSubjects} 科目 · ${totalDueKnowledge} 待複習` : '六大專業模式',
+      nextExam
+        ? (nextExamDays !== null && nextExamDays >= 0 ? `${esc(nextExam.name)} 倒數 ${nextExamDays} 天` : `${totalExams} 個考試專案`)
+        : '獨立考試專案',
+      'AI 智慧製卡'
+    ];
 
     container.innerHTML = `
-      <div class="max-w-2xl mx-auto space-y-3 pt-2">
-        ${dailyBanner}
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          ${renderedKeys.map((k) => cardMap[k]).join('')}
+      <div class="max-w-2xl mx-auto pt-2">
+        <div class="apple-card p-4 sm:p-5 bg-white dark:bg-slate-800/90 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md transition">
+          <button type="button" onclick="LearningStudio.openWorkspace('subjects')" class="w-full text-left flex items-center justify-between gap-4 cursor-pointer group">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-2xl bg-[#007AFF]/10 dark:bg-[#0A84FF]/20 text-[#007AFF] dark:text-[#0A84FF] flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition-transform">
+                <i class="fa-solid fa-layer-group"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">專業學習工坊</h4>
+                  ${dailyMin > 0 ? `<span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">每日 ${dailyMin} 分 · 新 ${sugNew} / 複 ${sugRev}</span>` : ''}
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">專業科目字卡、考試倒數專案與 AI 智慧製卡</p>
+                <div class="flex items-center flex-wrap gap-1.5 mt-2">
+                  ${summaryChips.map((chip) => `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">${chip}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0 text-sm"></i>
+          </button>
+          <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span>點擊開啟工作坊，內建分頁自由切換三項功能</span>
+            <button type="button" onclick="LearningStudio.openPersonalizationWizard(true)" class="text-[#007AFF] dark:text-[#0A84FF] font-semibold hover:underline cursor-pointer shrink-0">學習偏好設定</button>
+          </div>
         </div>
       </div>`;
   }

@@ -985,11 +985,59 @@
         return true;
     }
 
+    // v15：自動載入並合併擴充字根字首字尾庫 (data/morphology-extended.json)，將字根庫擴充至 600+ 筆
+    async function loadExtendedMorphemes() {
+        if (typeof fetch !== 'function') return 0;
+        try {
+            const res = await fetch('data/morphology-extended.json');
+            if (!res.ok) return 0;
+            const ext = await res.json();
+            let added = 0;
+            const mergeGroup = (targetArr, list, kind) => {
+                if (!Array.isArray(list)) return;
+                const existingKeys = new Set(targetArr.map((x) => String(x.key || '').toLowerCase()));
+                for (const item of list) {
+                    if (!item || !item.key || !Array.isArray(item.forms) || item.forms.length === 0) continue;
+                    const k = String(item.key).toLowerCase();
+                    if (existingKeys.has(k)) continue;
+                    existingKeys.add(k);
+                    const normalized = {
+                        key: item.key,
+                        forms: item.forms,
+                        meaningZh: item.meaningZh || '',
+                        meaningEn: item.meaningEn || '',
+                        meaningJa: item.meaningJa || '',
+                        origin: item.origin || 'Latin',
+                        examples: Array.isArray(item.examples) ? item.examples : []
+                    };
+                    targetArr.push(normalized);
+                    ALL_MORPHEMES.push({ ...normalized, type: kind });
+                    added += 1;
+                }
+            };
+            mergeGroup(PREFIXES, ext.prefixes, 'prefix');
+            mergeGroup(ROOTS, ext.roots, 'root');
+            mergeGroup(SUFFIXES, ext.suffixes, 'suffix');
+            return added;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => { loadExtendedMorphemes(); });
+        } else {
+            loadExtendedMorphemes();
+        }
+    }
+
     const MorphologyEngine = {
         PREFIXES,
         ROOTS,
         SUFFIXES,
         ALL_MORPHEMES,
+        loadExtendedMorphemes,
         isEnabled,
         setEnabled,
         shouldHighlightCardWord,

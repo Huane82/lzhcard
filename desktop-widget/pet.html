@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LZHCard 狐狸桌寵</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  .pet-shell {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding: 8px;
+  }
+  .speech-bubble {
+    max-width: 245px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    color: #1C1C1E;
+    border: 0.5px solid rgba(0, 0, 0, 0.12);
+    border-radius: 16px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    position: relative;
+  }
+  .speech-bubble.angry {
+    border-color: #FF3B30;
+    background: rgba(255, 245, 245, 0.96);
+    color: #991B1B;
+  }
+  .speech-bubble.hidden {
+    opacity: 0; pointer-events: none; transform: translateY(6px);
+  }
+  .pet-avatar-wrap {
+    position: relative;
+    width: 152px; height: 152px;
+    cursor: grab;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pet-avatar-wrap:active { cursor: grabbing; }
+  .pet-img {
+    width: 146px; height: 146px;
+    object-fit: contain;
+    border-radius: 26px;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.24));
+    animation: petBreathe 2.8s ease-in-out infinite;
+    transition: transform 0.15s ease;
+    -webkit-user-drag: none;
+  }
+  .pet-img.poke { animation: petBounce 0.42s ease; }
+  @keyframes petBreathe {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-6px) scale(1.02); }
+  }
+  @keyframes petBounce {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.12, 0.9) translateY(-10px); }
+    70% { transform: scale(0.95, 1.06) translateY(0); }
+    100% { transform: scale(1); }
+  }
+  .quick-dock {
+    display: flex; gap: 6px; margin-top: 4px;
+    background: rgba(28, 28, 30, 0.78);
+    backdrop-filter: blur(16px);
+    padding: 5px 8px; border-radius: 999px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  }
+  .dock-btn {
+    border: none; background: transparent; color: #FFFFFF;
+    font-size: 11px; font-weight: 600;
+    padding: 4px 8px; border-radius: 999px;
+    cursor: pointer; transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .dock-btn:hover { background: rgba(255, 255, 255, 0.18); }
+  .dock-btn.primary { background: #007AFF; }
+  .dock-btn.primary:hover { background: #0A84FF; }
+  .drawer {
+    display: none;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: saturate(180%) blur(20px);
+    border: 0.5px solid rgba(0, 0, 0, 0.12);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    margin-bottom: 8px;
+    font-size: 12px; color: #1C1C1E;
+  }
+  .drawer.open { display: block; }
+  .drawer-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .drawer input[type="text"] {
+    width: 100%; padding: 7px 10px; border-radius: 10px;
+    border: 1px solid #D1D5DB; font-size: 12px; outline: none; margin-bottom: 6px;
+  }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mini-btn {
+    flex: 1; border: none; border-radius: 10px; padding: 7px 10px;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    background: #F2F2F7; color: #1C1C1E;
+  }
+  .mini-btn.blue { background: #007AFF; color: #FFFFFF; }
+  .char-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+  .char-chip {
+    padding: 6px 8px; border-radius: 10px; border: 1px solid #E5E7EB;
+    background: #FFFFFF; font-size: 11px; font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .char-chip.active { border-color: #007AFF; background: rgba(0, 122, 255, 0.10); color: #007AFF; }
+</style>
+</head>
+<body>
+<div class="pet-shell">
+  <!-- 可展開互動抽屜（聽音拼字挑戰 / 自訂「老婆/老公」外觀切換） -->
+  <div id="petDrawer" class="drawer"></div>
+
+  <!-- 冒泡提醒氣泡 -->
+  <div id="petBubble" class="speech-bubble">
+    <strong id="petNameTag" style="color:#007AFF;">小狐桌寵</strong>：
+    <span id="petBubbleText">嗨！今天準備好一起背單字了嗎？點我可以挑戰聽音拼字領金幣喔！</span>
+  </div>
+
+  <!-- 可拖曳透明狐狸 / 伴侶形象 -->
+  <div id="petDragZone" class="pet-avatar-wrap" title="拖曳移動位置｜點擊互動">
+    <img id="petImg" class="pet-img" src="" alt="LZHCard 桌寵" />
+  </div>
+
+  <!-- 極簡操作列 -->
+  <div class="quick-dock">
+    <button type="button" class="dock-btn primary" id="btnQuickChallenge">🎧 聽音挑戰</button>
+    <button type="button" class="dock-btn" id="btnSwitchChar">✨ 換角/上傳</button>
+    <button type="button" class="dock-btn" id="btnOpenStudy">📖 刷卡</button>
+  </div>
+</div>
+
+<input type="file" id="petCustomFileInput" accept="image/*" style="display:none" />
+
+<script>
+(function () {
+  const CFG_KEY = 'lzh_desktop_pet_v15_cfg';
+  const PRESETS = {
+    fox_pet: { name: '小藍圍巾狐狸', happy: '/images/companions/fox_pet_happy_cutout.png', angry: '/images/companions/fox_pet_angry_cutout.png' },
+    kohaku:  { name: '小狐嚮導', happy: '/images/companions/kohaku_happy.png', angry: '/images/companions/kohaku_angry.png' },
+    sakura:  { name: '櫻奈', happy: '/images/companions/sakura_happy.png', angry: '/images/companions/sakura_angry.png' },
+    soma:    { name: '蒼真', happy: '/images/companions/soma_happy.png', angry: '/images/companions/soma_angry.png' }
+  };
+
+  const REMINDERS = [
+    '已經專心工作好一陣子啦，花 1 分鐘刷 5 張單字讓腦袋換換氣吧！',
+    '偵測到你正在發呆～要挑戰一題聽音拼字領金幣嗎？',
+    '今天的複習目標別忘記囉！不然明天我會鼓臉生氣的！',
+    '點下方「換角/上傳」可以把你的專屬老婆／老公放到桌面上陪你讀書喔！',
+    '小提示：每天只要 10 分鐘，FSRS 演算法會幫你記住七千單！'
+  ];
+
+  const LISTEN_WORDS = [
+    { w: 'achieve', m: '達成；實現' },
+    { w: 'curious', m: '好奇的' },
+    { w: 'balance', m: '平衡' },
+    { w: 'resilient', m: '有韌性的' },
+    { w: 'explore', m: '探索' },
+    { w: 'strategy', m: '策略' },
+    { w: 'inspire', m: '啟發；鼓舞' },
+    { w: 'journey', m: '旅程' },
+    { w: 'grateful', m: '感激的' },
+    { w: 'confident', m: '有自信的' }
+  ];
+
+  let cfg = { charId: 'fox_pet', customName: '我的專屬角色', customImg: '', coinsEarned: 0 };
+  try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}') }; } catch (e) {}
+
+  let drawerMode = ''; // '' | 'challenge' | 'chars'
+  let curQ = null;
+  let isAngry = false;
+
+  const imgEl = document.getElementById('petImg');
+  const bubbleEl = document.getElementById('petBubble');
+  const bubbleText = document.getElementById('petBubbleText');
+  const nameTag = document.getElementById('petNameTag');
+  const drawerEl = document.getElementById('petDrawer');
+  const dragZone = document.getElementById('petDragZone');
+  const fileInput = document.getElementById('petCustomFileInput');
+
+  function saveCfg() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function syncAvatar() {
+    if (cfg.charId === 'custom' && cfg.customImg) {
+      imgEl.src = cfg.customImg;
+      nameTag.textContent = cfg.customName || '自訂伴侶';
+      return;
+    }
+    const p = PRESETS[cfg.charId] || PRESETS.fox_pet;
+    imgEl.src = isAngry ? p.angry : p.happy;
+    imgEl.onerror = () => { imgEl.src = '/images/logo-fox.svg'; };
+    nameTag.textContent = p.name;
+  }
+
+  function showBubble(text, angry = false) {
+    isAngry = Boolean(angry);
+    syncAvatar();
+    bubbleText.textContent = text;
+    bubbleEl.classList.toggle('angry', isAngry);
+    bubbleEl.classList.remove('hidden');
+  }
+
+  function speakWord(w) {
+    try {
+      if (typeof speechSynthesis !== 'undefined') {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(w);
+        u.lang = 'en-US';
+        u.rate = 0.95;
+        speechSynthesis.speak(u);
+      }
+    } catch (e) {}
+  }
+
+  function setDrawer(mode) {
+    drawerMode = drawerMode === mode ? '' : mode;
+    if (!drawerMode) {
+      drawerEl.classList.remove('open');
+      if (window.LZHDesktopWidget && window.LZHDesktopWidget.setPetSize) {
+        window.LZHDesktopWidget.setPetSize(268, 300);
+      }
+      return;
+    }
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.setPetSize) {
+      window.LZHDesktopWidget.setPetSize(308, 430);
+    }
+    drawerEl.classList.add('open');
+    renderDrawer();
+  }
+
+  function nextChallenge() {
+    curQ = LISTEN_WORDS[Math.floor(Math.random() * LISTEN_WORDS.length)];
+    renderDrawer();
+    speakWord(curQ.w);
+  }
+
+  function renderDrawer() {
+    if (drawerMode === 'challenge') {
+      if (!curQ) curQ = LISTEN_WORDS[Math.floor(Math.random() * LISTEN_WORDS.length)];
+      drawerEl.innerHTML = `
+        <div class="drawer-title">
+          <span>🎧 桌寵聽音拼字挑戰</span>
+          <span style="color:#007AFF;font-size:11px;">🪙 今日 +${cfg.coinsEarned}</span>
+        </div>
+        <div style="font-size:11px;color:#636366;margin-bottom:6px;">中文提示：<strong>${curQ.m}</strong>（${curQ.w.length} 字母）</div>
+        <input id="petSpellInp" type="text" placeholder="輸入聽到的單字按 Enter..." autocomplete="off" />
+        <div class="btn-row">
+          <button type="button" class="mini-btn" id="petPlayBtn">🔊 重播</button>
+          <button type="button" class="mini-btn blue" id="petCheckBtn">送出領金幣</button>
+          <button type="button" class="mini-btn" id="petCloseDrawer">收合</button>
+        </div>
+      `;
+      const inp = document.getElementById('petSpellInp');
+      inp.focus();
+      const check = () => {
+        const val = inp.value.trim().toLowerCase();
+        if (val === curQ.w) {
+          cfg.coinsEarned += 20;
+          saveCfg();
+          showBubble(`太棒了！答對「${curQ.w}」獲得 🪙 +20 金幣！再來一題嗎？`, false);
+          nextChallenge();
+        } else {
+          showBubble(`差一點點！正確拼法是「${curQ.w}」（${curQ.m}），下次一定行！`, false);
+          inp.value = '';
+          inp.focus();
+        }
+      };
+      document.getElementById('petPlayBtn').onclick = () => speakWord(curQ.w);
+      document.getElementById('petCheckBtn').onclick = check;
+      document.getElementById('petCloseDrawer').onclick = () => setDrawer('');
+      inp.onkeydown = (e) => { if (e.key === 'Enter') check(); };
+    } else if (drawerMode === 'chars') {
+      drawerEl.innerHTML = `
+        <div class="drawer-title">
+          <span>✨ 桌寵形象與自訂圖片</span>
+          <button type="button" id="petCloseDrawer" style="border:none;background:none;color:#007AFF;font-weight:700;cursor:pointer;">完成</button>
+        </div>
+        <div class="char-grid">
+          <button type="button" class="char-chip ${cfg.charId==='fox_pet'?'active':''}" data-c="fox_pet">🦊 狐狸桌寵</button>
+          <button type="button" class="char-chip ${cfg.charId==='kohaku'?'active':''}" data-c="kohaku">🦊 小狐嚮導</button>
+          <button type="button" class="char-chip ${cfg.charId==='sakura'?'active':''}" data-c="sakura">🌸 美少女櫻奈</button>
+          <button type="button" class="char-chip ${cfg.charId==='soma'?'active':''}" data-c="soma">💙 美少男蒼真</button>
+        </div>
+        <input id="petCustomNameInp" type="text" value="${cfg.customName || ''}" placeholder="自訂角色名稱（例：我的老婆）" />
+        <button type="button" class="mini-btn blue" id="petUploadBtn" style="width:100%;">🖼️ 上傳自訂圖片 / GIF 作為桌寵</button>
+      `;
+      drawerEl.querySelectorAll('[data-c]').forEach((b) => {
+        b.onclick = () => {
+          cfg.charId = b.getAttribute('data-c');
+          saveCfg();
+          syncAvatar();
+          renderDrawer();
+        };
+      });
+      document.getElementById('petUploadBtn').onclick = () => {
+        cfg.customName = document.getElementById('petCustomNameInp').value.trim() || '我的專屬伴侶';
+        saveCfg();
+        fileInput.click();
+      };
+      document.getElementById('petCloseDrawer').onclick = () => setDrawer('');
+    }
+  }
+
+  fileInput.onchange = () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      cfg.customImg = String(reader.result || '');
+      cfg.charId = 'custom';
+      saveCfg();
+      syncAvatar();
+      showBubble(`已換上「${cfg.customName}」！從今天起由我陪你背單字～`, false);
+      renderDrawer();
+    };
+    reader.readAsDataURL(f);
+  };
+
+  // 拖曳桌寵視窗 + 輕點互動
+  let dragging = false, moved = false, lastX = 0, lastY = 0;
+  dragZone.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true; moved = false; lastX = e.screenX; lastY = e.screenY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const dx = e.screenX - lastX, dy = e.screenY - lastY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+    lastX = e.screenX; lastY = e.screenY;
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.movePetBy) {
+      window.LZHDesktopWidget.movePetBy(dx, dy);
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (dragging && !moved) {
+      imgEl.classList.remove('poke');
+      void imgEl.offsetWidth;
+      imgEl.classList.add('poke');
+      const line = REMINDERS[Math.floor(Math.random() * REMINDERS.length)];
+      showBubble(line, false);
+    }
+    dragging = false;
+  });
+
+  document.getElementById('btnQuickChallenge').onclick = () => {
+    setDrawer('challenge');
+    if (drawerMode === 'challenge' && curQ) speakWord(curQ.w);
+  };
+  document.getElementById('btnSwitchChar').onclick = () => setDrawer('chars');
+  document.getElementById('btnOpenStudy').onclick = () => {
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.showWidget) {
+      window.LZHDesktopWidget.showWidget();
+    }
+  };
+
+  // 每 25 分鐘定時冒泡提醒一次
+  setInterval(() => {
+    const line = REMINDERS[Math.floor(Math.random() * REMINDERS.length)];
+    showBubble(line, false);
+  }, 25 * 60 * 1000);
+
+  syncAvatar();
+})();
+</script>
+</body>
+</html>

@@ -1,18 +1,24 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v1';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15';
+const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
+
 const APP_SHELL_ASSETS = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/images/apple-touch-icon.png',
+  '/css/style.css',
+  '/css/apple-theme.css',
+  '/images/logo-fox.svg',
+  '/images/logo.png',
   '/images/icon-192.png',
-  '/images/icon-512.png'
+  '/images/apple-touch-icon.png',
+  '/data/morphology-extended.json',
+  '/data/dict-en-core.json'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
-      .catch(() => {})
+      .then((cache) => Promise.all(APP_SHELL_ASSETS.map((u) => cache.add(u).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
@@ -21,7 +27,9 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        keys
+          .filter((k) => k !== CACHE_NAME && !PRESERVED_PREFIXES.some((p) => k.startsWith(p)))
+          .map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -33,17 +41,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/v1/') || url.pathname.startsWith('/__/')) return;
 
-  // Never intercept API, Firebase, Worker, or non-http(s) traffic
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/__/')) return;
-
+  // 1. 頁面導覽：網路優先，斷網退回本地 index.html
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((c) => c.put('/index.html', copy)).catch(() => {});
           }
           return res;
         })
@@ -52,17 +59,45 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (url.pathname.startsWith('/images/') || url.pathname === '/manifest.json') {
+  // 2. 離線語音、辭典資料、3D 資源包：Cache-First（優先離線秒開）
+  if (
+    url.pathname.startsWith('/audio/') ||
+    url.pathname.startsWith('/data/') ||
+    url.pathname.startsWith('/assets-3d/') ||
+    url.pathname.startsWith('/images/')
+  ) {
     event.respondWith(
       caches.match(req).then((cached) => {
-        const netFetch = fetch(req).then((res) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            const targetCache = url.pathname.startsWith('/audio/')
+              ? 'lzh-offline-audio-runtime'
+              : url.pathname.startsWith('/data/')
+                ? 'lzh-offline-dict-runtime'
+                : CACHE_NAME;
+            caches.open(targetCache).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
         }).catch(() => cached);
-        return cached || netFetch;
+      })
+    );
+    return;
+  }
+
+  // 3. JS / CSS：Stale-While-Revalidate，斷網時完整可離線刷卡
+  if (url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/') || url.pathname === '/manifest.json') {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        }).catch(() => cached);
+        return cached || net;
       })
     );
   }
