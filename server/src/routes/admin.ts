@@ -8,6 +8,7 @@ import { applyCoinDeltaTx } from '../billing/coinLedger.js';
 import { sanitizeJsonValue } from '../etl/normalizers.js';
 import { extractBearerFromRequest, type createAuthenticateMiddleware } from '../middleware/authenticate.js';
 import { backfillFirebaseUsers, isFirebaseAdminConfigured } from '../admin/firebaseBackfill.js';
+import { initializeNewUserRecords } from '../auth/userProvisioning.js';
 
 export interface AdminRoutesDeps {
   pool: pg.Pool;
@@ -316,6 +317,114 @@ export async function registerAdminRoutes(app: FastifyInstance, deps: AdminRoute
   };
   app.post('/v1/admin/players/sync-firebase', { preHandler: requireAdminPreHandler }, handleSyncFirebaseUsers);
   app.post('/admin/players/sync-firebase', { preHandler: requireAdminPreHandler }, handleSyncFirebaseUsers);
+
+  // 管理員瀏覽器端雙源補錄（免伺服器服務帳戶金鑰亦可即時將 Firestore 新用戶寫入 PostgreSQL）
+  const handleUpsertPlayersBatch = async (req: FastifyRequest, reply: FastifyReply) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const rawList = Array.isArray(body.players) ? body.players : [];
+    if (rawList.length === 0) {
+      return reply.send({ ok: true, created: 0, linked: 0, nicknamesUpdated: 0 });
+    }
+    const items = rawList.slice(0, 500);
+    let created = 0;
+    let linked = 0;
+    let nicknamesUpdated = 0;
+
+    const existingRes = await pool.query<{ id: string; firebase_uid: string | null; email: string | null }>(
+      'SELECT id, firebase_uid, email FROM users WHERE deleted_at IS NULL'
+    );
+    const byUid = new Map<string, string>();
+    const byEmailUnlinked = new Map<string, string>();
+    const takenEmails = new Set<string>();
+    for (const r of existingRes.rows) {
+      if (r.firebase_uid) byUid.set(r.firebase_uid, r.id);
+      if (r.email) {
+        const em = r.email.toLowerCase();
+        takenEmails.add(em);
+        if (!r.firebase_uid) byEmailUnlinked.set(em, r.id);
+      }
+    }
+
+    for (const raw of items) {
+      if (!raw || typeof raw !== 'object') continue;
+      const item = raw as Record<string, unknown>;
+      const uid = String(item.uid || '').trim().slice(0, 128);
+      if (!uid || isUuidLike(uid)) continue;
+      const email = String(item.email || '').trim().toLowerCase().slice(0, 254);
+      const rawNick = String(item.nickname || item.displayName || '').trim().slice(0, 40);
+      const createdAtMs = Number(item.createdAt) || 0;
+      const createdAtDate = createdAtMs > 946684800000 ? new Date(createdAtMs) : new Date();
+
+      const existingUserId = byUid.get(uid);
+      if (existingUserId) {
+        if (rawNick && rawNick !== '學習者') {
+          const curProf = await pool.query<{ nickname: string | null }>(
+            'SELECT nickname FROM user_profiles WHERE user_id = $1 LIMIT 1',
+            [existingUserId]
+          );
+          const curNick = String(curProf.rows[0]?.nickname || '').trim();
+          if (!curNick || curNick === '學習者') {
+            const normLower = rawNick.toLowerCase().replace(/\s+/g, '');
+            const conflict = await pool.query<{ user_id: string }>(
+              'SELECT user_id FROM user_profiles WHERE nickname_lower = $1 AND user_id <> $2 LIMIT 1',
+              [normLower, existingUserId]
+            );
+            if ((conflict.rowCount || 0) === 0 && normLower) {
+              await pool.query(
+                'UPDATE user_profiles SET nickname = $2, nickname_lower = $3, display_name = $2, updated_at = now() WHERE user_id = $1',
+                [existingUserId, rawNick, normLower]
+              );
+              nicknamesUpdated += 1;
+            }
+          }
+        }
+        continue;
+      }
+
+      const linkTarget = email ? byEmailUnlinked.get(email) : undefined;
+      if (linkTarget) {
+        await pool.query(
+          'UPDATE users SET firebase_uid = $2, updated_at = now() WHERE id = $1 AND firebase_uid IS NULL',
+          [linkTarget, uid]
+        );
+        byUid.set(uid, linkTarget);
+        byEmailUnlinked.delete(email);
+        linked += 1;
+        continue;
+      }
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const ins = await client.query<{ id: string }>(
+          `INSERT INTO users (firebase_uid, email, email_verified, role, created_at)
+           VALUES ($1, $2, TRUE, 'user', $3)
+           ON CONFLICT (firebase_uid) DO UPDATE SET updated_at = now()
+           RETURNING id`,
+          [uid, email && !takenEmails.has(email) ? email : null, createdAtDate]
+        );
+        const userId = ins.rows[0].id;
+        await initializeNewUserRecords(client, {
+          userId,
+          nickname: rawNick || (email ? email.split('@')[0] : '學習者'),
+          avatarUrl: String(item.photoURL || '').slice(0, 500),
+          suffixHint: uid
+        });
+        await client.query('COMMIT');
+        byUid.set(uid, userId);
+        if (email) takenEmails.add(email);
+        created += 1;
+      } catch {
+        await client.query('ROLLBACK').catch(() => {});
+      } finally {
+        client.release();
+      }
+    }
+
+    return reply.send({ ok: true, created, linked, nicknamesUpdated });
+  };
+  app.post('/v1/admin/players/upsert-batch', { preHandler: requireAdminPreHandler }, handleUpsertPlayersBatch);
+  app.post('/admin/players/upsert-batch', { preHandler: requireAdminPreHandler }, handleUpsertPlayersBatch);
 
   // ==========================================================================
   // 2. Admin Update Player (Coins via coin_ledger, Membership, Quota, Progression, Cosmetics)

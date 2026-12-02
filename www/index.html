@@ -73,8 +73,10 @@
     <meta name="description" content="具備 FSRS 現代認知記憶演算法、考前臨時熟悉演算法、Gemini AI 萬能解析、雲端同步與社群字庫商店的升級版 Anki 單字學習系統。" />
     <meta property="og:title" content="LZHCard" />
     <meta property="og:description" content="具備 FSRS 現代認知記憶演算法、考前臨時熟悉演算法、Gemini AI 萬能解析、雲端同步與社群字庫商店的升級版 Anki 單字學習系統。" />
+    <meta property="og:image" content="https://flashcards-5f514.web.app/images/logo.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://flashcards-5f514.web.app/images/logo.png" />
     <meta name="theme-color" content="#007AFF" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -83,9 +85,10 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png" />
     
-    <!-- 電腦分頁圖示 (Favicon) 設定 -->
-    <link rel="icon" type="image/svg+xml" href="images/logo-fox.svg" />
+    <!-- 電腦分頁圖示 (Favicon) 與左上角藍白狐狸 Logo 完全一致 -->
+    <link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png" />
+    <link rel="shortcut icon" href="images/logo.png" />
 
     <!-- Tailwind CSS & Icons -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -109,11 +112,11 @@
     <!-- LINE 風格堆疊式即時通知橫幅容器 (z-[85]) -->
     <div id="lzhLineNotifStack" aria-live="polite" aria-label="即時通知"></div>
     
-    <!-- 🔄 全域初始化載入畫面（含即時進度條） -->
-    <div id="appLoadingOverlay" class="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 transition-opacity duration-300 px-6">
-        <div class="w-12 h-12 border-4 border-brand-200 dark:border-slate-700 border-t-brand-600 dark:border-t-brand-400 rounded-full animate-spin mb-4"></div>
-        <p class="text-base font-extrabold text-slate-800 dark:text-slate-100 tracking-wide">LZHCard</p>
-        <p id="appLoaderStatusText" data-i18n="appLoaderStatus" class="text-xs text-slate-400 dark:text-slate-500 mt-1">資料同步與初始化中，請稍候...</p>
+    <!-- 🔄 全域初始化載入封面（蘋果極簡亮／暗自適應背景＋置中藍白狐狸 Logo） -->
+    <div id="appLoadingOverlay" class="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-[#F2F2F7] dark:bg-black transition-opacity duration-300 px-6">
+        <img src="images/logo.png" alt="LZHCard Logo" class="w-20 h-20 rounded-[22px] shadow-xl object-cover mb-4 ring-1 ring-black/5 dark:ring-white/10">
+        <p class="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">LZHCard</p>
+        <p id="appLoaderStatusText" data-i18n="appLoaderStatus" class="text-xs text-slate-500 dark:text-slate-400 mt-1">資料同步與初始化中，請稍候...</p>
 
         <!-- 進度條 -->
         <div class="w-full max-w-xs mt-4 space-y-1.5">
@@ -384,7 +387,7 @@
                 <div class="min-w-0">
                     <h1 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight truncate">LZHCard</h1>
                     <div class="flex items-center space-x-1.5 min-w-0">
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.3</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.4</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden xs:inline" data-i18n="appSubtitle">小考背單字神器</span>
                     </div>
                 </div>

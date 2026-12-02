@@ -261,6 +261,7 @@
                     String(p.uuid || '').toLowerCase().includes(q) ||
                     String(p.email || '').toLowerCase().includes(q) ||
                     String(p.nickname || '').toLowerCase().includes(q) ||
+                    String(p.displayName || '').toLowerCase().includes(q) ||
                     String(p.nicknameLower || '').toLowerCase().includes(q)
                 );
             });
@@ -310,6 +311,228 @@
         bindPlayerRowClicks();
     }
 
+    function toTimestampMs(val) {
+        if (!val) return 0;
+        if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+        if (typeof val === 'string') {
+            const parsed = Date.parse(val);
+            return Number.isFinite(parsed) ? parsed : 0;
+        }
+        if (typeof val === 'object') {
+            if (typeof val.toMillis === 'function') {
+                try { return Number(val.toMillis()) || 0; } catch (e) {}
+            }
+            if (Number.isFinite(Number(val.seconds))) {
+                return Number(val.seconds) * 1000;
+            }
+        }
+        return 0;
+    }
+
+    async function fetchFirestorePlayersFallback() {
+        try {
+            if (typeof firebase === 'undefined' || !firebase.firestore) return [];
+            const db = firebase.firestore();
+            const [usersRes, pubRes, nickRes] = await Promise.allSettled([
+                db.collection('users').get(),
+                db.collection('publicProfiles').get(),
+                db.collection('nicknameIndex').get()
+            ]);
+            const map = new Map();
+            const ensureEntry = (uid) => {
+                if (!map.has(uid)) {
+                    map.set(uid, {
+                        uid,
+                        uuid: '',
+                        email: '',
+                        nickname: '',
+                        displayName: '',
+                        nicknameLower: '',
+                        photoURL: '',
+                        coins: 0,
+                        role: 'user',
+                        isAdmin: false,
+                        membership: { tier: 'free', startedAt: 0, expiresAt: 0, source: '' },
+                        progression: {
+                            xp: 0,
+                            level: 1,
+                            streakDays: 0,
+                            streakShields: 0,
+                            lastActiveDate: '',
+                            rankTier: '青銅 III',
+                            rankPoints: 0,
+                            duelWins: 0,
+                            duelTotal: 0
+                        },
+                        cosmetics: {
+                            frame: 'default',
+                            banner: 'default',
+                            title: 'newcomer',
+                            unlockedFrames: [],
+                            unlockedBanners: [],
+                            unlockedTitles: []
+                        },
+                        purchasedCosmetics: [],
+                        ban: { isBanned: false, reason: '', bannedAt: 0, expiresAt: 0 },
+                        lastActiveAt: 0,
+                        createdAt: 0,
+                        _source: 'firestore'
+                    });
+                }
+                return map.get(uid);
+            };
+
+            if (usersRes.status === 'fulfilled' && usersRes.value) {
+                usersRes.value.forEach((doc) => {
+                    const d = doc.data() || {};
+                    const e = ensureEntry(doc.id);
+                    if (d.email) e.email = String(d.email);
+                    if (d.nickname) e.nickname = String(d.nickname);
+                    if (d.displayName) e.displayName = String(d.displayName);
+                    if (d.nicknameLower) e.nicknameLower = String(d.nicknameLower);
+                    if (d.photoURL) e.photoURL = String(d.photoURL);
+                    if (Number.isFinite(Number(d.coins))) e.coins = Number(d.coins);
+                    if (d.role) e.role = String(d.role);
+                    e.isAdmin = Boolean(d.isAdmin || d.role === 'admin');
+                    if (d.membership && typeof d.membership === 'object') {
+                        e.membership = { ...e.membership, ...d.membership };
+                    }
+                    if (d.progression && typeof d.progression === 'object') {
+                        e.progression = { ...e.progression, ...d.progression };
+                    }
+                    if (d.cosmetics && typeof d.cosmetics === 'object') {
+                        e.cosmetics = { ...e.cosmetics, ...d.cosmetics };
+                    }
+                    if (Array.isArray(d.purchasedCosmetics)) e.purchasedCosmetics = d.purchasedCosmetics;
+                    if (d.ban && typeof d.ban === 'object') {
+                        e.ban = {
+                            isBanned: Boolean(d.ban.isBanned),
+                            reason: String(d.ban.reason || ''),
+                            bannedAt: toTimestampMs(d.ban.bannedAt),
+                            expiresAt: toTimestampMs(d.ban.expiresAt)
+                        };
+                    }
+                    const cMs = toTimestampMs(d.createdAt || d.joinedAt || d.firstLoginAt);
+                    const uMs = toTimestampMs(d.updatedAt || d.lastLoginAt || d.lastActiveAt || d.lastSyncedAt);
+                    if (cMs > 0) e.createdAt = cMs;
+                    if (uMs > 0) e.lastActiveAt = Math.max(e.lastActiveAt, uMs);
+                    if (!e.createdAt && uMs > 0) e.createdAt = uMs;
+                });
+            }
+
+            if (pubRes.status === 'fulfilled' && pubRes.value) {
+                pubRes.value.forEach((doc) => {
+                    const d = doc.data() || {};
+                    const e = ensureEntry(doc.id);
+                    if (!e.nickname && d.nickname) e.nickname = String(d.nickname);
+                    if (!e.displayName && d.displayName) e.displayName = String(d.displayName);
+                    if (!e.nicknameLower && d.nicknameLower) e.nicknameLower = String(d.nicknameLower);
+                    if (!e.photoURL && d.photoURL) e.photoURL = String(d.photoURL);
+                    if (d.progression && typeof d.progression === 'object' && !e.progression.xp) {
+                        e.progression = { ...e.progression, ...d.progression };
+                    }
+                    const uMs = toTimestampMs(d.updatedAt || d.lastActiveAt);
+                    if (uMs > 0) {
+                        e.lastActiveAt = Math.max(e.lastActiveAt, uMs);
+                        if (!e.createdAt) e.createdAt = uMs;
+                    }
+                });
+            }
+
+            if (nickRes.status === 'fulfilled' && nickRes.value) {
+                nickRes.value.forEach((doc) => {
+                    const d = doc.data() || {};
+                    const uid = String(d.uid || '').trim();
+                    if (!uid) return;
+                    const e = ensureEntry(uid);
+                    if ((!e.nickname || e.nickname === '學習者') && d.nickname) e.nickname = String(d.nickname);
+                    if (!e.nicknameLower && (d.nicknameLower || doc.id)) e.nicknameLower = String(d.nicknameLower || doc.id);
+                });
+            }
+
+            return Array.from(map.values()).map((e) => {
+                const bestNick = (e.nickname || e.displayName || (e.email ? e.email.split('@')[0] : '') || '學習者').trim();
+                e.nickname = bestNick;
+                if (!e.nicknameLower) e.nicknameLower = bestNick.toLowerCase().replace(/\s+/g, '');
+                return e;
+            });
+        } catch (err) {
+            console.warn('[AdminConsole] Firestore 玩家雙源讀取略過:', err && err.message ? err.message : err);
+            return [];
+        }
+    }
+
+    function mergeDualSourcePlayers(pgList, fsList) {
+        const byUid = new Map();
+        const missingInPg = [];
+
+        (Array.isArray(pgList) ? pgList : []).forEach((p) => {
+            if (!p || !p.uid) return;
+            byUid.set(p.uid, { ...p, _source: 'pg' });
+        });
+
+        (Array.isArray(fsList) ? fsList : []).forEach((fp) => {
+            if (!fp || !fp.uid) return;
+            const existing = byUid.get(fp.uid);
+            if (existing) {
+                existing._source = 'both';
+                if (fp.displayName && !existing.displayName) existing.displayName = fp.displayName;
+                if (fp.nickname && fp.nickname !== '學習者' && (!existing.nickname || existing.nickname === '學習者')) {
+                    existing.nickname = fp.nickname;
+                    existing.nicknameLower = fp.nicknameLower || fp.nickname.toLowerCase().replace(/\s+/g, '');
+                }
+                if (fp.email && !existing.email) existing.email = fp.email;
+                if (fp.lastActiveAt > (existing.lastActiveAt || 0)) existing.lastActiveAt = fp.lastActiveAt;
+                if (fp.createdAt > 0 && (!existing.createdAt || fp.createdAt < existing.createdAt)) {
+                    existing.createdAt = fp.createdAt;
+                }
+            } else {
+                byUid.set(fp.uid, { ...fp, _source: 'firestore' });
+                missingInPg.push(fp);
+            }
+        });
+
+        return {
+            merged: Array.from(byUid.values()),
+            missingInPg
+        };
+    }
+
+    async function pushMissingPlayersToPg(missingList) {
+        if (!Array.isArray(missingList) || missingList.length === 0) return null;
+        try {
+            const payload = missingList.map((p) => ({
+                uid: p.uid,
+                email: p.email || '',
+                nickname: p.nickname || p.displayName || '',
+                displayName: p.displayName || '',
+                photoURL: p.photoURL || '',
+                createdAt: p.createdAt || p.lastActiveAt || Date.now()
+            }));
+            return await adminApiFetch('/admin/players/upsert-batch', {
+                method: 'POST',
+                body: { players: payload }
+            });
+        } catch (e) {
+            return null;
+        }
+    }
+
+    async function ensurePlayerInPgBeforeWrite(player) {
+        if (!player || player._source !== 'firestore') return;
+        const res = await pushMissingPlayersToPg([player]);
+        if (res && res.ok) {
+            player._source = 'both';
+        }
+    }
+
+    async function mirrorAdminUpdateToFirestore(uid, patch) {
+        try {
+            if (!uid || typeof firebase === 'undefined' || !firebase.firestore) return;
+            await firebase.firestore().collection('users').doc(uid).set(patch, { merge: true });
+        } catch (e) {}
+    }
+
     async function fetchPlayersList({ resetFilter = false, forceSync = false } = {}) {
         if (resetFilter) {
             playerSearchQuery = '';
@@ -321,10 +544,37 @@
             const params = new URLSearchParams();
             params.set('sort', playerSortBy || 'newest');
             if (forceSync) params.set('refresh', '1');
-            const data = await adminApiFetch(`/admin/players?${params.toString()}`);
-            allPlayersList = Array.isArray(data.players) ? data.players : [];
-            lastFirebaseSyncInfo = data.firebaseSync || null;
+
+            const [pgRes, fsRes] = await Promise.allSettled([
+                adminApiFetch(`/admin/players?${params.toString()}`),
+                fetchFirestorePlayersFallback()
+            ]);
+
+            const pgPlayers = (pgRes.status === 'fulfilled' && pgRes.value && Array.isArray(pgRes.value.players))
+                ? pgRes.value.players
+                : [];
+            const fsPlayers = (fsRes.status === 'fulfilled' && Array.isArray(fsRes.value))
+                ? fsRes.value
+                : [];
+
+            if (pgRes.status === 'rejected' && fsPlayers.length === 0) {
+                throw pgRes.reason || new Error('載入玩家列表失敗');
+            }
+
+            const { merged, missingInPg } = mergeDualSourcePlayers(pgPlayers, fsPlayers);
+            allPlayersList = merged;
+            lastFirebaseSyncInfo = (pgRes.status === 'fulfilled' && pgRes.value) ? (pgRes.value.firebaseSync || null) : null;
             applyClientFilterAndSort();
+
+            // 若偵測到 Firestore 有 PG 尚未補錄的新玩家，背景自動回補至自架伺服器 PostgreSQL
+            if (missingInPg.length > 0 && pgRes.status === 'fulfilled') {
+                pushMissingPlayersToPg(missingInPg).then((upRes) => {
+                    if (upRes && upRes.ok && (upRes.created > 0 || upRes.linked > 0)) {
+                        toast(`已自動將 ${upRes.created + upRes.linked} 位 Firebase 新玩家同步至伺服器！`, 'success');
+                    }
+                }).catch(() => {});
+            }
+
             if (forceSync && lastFirebaseSyncInfo && lastFirebaseSyncInfo.ok) {
                 const added = Number(lastFirebaseSyncInfo.created || 0) + Number(lastFirebaseSyncInfo.linked || 0);
                 if (added > 0 || Number(lastFirebaseSyncInfo.nicknamesUpdated || 0) > 0) {
@@ -342,15 +592,26 @@
 
     async function triggerFirebaseUserSync() {
         try {
-            toast('正在從 Firebase 同步最新註冊用戶...', 'info');
-            const res = await adminApiFetch('/admin/players/sync-firebase', { method: 'POST' });
-            if (res && res.ok) {
-                toast(`同步完成：新增 ${res.created || 0} 位、關聯 ${res.linked || 0} 位、更新暱稱 ${res.nicknamesUpdated || 0} 筆`, 'success');
-                await fetchPlayersList({ forceSync: false });
-            } else {
-                toast((res && res.error) || '無法同步 Firebase 用戶（伺服器可能未設定 Firebase 憑證）', 'warning');
-                await fetchPlayersList({ forceSync: true });
+            toast('正在雙源同步 Firebase 最新註冊用戶...', 'info');
+            const fsPlayers = await fetchFirestorePlayersFallback();
+            let upserted = 0;
+            if (fsPlayers.length > 0) {
+                const upRes = await pushMissingPlayersToPg(fsPlayers);
+                if (upRes && upRes.ok) {
+                    upserted = Number(upRes.created || 0) + Number(upRes.linked || 0);
+                }
             }
+            let srvMsg = '';
+            try {
+                const res = await adminApiFetch('/admin/players/sync-firebase', { method: 'POST' });
+                if (res && res.ok) {
+                    const srvAdded = Number(res.created || 0) + Number(res.linked || 0);
+                    srvMsg = `伺服器額外補入 ${srvAdded} 位`;
+                }
+            } catch (_) {}
+
+            await fetchPlayersList({ forceSync: false });
+            toast(`同步完成：共掃描 ${fsPlayers.length} 筆 Firebase 帳號、補錄 ${upserted} 位新用戶${srvMsg ? `（${srvMsg}）` : ''}`, 'success');
         } catch (err) {
             toast(`同步失敗：${err.message || '請稍後再試'}`, 'error');
         }
@@ -626,6 +887,8 @@
                     <div class="min-w-0 space-y-1">
                         <div class="flex items-center gap-1.5 flex-wrap">
                             <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(p.nickname || '學習者')}</span>
+                            ${p.displayName && p.displayName !== p.nickname ? `<span class="text-[10px] text-slate-500 dark:text-slate-400">(${escapeHtml(p.displayName)})</span>` : ''}
+                            ${p._source === 'firestore' ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">Firebase 新用戶</span>' : ''}
                             ${p.isAdmin ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-600 text-white">ADMIN</span>' : ''}
                             ${isBanned ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-300 dark:border-rose-700">🚫 已封鎖</span>' : ''}
                             ${tier !== 'free' ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 uppercase">${escapeHtml(tier)}</span>` : ''}
@@ -653,8 +916,9 @@
             <div class="space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2">
                     <div class="flex-1 flex items-center gap-1.5">
-                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、Email 或 UID 即時篩選（Enter 自動同步最新）..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
-                        <button type="button" id="adminPlayerRefreshBtn" title="重新載入最新玩家資料（系統已自動同步）" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
+                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、本名、Email 或 UID 即時篩選（PG＋Firebase 雙源）..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
+                        <button type="button" id="adminPlayerRefreshBtn" title="重新載入最新玩家資料（PG＋Firebase 雙源即時合併）" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
+                        <button type="button" id="adminPlayerSyncFbBtn" title="立即將所有 Firebase 新註冊玩家同步補錄進自架伺服器資料庫" class="min-h-[38px] px-2.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-800 dark:text-white text-xs font-bold cursor-pointer shrink-0">⚡ 同步新用戶</button>
                     </div>
                     <select id="adminPlayerSortSelect" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
                         <option value="newest" ${sortVal === 'newest' ? 'selected' : ''}>排序：最新註冊優先</option>
@@ -916,6 +1180,7 @@
                     ]);
                     const purchasedCosmetics = [...unlockedFrames, ...unlockedBanners, ...unlockedTitles].filter((id) => paidIds.has(id));
 
+                    await ensurePlayerInPgBeforeWrite(player);
                     const res = await adminApiFetch('/admin/player/update', {
                         method: 'POST',
                         body: {
@@ -926,6 +1191,13 @@
                             cosmetics: { unlockedFrames, unlockedBanners, unlockedTitles },
                             purchasedCosmetics
                         }
+                    });
+                    await mirrorAdminUpdateToFirestore(player.uid, {
+                        coins,
+                        membership: res.player && res.player.membership ? res.player.membership : { tier, expiresAt: days > 0 ? Date.now() + days * 86400000 : 0 },
+                        progression: { ...(player.progression || {}), level, xp, rankPoints, rankTier },
+                        cosmetics: { ...(player.cosmetics || {}), unlockedFrames, unlockedBanners, unlockedTitles },
+                        purchasedCosmetics
                     });
                     if (res.player) {
                         selectedPlayer = res.player;
@@ -955,6 +1227,7 @@
 
                 banBtn.disabled = true;
                 try {
+                    await ensurePlayerInPgBeforeWrite(player);
                     const res = await adminApiFetch('/admin/player/ban', {
                         method: 'POST',
                         body: {
@@ -963,6 +1236,9 @@
                             reason,
                             durationMinutes
                         }
+                    });
+                    await mirrorAdminUpdateToFirestore(player.uid, {
+                        ban: res.player && res.player.ban ? res.player.ban : { isBanned: true, reason, bannedAt: Date.now(), expiresAt: durationMinutes > 0 ? Date.now() + durationMinutes * 60000 : 0 }
                     });
                     if (res.player) {
                         selectedPlayer = res.player;

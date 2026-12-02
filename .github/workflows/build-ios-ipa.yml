@@ -127,10 +127,10 @@ jobs:
             cp assets/icon.png assets/icon-only.png
             sips -z 1024 1024 assets/icon-only.png --out assets/icon-only.png
             npx --yes @capacitor/assets generate --ios \
-              --iconBackgroundColor '#ffffff' \
-              --iconBackgroundColorDark '#111111' \
-              --splashBackgroundColor '#ffffff' \
-              --splashBackgroundColorDark '#111111' || {
+              --iconBackgroundColor '#007AFF' \
+              --iconBackgroundColorDark '#007AFF' \
+              --splashBackgroundColor '#F2F2F7' \
+              --splashBackgroundColorDark '#000000' || {
                 echo "Fallback: resizing assets/icon.png directly into AppIcon.appiconset with sips..."
                 ICONSET_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
                 if [ -d "$ICONSET_DIR" ]; then

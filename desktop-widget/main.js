@@ -96,6 +96,24 @@ function getCliArgValue(prefix) {
 
 function createWidgetTrayIcon() {
     if (trayIconCache) return trayIconCache;
+    const candidatePaths = [
+        path.join(__dirname, 'build', 'icon.png'),
+        path.join(__dirname, '..', 'www', 'images', 'logo.png'),
+        path.join(process.resourcesPath || '', 'www', 'images', 'logo.png')
+    ];
+    for (const p of candidatePaths) {
+        try {
+            if (p && fs.existsSync(p)) {
+                const loaded = nativeImage.createFromPath(p);
+                if (loaded && !loaded.isEmpty()) {
+                    trayIconCache = process.platform === 'darwin'
+                        ? loaded.resize({ width: 18, height: 18 })
+                        : loaded.resize({ width: 32, height: 32 });
+                    return trayIconCache;
+                }
+            }
+        } catch (e) {}
+    }
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 120 120">
         <rect width="120" height="120" rx="28" fill="#007AFF"/>
         <path d="M29 31.5C29 28.4 32.6 26.8 34.9 28.9L49.5 42.2C52.8 41.2 56.3 40.7 60 40.7C63.7 40.7 67.2 41.2 70.5 42.2L85.1 28.9C87.4 26.8 91 28.4 91 31.5V56.8C91 74.2 77.6 87.5 62.1 92.6C60.7 93.1 59.3 93.1 57.9 92.6C42.4 87.5 29 74.2 29 56.8V31.5Z" fill="#FFFFFF"/>

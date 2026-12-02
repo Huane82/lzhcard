@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v15.3';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15.4';
 const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
 
 const APP_SHELL_ASSETS = [
@@ -9,7 +9,9 @@ const APP_SHELL_ASSETS = [
   '/css/apple-theme.css',
   '/images/logo-fox.svg',
   '/images/logo.png',
+  '/images/favicon-32.png',
   '/images/icon-192.png',
+  '/images/icon-512.png',
   '/images/apple-touch-icon.png',
   '/data/morphology-extended.json',
   '/data/dict-en-core.json',
