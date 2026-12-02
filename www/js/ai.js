@@ -564,7 +564,9 @@ async function autoFillWithAI(word) {
                     pos: dictHit.pos || '',
                     meaning: dictHit.meaning,
                     sentence: dictHit.sentence,
-                    translation: dictHit.translation || ''
+                    translation: dictHit.translation || '',
+                    _fromFreeDictionary: true,
+                    _freeSourceLabel: dictHit.source === 'community' ? '社群共享免費字庫' : '內建免費字庫'
                 };
             }
         } catch (e) {}
@@ -815,7 +817,10 @@ Return ONLY a valid JSON array with no markdown or extra text:
             if (typeof renderWordList === 'function') renderWordList(false);
             if (progressCallback) progressCallback(completedCount, total);
             if (typeof showToast === 'function') {
-                showToast(`⚡ 已由內建辭典免額度秒填 ${localHits.length} 個單字${needAi.length > 0 ? `，其餘 ${needAi.length} 字由 AI 補齊` : ''}`, 'success');
+                showToast(
+                    `✨ 已由內建免費字庫秒填 ${localHits.length} 個單字・未消耗 AI 額度（免會員免費使用）${needAi.length > 0 ? `；其餘 ${needAi.length} 字由 AI 補齊` : ''}`,
+                    'success'
+                );
             }
         }
         remainingItems = needAi;
@@ -823,7 +828,18 @@ Return ONLY a valid JSON array with no markdown or extra text:
 
     for (let i = 0; i < remainingItems.length; i += batchSize) {
         const chunk = remainingItems.slice(i, i + batchSize);
-        await executeChunkWithRetry(chunk, true);
+        try {
+            await executeChunkWithRetry(chunk, true);
+        } catch (chunkErr) {
+            lastBatchError = chunkErr.message || String(chunkErr);
+            if (successUpdatedCount > 0 && chunkErr && chunkErr.code === 'QUOTA_EXCEEDED') {
+                if (typeof showToast === 'function') {
+                    showToast(`✨ 內建免費字庫已完成 ${successUpdatedCount} 字（0 額度）；其餘自訂生字需 AI 額度或會員方案。`, 'info');
+                }
+                break;
+            }
+            throw chunkErr;
+        }
 
         completedCount += chunk.length;
         if (progressCallback) {

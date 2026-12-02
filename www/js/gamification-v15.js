@@ -815,11 +815,11 @@
                             <div class="h-full ${isAngry ? 'bg-rose-500' : 'bg-[#007AFF]'} rounded-full transition-all" style="width:${pct}%"></div>
                         </div>
                         <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
-                            <button type="button" onclick="LZHGamification.open('missions')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎯 每日任務</button>
-                            <button type="button" onclick="LZHGamification.open('challenge')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎧 聽音挑戰</button>
-                            <button type="button" onclick="if(window.LZHDialogueMode) LZHDialogueMode.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">💬 情境對話</button>
-                            <button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 冒險模式</button>
-                            <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🦊 伴侶裝扮</button>
+                            <button type="button" onclick="LZHGamification.open('missions')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎯 每日任務</button>
+                            <button type="button" onclick="LZHGamification.open('challenge')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎧 聽音挑戰</button>
+                            <button type="button" onclick="if(window.LZHDialogueMode) LZHDialogueMode.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">💬 情境對話</button>
+                            <button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 冒險模式</button>
+                            <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🦊 伴侶裝扮</button>
                         </div>
                     </div>
                 </div>

@@ -8,14 +8,53 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_API_BASE = 'https://lzhcard-server.tailee5605.ts.net';
+  const PROD_API_BASE = 'https://lzhcard-server.tailee5605.ts.net';
+  const STAGING_API_BASE = 'https://lzhcard-server.tailee5605.ts.net:8443';
+  const DEFAULT_API_BASE = PROD_API_BASE;
   const STORAGE_KEYS = {
     BASE_OVERRIDE: 'lzh_api_base_override',
+    ENV_MODE: 'lzh_env_mode',
     ACCESS_TOKEN: 'lzh_access_token_v1',
     REFRESH_TOKEN: 'lzh_refresh_token_v1',
     USER_CACHE: 'lzh_user_cache_v1',
     DEVICE_ID: 'lzh_device_id_v1'
   };
+
+  function detectEnvironment() {
+    try {
+      const qs = new URLSearchParams(global.location ? global.location.search : '');
+      const envParam = String(qs.get('env') || '').toLowerCase();
+      if (envParam === 'staging' || envParam === 'test') {
+        localStorage.setItem(STORAGE_KEYS.ENV_MODE, 'staging');
+        return 'staging';
+      }
+      if (envParam === 'prod' || envParam === 'production') {
+        localStorage.removeItem(STORAGE_KEYS.ENV_MODE);
+        return 'prod';
+      }
+      const host = String(global.location ? global.location.hostname : '').toLowerCase();
+      const port = String(global.location ? global.location.port : '');
+      if (host.includes('--staging') || host.includes('staging.') || port === '8443' || port === '3001') {
+        return 'staging';
+      }
+      if (localStorage.getItem(STORAGE_KEYS.ENV_MODE) === 'staging') {
+        return 'staging';
+      }
+    } catch (_) {}
+    return 'prod';
+  }
+
+  function setEnvironment(mode) {
+    try {
+      if (mode === 'staging' || mode === 'test') {
+        localStorage.setItem(STORAGE_KEYS.ENV_MODE, 'staging');
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.ENV_MODE);
+      }
+      global.LZH_ENV = detectEnvironment();
+      global.LZH_API_BASE = getBaseUrl();
+    } catch (_) {}
+  }
 
   function getBaseUrl() {
     try {
@@ -24,8 +63,31 @@
         return override.trim().replace(/\/+$/, '');
       }
     } catch (_) {}
-    return DEFAULT_API_BASE;
+    return detectEnvironment() === 'staging' ? STAGING_API_BASE : PROD_API_BASE;
   }
+
+  function mountStagingBannerIfNeeded() {
+    if (detectEnvironment() !== 'staging' || typeof document === 'undefined' || !document.body) return;
+    if (document.getElementById('lzhStagingBanner')) return;
+    const bar = document.createElement('div');
+    bar.id = 'lzhStagingBanner';
+    bar.innerHTML = '🧪 目前位於 <strong>測試服（Staging）</strong>・資料與正式服完全隔離 <button type="button" id="lzhSwitchToProdBtn" style="margin-left:8px;text-decoration:underline;cursor:pointer;background:none;border:none;color:inherit;font-weight:800;">切回正式服</button>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    const btn = document.getElementById('lzhSwitchToProdBtn');
+    if (btn) {
+      btn.onclick = () => {
+        setEnvironment('prod');
+        const url = new URL(location.href);
+        url.searchParams.delete('env');
+        location.href = url.toString();
+      };
+    }
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountStagingBannerIfNeeded);
+    else mountStagingBannerIfNeeded();
+  }
+  global.LZH_ENV = detectEnvironment();
 
   function setBaseUrlOverride(url) {
     try {
@@ -502,7 +564,7 @@
           method: 'POST',
           skipAuth: true,
           headers: { Authorization: `Bearer ${firebaseIdToken}` },
-          body: { platform: getPlatform(), deviceId: getDeviceId() }
+          body: { idToken: firebaseIdToken, platform: getPlatform(), deviceId: getDeviceId() }
         });
         if (res && res.accessToken) setTokens(res.accessToken, res.refreshToken, res.user);
         return res;

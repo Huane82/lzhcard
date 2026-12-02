@@ -50,8 +50,11 @@
         } catch (e) {
             localStorage.setItem('lzhcard_floating_translator_enabled', next ? 'true' : 'false');
         }
-        // 確保不自動展開舊版 App 內多頁籤懸浮窗
+        // 同步啟用／關閉字卡例句點字翻譯（確保電腦與手機點擊例句單字立刻跳翻譯）
         try {
+            if (global.FloatingTranslator && typeof global.FloatingTranslator.setScreenTapEnabled === 'function') {
+                global.FloatingTranslator.setScreenTapEnabled(next);
+            }
             if (global.FloatingTranslator && typeof global.FloatingTranslator.closePanel === 'function') {
                 global.FloatingTranslator.closePanel();
             }
@@ -92,6 +95,8 @@
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', '全域翻譯與快速拍照收字');
 
+        const isElectronApp = Boolean(global.LZHDesktopWidget && global.LZHDesktopWidget.isElectron);
+
         bar.innerHTML = `
             <button type="button" id="lzhQgbToggleBtn" class="lzh-qgb-btn lzh-qgb-toggle-on" title="點擊切換全域翻譯開關">
                 <span class="lzh-qgb-dot"></span>
@@ -102,12 +107,29 @@
                 <i class="fa-solid fa-camera text-sm"></i>
                 <span>拍照收字</span>
             </button>
+            ${isElectronApp ? `
+            <button type="button" id="lzhQgbDesktopFloatBtn" class="lzh-qgb-btn lzh-qgb-camera" title="開啟或隱藏電腦桌面懸浮翻譯小視窗 (Alt+T)">
+                <i class="fa-solid fa-window-restore text-sm text-[#007AFF]"></i>
+                <span>懸浮視窗</span>
+            </button>
+            <button type="button" id="lzhQgbDesktopPetBtn" class="lzh-qgb-btn lzh-qgb-camera" title="顯示或隱藏桌面狐狸桌寵">
+                <span>🦊 桌寵</span>
+            </button>
+            ` : ''}
         `;
 
         document.body.appendChild(bar);
 
         document.getElementById('lzhQgbToggleBtn').addEventListener('click', handleToggleGlobalTranslate);
         document.getElementById('lzhQgbCameraBtn').addEventListener('click', handleQuickPhotoCapture);
+        const deskFloatBtn = document.getElementById('lzhQgbDesktopFloatBtn');
+        if (deskFloatBtn && global.LZHDesktopWidget && typeof global.LZHDesktopWidget.toggleFloatingWidgetWindow === 'function') {
+            deskFloatBtn.addEventListener('click', () => global.LZHDesktopWidget.toggleFloatingWidgetWindow());
+        }
+        const deskPetBtn = document.getElementById('lzhQgbDesktopPetBtn');
+        if (deskPetBtn && global.LZHDesktopWidget && typeof global.LZHDesktopWidget.togglePetWindow === 'function') {
+            deskPetBtn.addEventListener('click', () => global.LZHDesktopWidget.togglePetWindow());
+        }
 
         // 勾掛現有 updateFloatingMasterSwitchUI 保持同步
         const origSync = global.updateFloatingMasterSwitchUI;

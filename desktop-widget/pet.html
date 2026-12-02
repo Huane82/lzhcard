@@ -364,7 +364,9 @@
   };
   document.getElementById('btnSwitchChar').onclick = () => setDrawer('chars');
   document.getElementById('btnOpenStudy').onclick = () => {
-    if (window.LZHDesktopWidget && window.LZHDesktopWidget.showWidget) {
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.openFullAppWindow) {
+      window.LZHDesktopWidget.openFullAppWindow();
+    } else if (window.LZHDesktopWidget && window.LZHDesktopWidget.showWidget) {
       window.LZHDesktopWidget.showWidget();
     }
   };

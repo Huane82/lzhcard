@@ -4646,6 +4646,7 @@
             } catch (e) {}
         }
         if (!flag) {
+            setScreenTapEnabled(false);
             stopCameraStream();
             stopAllSubtitleEngines();
             if (electronSubWindowOpen && hasElectronWidgetBridge() && typeof global.LZHDesktopWidget.closeSubtitleWindow === 'function') {
@@ -4658,6 +4659,7 @@
             if (rootEl) rootEl.classList.add('hidden');
         } else {
             ensureDomMounted();
+            setScreenTapEnabled(true);
             if (rootEl) rootEl.classList.remove('hidden');
             refreshBallUnread();
         }
@@ -7736,11 +7738,13 @@
             }
             applyBallPosition();
         }
-        setScreenTapEnabled(localStorage.getItem(STORAGE_TAP_ENABLED_KEY) === 'true');
-        if (hasElectronWidgetBridge() || isDesktopWidgetShell()) {
-            // 電腦版懸浮小工具啟動時預設即以展開視窗呈現，未登入也可顯示登入按鈕或切換為懸浮球
+        // v15.1：開啟全域翻譯時自動同步開啟點詞翻譯（解決電腦版點擊字卡例句單字不彈出翻譯的問題）
+        const tapSaved = localStorage.getItem(STORAGE_TAP_ENABLED_KEY);
+        setScreenTapEnabled(tapSaved === null ? isFeatureEnabled() : (tapSaved === 'true' && isFeatureEnabled()));
+        if (isDesktopWidgetShell()) {
+            // 僅獨立懸浮條模式啟動時預設展開懸浮面板；完整桌面 App 維持清爽主畫面
             openPanel(activeTab, '', { fromElectronShortcut: true });
-        } else if (localStorage.getItem(STORAGE_OPEN_KEY) === 'true' && isFeatureEnabled()) {
+        } else if (localStorage.getItem(STORAGE_OPEN_KEY) === 'true' && isFeatureEnabled() && isDesktopWidgetShell()) {
             openPanel(activeTab);
         }
         refreshBallUnread();

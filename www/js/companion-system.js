@@ -31,18 +31,18 @@
             },
             lines: {
                 greet: [
-                    '嗨！我是小狐～今天準備把幾個單字收進腦袋呀？',
-                    '趁大腦記憶體還沒滿，先刷幾張字卡暖身吧！',
-                    '有我在旁邊監督，這波單字絕對穩過！'
+                    '嗨！我是小狐～別再裝忙滑手機了，大腦記憶體空著也是空著，先塞十個單字進去吧！',
+                    '偵測到本世紀最潛力股上線！今天不背完目標，我就要把你的零食藏進異空間囉～',
+                    '早知道你要來，我早就幫你把最愛考的陷阱單字排好隊了，快來點名！'
                 ],
                 angry: [
-                    '喂喂喂！昨天跑去哪裡摸魚了？快刷一半目標我才考慮消氣！',
-                    '哼！尾巴都氣到炸毛了啦，趕快把單字補回來！'
+                    '喂喂喂！昨天說好背單字結果跑去哪裡偷渡摸魚了？尾巴都氣到炸成雞毛撢子啦！',
+                    '哼！好感度扣光光警告！現在給我刷完一半進度，我才勉強把耳朵放下來！'
                 ],
                 poke: [
-                    '呀！不要一直戳我耳朵啦，會癢耶～有空不如刷五張單字！',
-                    '偵測到偷懶傾向！發射強制背單字光波——嗶嗶嗶！',
-                    '再戳我就要出考題考你囉！'
+                    '呀！不要一直戳我耳朵啦，會癢耶～你這麼愛點怎麼不去點單字卡！',
+                    '警告！警告！再戳下去本狐就要當場出 50 題 GRE 隨堂考囉！',
+                    '喂，今天單字背了嗎？居然還有心情調戲你的嚮導～'
                 ]
             }
         },
@@ -439,9 +439,23 @@
         return el;
     }
 
+    function isIosPlatform() {
+        try {
+            const cap = global.Capacitor;
+            if (cap && typeof cap.getPlatform === 'function') {
+                return String(cap.getPlatform()).toLowerCase() === 'ios';
+            }
+            return /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        } catch (e) {
+            return false;
+        }
+    }
+
     function renderModal() {
         const host = document.getElementById('lzhCompanionHost');
         if (!host) return;
+        const onIos = isIosPlatform();
+        if (!onIos && activeTab === 'ios') activeTab = 'select';
         const ch = getEffectiveChar();
         const aff = getAffectionLevel();
         const filterCss = getActiveOutfitFilterCss();
@@ -595,7 +609,9 @@
                             <strong>🔔 伴侶鎖屏提醒</strong>：依你設定的目標時間在鎖屏彈出 ${ch.shortName} 的提醒。
                         </div>
                     </div>
-                    <button type="button" id="lzhSyncIosBtn" class="w-full py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">立即同步伴侶狀態至 iOS 動態島與捷徑</button>
+                    <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold text-center">
+                        ✓ 已啟用全自動背景同步（免手動按同步，刷卡與切換角色即時更新動態島）
+                    </div>
                 </div>
             `;
         }
@@ -637,11 +653,11 @@
                     </div>
                 </div>
 
-                <div class="apple-segmented w-full grid grid-cols-4">
+                <div class="apple-segmented w-full grid ${onIos ? 'grid-cols-4' : 'grid-cols-3'}">
                     <button type="button" data-comp-tab="select" class="${activeTab === 'select' ? 'active' : ''} cursor-pointer">選擇角色</button>
                     <button type="button" data-comp-tab="wardrobe" class="${activeTab === 'wardrobe' ? 'active' : ''} cursor-pointer">造型衣櫥</button>
                     <button type="button" data-comp-tab="custom" class="${activeTab === 'custom' ? 'active' : ''} cursor-pointer">自訂上傳</button>
-                    <button type="button" data-comp-tab="ios" class="${activeTab === 'ios' ? 'active' : ''} cursor-pointer">iOS 連動</button>
+                    ${onIos ? `<button type="button" data-comp-tab="ios" class="${activeTab === 'ios' ? 'active' : ''} cursor-pointer">iOS 連動</button>` : ''}
                 </div>
 
                 ${tabBody}

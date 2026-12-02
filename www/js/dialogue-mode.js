@@ -94,6 +94,7 @@
     ];
 
     let activeScenario = SCENARIOS[0];
+    let focusWordsList = [];
     let messages = [];
     let isThinking = false;
     let userTurns = 0;
@@ -373,8 +374,31 @@ Return ONLY valid JSON:
         }
     }
 
+    function openWithFocusWords(words) {
+        focusWordsList = Array.isArray(words) ? words.map((w) => String(w || '').trim()).filter(Boolean).slice(0, 6) : [];
+        const comp = getCompanionInfo();
+        activeScenario = SCENARIOS[2];
+        userTurns = 0;
+        const wordStr = focusWordsList.join(', ') || 'resilient, strategy';
+        messages = [
+            {
+                role: 'assistant',
+                text: `Hey! I checked your stats—let's conquer these tricky words together in a fun chat: ${wordStr}! Try making a sentence using "${focusWordsList[0] || 'resilient'}"!`,
+                zh: `${comp.name}把你的弱點單字帶來特訓啦（${wordStr}）！試著用「${focusWordsList[0] || 'resilient'}」造個句子跟我聊聊吧，講歪了我也會搞笑幫你修好！`,
+                correction: '',
+                vocab: focusWordsList.slice(0, 4)
+            }
+        ];
+        const el = ensureModal();
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        render();
+        speakLine(messages[0].text, 'en');
+    }
+
     global.LZHDialogueMode = {
         open,
+        openWithFocusWords,
         close,
         startScenario,
         SCENARIOS

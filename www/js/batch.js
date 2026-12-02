@@ -361,117 +361,111 @@ function parseSimpleCsvRows(csvText) {
  * 🇯🇵 載入 JLPT 日檢單字庫 (N5 ～ N1)
  * 註：開源 JLPT 字庫僅含英文釋義，當使用者母語非英文時，自動留空釋義並標示為「待補齊」，方便一鍵用 AI 生成母語釋義。
  */
+function makeUniquePresetDeckName(baseName) {
+    const cleanBase = String(baseName || 'Level 1').trim();
+    const existing = new Set(
+        (Array.isArray(window.wordList) ? window.wordList : [])
+            .map((w) => String(w && w.category || '').trim().toLowerCase())
+            .filter(Boolean)
+    );
+    if (!existing.has(cleanBase.toLowerCase())) return cleanBase;
+    let suffix = 1;
+    while (existing.has(`${cleanBase} (${suffix})`.toLowerCase())) {
+        suffix += 1;
+    }
+    return `${cleanBase} (${suffix})`;
+}
+
+function finalizeDirectPresetImport(entries, deckBaseName, defaultPos) {
+    const uniqueDeckName = makeUniquePresetDeckName(deckBaseName);
+    const now = Date.now();
+    if (!Array.isArray(window.wordList)) window.wordList = [];
+
+    let inserted = 0;
+    for (const item of entries) {
+        const cleanWord = String(item.word || '').trim().replace(/\s+/g, ' ');
+        if (!cleanWord) continue;
+        const detId = (typeof generateDeterministicCardId === 'function')
+            ? generateDeterministicCardId(uniqueDeckName, cleanWord)
+            : `preset_${now}_${inserted}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const cardObj = (typeof createDefaultCard === 'function')
+            ? createDefaultCard({
+                id: detId,
+                word: cleanWord,
+                pos: item.pos || defaultPos,
+                phonetic: item.phonetic || '',
+                meaning: item.meaning || '',
+                sentence: item.sentence || '',
+                translation: item.translation || '',
+                category: uniqueDeckName
+            })
+            : {
+                id: detId,
+                word: cleanWord,
+                pos: item.pos || defaultPos,
+                phonetic: item.phonetic || '',
+                meaning: item.meaning || '',
+                sentence: item.sentence || '',
+                translation: item.translation || '',
+                category: uniqueDeckName,
+                stability: 0,
+                difficulty: 0,
+                reps: 0,
+                lapses: 0,
+                lastReview: 0,
+                nextReview: 0,
+                freeLevel: 1,
+                freeStreak: 0,
+                createdAt: now,
+                updatedAt: now
+            };
+        window.wordList.push(cardObj);
+        inserted += 1;
+    }
+
+    if (typeof autoDeduplicateWordList === 'function') autoDeduplicateWordList({ silent: true });
+    window.selectedCategories = [uniqueDeckName];
+    try { localStorage.setItem('lzhcard_selected_categories', JSON.stringify([uniqueDeckName])); } catch (e) {}
+    if (typeof saveStorage === 'function') saveStorage();
+    if (typeof updateCategorySelects === 'function') updateCategorySelects();
+    if (typeof updateUI === 'function') updateUI();
+    if (typeof renderWordList === 'function') renderWordList(false);
+    if (window.LZHGamification && typeof window.LZHGamification.onNewWordAdded === 'function') {
+        window.LZHGamification.onNewWordAdded(inserted);
+    }
+
+    if (typeof closeModal === 'function') closeModal('batchModal');
+    if (typeof switchTab === 'function') {
+        switchTab('home');
+    } else if (typeof exitFocusMode === 'function') {
+        exitFocusMode();
+    }
+
+    if (typeof showToast === 'function') {
+        showToast(`✨ 已由內建免費字庫建立「${uniqueDeckName}」（共 ${inserted} 字，自帶例句・未消耗 AI 額度）`, 'success');
+    }
+    return { uniqueDeckName, inserted };
+}
+
 async function handleLoadJlptPreset(nLevel, ev) {
     const levelTag = `N${nLevel}`;
-    const confirmMsg = safeT('confirmLoadJlptPreset', { level: levelTag }, `確定要載入【JLPT ${levelTag}】日檢單字庫嗎？`);
-    const confirmed = await (typeof window.lzhConfirm === 'function' ? window.lzhConfirm(confirmMsg) : Promise.resolve(false));
-    if (!confirmed) return;
-
-    const JLPT_SOURCES = [
-        { type: 'json', url: `https://jlpt-vocab-api.vercel.app/api/words/all?level=${nLevel}` },
-        { type: 'csv', url: `https://cdn.jsdelivr.net/gh/jamsinclair/open-anki-jlpt-decks@main/src/n${nLevel}.csv` },
-        { type: 'csv', url: `https://raw.githubusercontent.com/jamsinclair/open-anki-jlpt-decks/main/src/n${nLevel}.csv` },
-        { type: 'csv', url: `https://cdn.jsdelivr.net/gh/jamsinclair/open-anki-jlpt-decks@master/src/n${nLevel}.csv` }
-    ];
-
     const btn = ev ? (ev.currentTarget || ev.target) : null;
     const origText = btn ? btn.innerText : '';
     if (btn) {
         btn.disabled = true;
-        btn.innerText = safeT('btnDownloading', null, '下載中...');
+        btn.innerText = '匯入中...';
     }
-
-    let rawItems = null;
-
     try {
-        for (const src of JLPT_SOURCES) {
-            try {
-                const res = await fetch(src.url);
-                if (!res.ok) continue;
-
-                if (src.type === 'json') {
-                    const data = await res.json();
-                    const list = Array.isArray(data) ? data : (Array.isArray(data?.words) ? data.words : null);
-                    if (Array.isArray(list) && list.length > 0) {
-                        rawItems = list;
-                        break;
-                    }
-                } else {
-                    const text = await res.text();
-                    const rows = parseSimpleCsvRows(text);
-                    if (rows.length > 1) {
-                        const headers = rows[0].map(h => h.toLowerCase());
-                        const idxExpr = headers.indexOf('expression');
-                        const idxRead = headers.indexOf('reading');
-                        const idxMean = headers.indexOf('meaning');
-
-                        rawItems = rows.slice(1).map(cols => ({
-                            word: cols[idxExpr >= 0 ? idxExpr : 0] || '',
-                            phonetic: cols[idxRead >= 0 ? idxRead : 1] || '',
-                            meaning: cols[idxMean >= 0 ? idxMean : 2] || ''
-                        })).filter(it => it.word || it.phonetic);
-
-                        if (rawItems.length > 0) break;
-                    }
-                }
-            } catch (e) {
-                console.warn(`[JLPT CDN] 連線至 ${src.url} 失敗，嘗試備援...`);
-            }
+        let entries = [];
+        if (window.LZHDictionary && typeof window.LZHDictionary.getEntriesByLevel === 'function') {
+            entries = await window.LZHDictionary.getEntriesByLevel(levelTag, 'ja');
         }
-
-        if (!rawItems || rawItems.length === 0) {
-            if (typeof showToast === 'function') showToast(safeT('toastCdnFailed', null, '無法連接至字庫伺服器'), 'error');
+        if (!entries || entries.length === 0) {
+            if (typeof showToast === 'function') showToast(`內建辭典尚未收錄 JLPT ${levelTag} 詞條`, 'warning');
             return;
         }
-
-        const catName = safeT('jlptDeckName', { level: levelTag }, `JLPT ${levelTag} 單字庫`);
-        if (typeof setCategorySelectorValue === 'function') {
-            setCategorySelectorValue('batch', catName);
-        } else {
-            const targetCategoryInput = document.getElementById('batchTargetCategory');
-            if (targetCategoryInput) targetCategoryInput.value = catName;
-        }
-
-        const nativeLang = localStorage.getItem('lzhcard_native_lang') || 'zh-TW';
-        const seenSet = new Set();
-        window.parsedBatchList = [];
-
-        rawItems.forEach(item => {
-            const rawW = String(item.word || item.expression || item.kanji || item.term || item.furigana || item.reading || '').trim().replace(/\s+/g, ' ');
-            const rawPhonetic = String(item.furigana || item.reading || item.kana || item.phonetic || '').trim();
-            const rawPos = String(item.pos || item.partOfSpeech || item.type || '').trim();
-
-            let rawM = '';
-            if (nativeLang === 'en') {
-                rawM = String(item.meaning || item.definition || item.translation || item.en || '').trim();
-            } else if (nativeLang === 'zh-TW' || nativeLang === 'zh') {
-                rawM = findChineseMeaningFromObject(item);
-            }
-
-            if (!rawW) return;
-            const dedupKey = `${normalizeWordKey(rawW)}::${normalizeWordKey(rawPhonetic)}`;
-            if (seenSet.has(dedupKey)) return;
-            seenSet.add(dedupKey);
-
-            window.parsedBatchList.push({
-                word: rawW,
-                pos: rawPos,
-                phonetic: rawPhonetic,
-                meaning: rawM,
-                sentence: String(item.sentence || item.example || '').trim(),
-                translation: String(item.translation || item.exampleZh || '').trim()
-            });
-        });
-
-        if (window.parsedBatchList.length === 0) {
-            if (typeof showToast === 'function') showToast(safeT('toastJlptLevelNotFound', { level: levelTag }, `找不到 JLPT ${levelTag} 的單字資料。`), 'warning');
-            return;
-        }
-
-        renderBatchPreview();
-        if (typeof showToast === 'function') {
-            showToast(safeT('toastPresetSuccess', { name: catName, count: window.parsedBatchList.length }, `成功載入「${catName}」共 ${window.parsedBatchList.length} 個單字`), 'success');
-        }
+        finalizeDirectPresetImport(entries, `JLPT ${levelTag}`, '詞彙');
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -486,111 +480,23 @@ async function handleLoadPreset(levelNum, ev) {
         return handleLoadJlptPreset(levelNum, ev);
     }
 
-    const confirmMsg = safeT('confirmLoadPreset', { level: levelNum }, `確定要載入高中 7000 單 L${levelNum} 嗎？`);
-    const confirmed = await (typeof window.lzhConfirm === 'function' ? window.lzhConfirm(confirmMsg) : Promise.resolve(false));
-    if (!confirmed) return;
-
-    const CDN_SOURCES = [
-        "https://cdn.jsdelivr.net/gh/EngTW/English-for-Programmers@main/lists/Taiwan-high-school-6K-108-edition/Data/Taiwan-high-school-english-reference-vocabulary-list-108-edition.json",
-        "https://raw.githubusercontent.com/EngTW/English-for-Programmers/main/lists/Taiwan-high-school-6K-108-edition/Data/Taiwan-high-school-english-reference-vocabulary-list-108-edition.json",
-        "https://cdn.jsdelivr.net/gh/zenkarsha/words7000@main/words.json",
-        "https://raw.githubusercontent.com/zenkarsha/words7000/main/words.json"
-    ];
-
     const btn = ev ? (ev.currentTarget || ev.target) : (typeof event !== 'undefined' && event ? (event.currentTarget || event.target) : null);
-    const origText = btn ? btn.innerText : "";
+    const origText = btn ? btn.innerText : '';
     if (btn) {
         btn.disabled = true;
-        btn.innerText = safeT('btnDownloading', null, '下載中...');
+        btn.innerText = '匯入中...';
     }
 
-    let allWords = null;
-
     try {
-        for (const url of CDN_SOURCES) {
-            try {
-                const res = await fetch(url);
-                if (res.ok) {
-                    const data = await res.json();
-                    if (Array.isArray(data) && data.length > 0) {
-                        allWords = data;
-                        break;
-                    }
-                }
-            } catch (e) {
-                console.warn(`[CDN] 連線至 ${url} 失敗，嘗試備援...`);
-            }
+        let entries = [];
+        if (window.LZHDictionary && typeof window.LZHDictionary.getEntriesByLevel === 'function') {
+            entries = await window.LZHDictionary.getEntriesByLevel(levelNum, 'en');
         }
-
-        if (!allWords && typeof window !== 'undefined' && window.VOCAB_7000_DATA) {
-            allWords = Object.entries(window.VOCAB_7000_DATA).map(([w, lv]) => ({
-                Word: w,
-                Level: lv
-            }));
-        }
-
-        if (!allWords) {
-            if (typeof showToast === 'function') showToast(safeT('toastCdnFailed', null, '無法連接至字庫伺服器'), 'error');
+        if (!entries || entries.length === 0) {
+            if (typeof showToast === 'function') showToast(`找不到 Level ${levelNum} 的內建單字資料`, 'warning');
             return;
         }
-
-        const targetWords = allWords.filter((item, idx) => {
-            const itemLv = Number(item.Level ?? item.level ?? item.lv ?? item.L ?? 0);
-            if (itemLv > 0) return itemLv === levelNum;
-            return Math.floor(idx / 1000) + 1 === levelNum;
-        });
-
-        if (!targetWords || targetWords.length === 0) {
-            if (typeof showToast === 'function') showToast(safeT('toastLevelNotFound', { level: levelNum }, `未找到 Level ${levelNum} 的單字`), 'warning');
-            return;
-        }
-
-        const catName = `高中 7000 單 L${levelNum}`;
-        if (typeof setCategorySelectorValue === 'function') {
-            setCategorySelectorValue('batch', catName);
-        } else {
-            const targetCategoryInput = document.getElementById('batchTargetCategory');
-            if (targetCategoryInput) targetCategoryInput.value = catName;
-        }
-
-        const nativeLang = localStorage.getItem('lzhcard_native_lang') || 'zh-TW';
-        const seenSet = new Set();
-        window.parsedBatchList = [];
-
-        targetWords.forEach(item => {
-            const rawW = item.Word || item.word || item.term || item.english || item.w || '';
-            const rawP = Array.isArray(item.PartsOfSpeech)
-                ? item.PartsOfSpeech.join(', ')
-                : (item.pos || item.partOfSpeech || item.type || item.p || '');
-            
-            let rawM = '';
-            if (nativeLang === 'zh-TW' || nativeLang === 'zh') {
-                rawM = findChineseMeaningFromObject(item);
-                if (!rawM) {
-                    rawM = item.meaning || item.definition || item.zh || item.ch || item.chinese || item.trans || item.m || '';
-                }
-            }
-
-            const cleanObj = (typeof sanitizeWordAndPos === 'function') 
-                ? sanitizeWordAndPos(rawW, rawP, rawM)
-                : { word: rawW, pos: rawP, meaning: rawM };
-
-            const normKey = normalizeWordKey(cleanObj.word);
-            if (!normKey || seenSet.has(normKey)) return;
-            seenSet.add(normKey);
-
-            window.parsedBatchList.push({
-                word: cleanObj.word.trim().replace(/\s+/g, ' '),
-                pos: cleanObj.pos,
-                phonetic: item.phonetic || item.pronunciation || '',
-                meaning: cleanObj.meaning,
-                sentence: item.sentence || item.example || '',
-                translation: item.translation || item.exampleZh || ''
-            });
-        });
-
-        renderBatchPreview();
-        if (typeof showToast === 'function') showToast(safeT('toastPresetSuccess', { name: catName, count: window.parsedBatchList.length }, `成功載入「${catName}」共 ${window.parsedBatchList.length} 個單字`), 'success');
+        finalizeDirectPresetImport(entries, `Level ${levelNum}`, 'n.');
     } finally {
         if (btn) {
             btn.disabled = false;
@@ -1154,18 +1060,52 @@ async function handleQuickAddWords() {
         return;
     }
 
+    // v15.1：快速新增優先從內建離線辭典／社群免費字庫秒填（免會員、不消耗 AI 額度）
+    let dictFilledCount = 0;
+    const activeTargetLang = localStorage.getItem('lzhcard_target_lang') || 'en';
+    if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
+        for (const card of addedList) {
+            if (!isValidFieldValue(card.meaning, 'meaning') || !isValidFieldValue(card.sentence, 'sentence')) {
+                try {
+                    const hit = await window.LZHDictionary.lookup(card.word, activeTargetLang || 'auto');
+                    if (hit && hit.meaning && hit.sentence) {
+                        if (!isValidFieldValue(card.pos, 'pos') && hit.pos) card.pos = hit.pos;
+                        if (!isValidFieldValue(card.phonetic, 'phonetic') && hit.phonetic) card.phonetic = hit.phonetic;
+                        if (!isValidFieldValue(card.meaning, 'meaning') && hit.meaning) card.meaning = hit.meaning;
+                        if (!isValidFieldValue(card.sentence, 'sentence') && hit.sentence) card.sentence = hit.sentence;
+                        if (!isValidFieldValue(card.translation, 'translation') && hit.translation) card.translation = hit.translation;
+                        card.updatedAt = Date.now();
+                        dictFilledCount += 1;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
     if (typeof saveStorage === 'function') saveStorage();
     if (typeof updateCategorySelects === 'function') updateCategorySelects();
     if (typeof updateUI === 'function') updateUI();
 
-    if (typeof showToast === 'function') {
-        const msg = skippedDuplicateCount > 0
-            ? safeT('toastQuickAddSuccessDedup', { count: addedList.length, skipped: skippedDuplicateCount }, `已新增 ${addedList.length} 個單字（已自動略過 ${skippedDuplicateCount} 個重複字），AI 正在背景解析中`)
-            : safeT('toastQuickAddSuccess', { count: addedList.length }, `已新增 ${addedList.length} 個單字，AI 正在背景解析中`);
-        showToast(msg, 'success');
-    }
-
     const cardsNeedingAi = addedList.filter(c => !isValidFieldValue(c.meaning, 'meaning') || !isValidFieldValue(c.sentence, 'sentence'));
+
+    if (typeof showToast === 'function') {
+        if (dictFilledCount > 0 && cardsNeedingAi.length === 0) {
+            showToast(
+                `✨ 已新增 ${addedList.length} 字並由內建免費字庫自動填入（未消耗 AI 額度・免會員免費使用）`,
+                'success'
+            );
+        } else if (dictFilledCount > 0 && cardsNeedingAi.length > 0) {
+            showToast(
+                `✨ 內建免費字庫已秒填 ${dictFilledCount} 字（0 AI 額度）；其餘 ${cardsNeedingAi.length} 字背景補齊中`,
+                'success'
+            );
+        } else {
+            const msg = skippedDuplicateCount > 0
+                ? safeT('toastQuickAddSuccessDedup', { count: addedList.length, skipped: skippedDuplicateCount }, `已新增 ${addedList.length} 個單字（已自動略過 ${skippedDuplicateCount} 個重複字），AI 正在背景解析中`)
+                : safeT('toastQuickAddSuccess', { count: addedList.length }, `已新增 ${addedList.length} 個單字，AI 正在背景解析中`);
+            showToast(msg, 'success');
+        }
+    }
 
     if (cardsNeedingAi.length > 0 && typeof runBatchAiAutoFill === 'function') {
         try {

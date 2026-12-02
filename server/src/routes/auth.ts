@@ -475,7 +475,14 @@ export async function registerAuthRoutes(app: FastifyInstance, deps: AuthRoutesD
     '/v1/auth/exchange-firebase',
     authRateLimit,
     async (req: FastifyRequest, reply: FastifyReply) => {
-      const parsed = oauthSchema.safeParse(req.body);
+      const rawBody = (req.body && typeof req.body === 'object') ? (req.body as Record<string, unknown>) : {};
+      const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+      const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+      const mergedPayload = {
+        ...rawBody,
+        idToken: typeof rawBody.idToken === 'string' && rawBody.idToken.trim() ? rawBody.idToken.trim() : headerToken
+      };
+      const parsed = oauthSchema.safeParse(mergedPayload);
       if (!parsed.success) {
         return reply.code(400).send({ ok: false, error: '無效的憑證格式' });
       }

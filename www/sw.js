@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v15';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15.1';
 const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
 
 const APP_SHELL_ASSETS = [
@@ -86,19 +86,18 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. JS / CSS：Stale-While-Revalidate，斷網時完整可離線刷卡
+  // 3. JS / CSS：Network-First（有網路時立即拿到最新版，斷網退回快取完整離線刷卡）
   if (url.pathname.startsWith('/js/') || url.pathname.startsWith('/css/') || url.pathname === '/manifest.json') {
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const net = fetch(req).then((res) => {
+      fetch(req)
+        .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
-        }).catch(() => cached);
-        return cached || net;
-      })
+        })
+        .catch(() => caches.match(req))
     );
   }
 });

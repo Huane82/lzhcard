@@ -284,21 +284,21 @@
                     </select>
                 </div>
 
-                <!-- 4. 例句顯示位置（正面 / 背面，預設背面） -->
+                <!-- 4. 例句顯示位置（正面 / 背面，預設正面） -->
                 <div>
                     <label class="block font-bold mb-1" data-i18n="lblSentenceDisplayPos">例句顯示位置</label>
                     <select id="obSentencePos" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
-                        <option value="back" selected data-i18n="optSentenceBack">🙈 背面顯示（預設，防劇透）</option>
-                        <option value="front" data-i18n="optSentenceFront">📖 正面顯示（語境推理模式）</option>
+                        <option value="front" selected data-i18n="optSentenceFront">📖 正面顯示（預設，語境推理模式）</option>
+                        <option value="back" data-i18n="optSentenceBack">🙈 背面顯示（防劇透）</option>
                     </select>
                 </div>
 
-                <!-- 5. 單字卡自動播放發音（預設關閉） -->
+                <!-- 5. 單字卡自動播放發音（預設開啟） -->
                 <div>
                     <label class="block font-bold mb-1" data-i18n="lblAutoPlayAudio">單字卡自動播放發音</label>
                     <select id="obAutoPlayAudio" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl font-bold">
-                        <option value="false" selected data-i18n="optAutoAudioOff">🔇 關閉（預設，點擊喇叭手動朗讀）</option>
-                        <option value="true" data-i18n="optAutoAudioOn">🔊 開啟（切換單字卡時自動播放語音）</option>
+                        <option value="true" selected data-i18n="optAutoAudioOn">🔊 開啟（預設，切換單字卡時自動播放語音）</option>
+                        <option value="false" data-i18n="optAutoAudioOff">🔇 關閉（點擊喇叭手動朗讀）</option>
                     </select>
                 </div>
 
@@ -460,37 +460,37 @@
                     <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickAddLabel">快速新增字卡</span>
                 </button>
 
-                <button type="button" id="quickActionTranslateBtn" onclick="if(typeof handleHomeFloatingTranslateBtn==='function'){ handleHomeFloatingTranslateBtn(); } else if(typeof FloatingTranslator!=='undefined'){ FloatingTranslator.setEnabled(true); FloatingTranslator.open('camera'); }" aria-pressed="false" class="min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-indigo-50/80 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-indigo-400 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
+                <button type="button" id="quickActionTranslateBtn" onclick="if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.openPhotoCapture==='function'){ window.LZHGlobalQuickBar.openPhotoCapture(); } else if(window.PhotoOcrImporter){ window.PhotoOcrImporter.open(); }" aria-pressed="false" class="min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
                     <span class="flex items-center gap-2 min-w-0">
-                        <span id="quickTranslateIconWrap" class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                        <span id="quickTranslateIconWrap" class="w-8 h-8 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         </span>
-                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickTranslateLabel">懸浮翻譯</span>
+                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">拍照收字</span>
                     </span>
-                    <span id="quickTranslateStateBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OFF</span>
+                    <span id="quickTranslateStateBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OCR</span>
                 </button>
 
-                <button type="button" id="quickActionAutoAudioBtn" onclick="if(typeof toggleHomeAutoAudioBtn==='function') toggleHomeAutoAudioBtn();" aria-pressed="false" class="hidden min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
+                <button type="button" id="quickActionAutoAudioBtn" onclick="if(typeof toggleHomeAutoAudioBtn==='function') toggleHomeAutoAudioBtn();" aria-pressed="true" class="hidden min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
                     <span class="flex items-center gap-2 min-w-0">
                         <span id="quickAutoAudioIconWrap" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                         </span>
                         <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">自動播放語音</span>
                     </span>
-                    <span id="quickAutoAudioStateBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OFF</span>
+                    <span id="quickAutoAudioStateBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">ON</span>
                 </button>
 
                 <div class="flex items-stretch gap-1.5 min-w-0">
-                    <button type="button" id="quickActionFloatingToggleBtn" onclick="if(typeof toggleMasterFloatingOverlay==='function') toggleMasterFloatingOverlay();" aria-pressed="false" class="flex-1 min-w-0 min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
+                    <button type="button" id="quickActionFloatingToggleBtn" onclick="if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.toggleTranslate==='function'){ window.LZHGlobalQuickBar.toggleTranslate(); } else if(typeof toggleMasterFloatingOverlay==='function'){ toggleMasterFloatingOverlay(); }" aria-pressed="true" class="flex-1 min-w-0 min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
                         <span class="flex items-center gap-2 min-w-0">
-                            <span id="quickFloatingIconWrap" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M13 10h6v6h-6z"/></svg>
+                            <span id="quickFloatingIconWrap" class="w-8 h-8 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                                <i class="fa-solid fa-language text-sm"></i>
                             </span>
-                            <span id="quickFloatingToggleText" class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickFloatingToggleLabel">懸浮翻譯視窗</span>
+                            <span id="quickFloatingToggleText" class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">全域翻譯</span>
                         </span>
-                        <span id="quickFloatingStateBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OFF</span>
+                        <span id="quickFloatingStateBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-[#007AFF]/12 text-[#007AFF] border border-[#007AFF]/30 shrink-0 uppercase">ON</span>
                     </button>
-                    <button type="button" id="quickActionIosTranslateSettingsBtn" onclick="if(typeof FloatingTranslator!=='undefined' && typeof FloatingTranslator.openIosScreenTranslate==='function') FloatingTranslator.openIosScreenTranslate({ forceWizard: true });" title="修改螢幕翻譯設定" aria-label="修改螢幕翻譯設定" class="hidden min-h-[48px] px-2.5 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs transition">
+                    <button type="button" id="quickActionIosTranslateSettingsBtn" onclick="if(typeof FloatingTranslator!=='undefined' && typeof FloatingTranslator.openIosScreenTranslate==='function') FloatingTranslator.openIosScreenTranslate({ forceWizard: true });" title="修改螢幕翻譯設定" aria-label="修改螢幕翻譯設定" class="hidden min-h-[48px] px-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-100 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0 cursor-pointer shadow-2xs transition">
                         <i class="fa-solid fa-gear text-xs"></i>
                     </button>
                 </div>
@@ -542,6 +542,28 @@
                         <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
                     </div>
                     <i class="fa-solid fa-award absolute -right-4 -bottom-4 text-8xl text-slate-100 dark:text-slate-700/30 group-hover:text-purple-100/50 dark:group-hover:text-purple-900/20 transition-colors"></i>
+                </button>
+            </div>
+
+            <!-- 🌍 v15.1 顯眼直覺入口：3D 冒險大世界（可選遊戲模式，不干擾專業刷卡） -->
+            <div class="max-w-2xl mx-auto pt-1">
+                <button id="homeCardWorld3d" type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="apple-card w-full p-4 sm:p-5 bg-white dark:bg-[#1C1C1E] hover:border-[#007AFF] rounded-2xl border border-slate-200/80 dark:border-slate-700/80 transition text-left flex items-center justify-between gap-4 cursor-pointer group">
+                    <div class="flex items-center gap-3.5 min-w-0">
+                        <div class="w-12 h-12 rounded-2xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center text-xl shrink-0 group-hover:scale-105 transition-transform">
+                            <i class="fa-solid fa-compass"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">3D 冒險大世界</h3>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#007AFF]/10 text-[#007AFF]">祈願抽卡 · 深淵魔王討伐</span>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">操作男女主角與漂浮小狐探索島嶼、打史萊姆背單字、抽取 3D 新角色與神兵武器</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-[#007AFF] shrink-0">
+                        <span class="hidden sm:inline">進入世界</span>
+                        <i class="fa-solid fa-chevron-right group-hover:translate-x-0.5 transition-transform"></i>
+                    </div>
                 </button>
             </div>
 
@@ -639,7 +661,7 @@
                         <div class="space-y-4 my-auto">
                             <div id="cardMeaning" class="text-2xl sm:text-3xl font-bold text-center text-[#007AFF] dark:text-[#64D2FF] leading-snug">請新增單字</div>
                             <div id="cardPhoneticBack" class="text-base text-slate-500 dark:text-slate-300 font-mono text-center"></div>
-                            <div class="bg-slate-50 dark:bg-slate-800/80 rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/50 space-y-1.5">
+                            <div class="bg-slate-50 dark:bg-[#2C2C2E] rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/60 space-y-1.5">
                                 <p id="cardSentence" class="text-sm font-medium text-slate-800 dark:text-slate-200 italic leading-relaxed">"No sentence"</p>
                                 <p id="cardTranslation" class="text-xs text-slate-500 dark:text-slate-400">翻譯</p>
                             </div>
@@ -935,7 +957,7 @@
                         <button type="button" onclick="handleBatchChangeCategory()" class="px-2.5 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-bold rounded-lg transition" data-i18n="btnBatchMove">移動字庫</button>
                         <button type="button" onclick="if(typeof handleBatchResetProgress==='function') handleBatchResetProgress();" class="px-2.5 py-1.5 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold rounded-lg transition" data-i18n="btnBatchReset">還原進度</button>
                         <button type="button" id="batchResetFreeLevelBtn" onclick="if(typeof handleBatchResetFreeLevel==='function') handleBatchResetFreeLevel();" class="px-2.5 py-1.5 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold rounded-lg transition" data-i18n="btnBatchResetFree">重置臨時等級</button>
-                        <button type="button" onclick="handleBatchAiFillLibraryWords()" class="px-2.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-lg transition shadow-xs" data-i18n="btnBatchAi">✨ AI 補齊 (消耗解析額度)</button>
+                        <button type="button" onclick="handleBatchAiFillLibraryWords()" class="px-2.5 py-1.5 bg-[#007AFF] hover:bg-[#0062CC] text-white font-bold rounded-lg transition shadow-xs" data-i18n="btnBatchAi">✨ 智慧補齊（內建免費／自訂 AI）</button>
                         <button type="button" onclick="handleBatchDeleteWords()" class="px-2.5 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold rounded-lg transition" data-i18n="btnBatchDelete">刪除</button>
                     </div>
                 </div>
@@ -1601,10 +1623,7 @@
                     </p>
                 </div>
 
-                <div class="p-3 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl flex justify-between items-center text-xs">
-                    <span class="font-bold text-slate-500" data-i18n="lblPubAuthor">發布者暱稱 (已鎖定帳號)：</span>
-                    <span id="pubAuthorDisplay" data-i18n="loadingText" class="font-extrabold text-brand-600 dark:text-brand-400">載入中...</span>
-                </div>
+                <!-- 發布者暱稱欄位已依需求移除，系統自動以登入帳號綁定 -->
 
                 <div>
                     <label class="block text-xs font-bold text-slate-500 mb-1" data-i18n="lblPubDesc">字庫簡介</label>
@@ -1637,8 +1656,8 @@
         </div>
     </div>
 
-    <!-- 浮動提示 Toast -->
-    <div id="toast-container" class="fixed right-3 z-[80] flex flex-col space-y-2 pointer-events-none"></div>
+    <!-- 浮動提示 Toast（永遠置頂於管理員面板與所有全螢幕彈窗之上） -->
+    <div id="toast-container" class="fixed right-3 top-4 z-[100000] flex flex-col space-y-2 pointer-events-none"></div>
 
     <!-- 💬 右側聊天室抽屜 (Drawer) -->
     <div id="chatDrawer" class="hidden fixed inset-0 z-50 overflow-hidden">
@@ -1945,6 +1964,21 @@
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" id="showMorphemesToggle" checked onchange="if(typeof handleShowMorphemesChange==='function') handleShowMorphemesChange(this.checked)" class="sr-only peer">
                                     <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-600"></div>
+                                </label>
+                            </div>
+
+                            <!-- v15.1 獨立語音音量滑桿（含小狐語音測試與「派蒙在喔」隱藏彩蛋成就） -->
+                            <div id="settingsVoiceVolumeSlot"></div>
+
+                            <!-- v15.1 匿名數據收集隱私開關 -->
+                            <div class="flex items-center justify-between gap-2 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100">匿名學習與體驗數據回饋</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">協助分析高錯誤率單字、模式偏好與自動回報閃退錯誤（可隨時關閉）</div>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                                    <input type="checkbox" id="telemetryOptInToggle" checked onchange="if(window.LZHTelemetry) LZHTelemetry.setEnabled(this.checked)" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-[#007AFF]"></div>
                                 </label>
                             </div>
 
@@ -2821,23 +2855,26 @@
     <!-- 🛡️ 隱藏式管理員專屬控制台 Modal (z-[90]) -->
     <div id="adminConsoleModal" class="hidden fixed inset-0 z-[90] bg-slate-950/80 backdrop-blur-xs items-center justify-center p-3 sm:p-4 lzh-safe-modal" role="dialog" aria-modal="true" aria-labelledby="adminConsoleTitle" onclick="if(event.target===this && window.AdminConsole) window.AdminConsole.close();">
         <div class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl max-w-2xl w-full max-h-[88vh] shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col overflow-hidden">
-            <div class="px-5 py-3.5 bg-gradient-to-r from-rose-600 to-amber-600 text-white flex items-center justify-between gap-2 shrink-0">
-                <div>
-                    <h3 id="adminConsoleTitle" class="font-black text-base flex items-center gap-2">
-                        <i class="fa-solid fa-shield-halved"></i>
-                        <span>LZHCard 管理員控制台</span>
-                    </h3>
-                    <p class="text-[11px] text-rose-100">玩家數值與權限管理 · 封鎖與申訴審核 · 賽季重置排程</p>
+            <div class="px-5 py-3.5 bg-white dark:bg-[#1C1C1E] border-b border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white flex items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0">
+                        <i class="fa-solid fa-shield-halved text-base"></i>
+                    </div>
+                    <div>
+                        <h3 id="adminConsoleTitle" class="font-bold text-base">LZHCard 管理員控制台</h3>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">玩家管理 · 數據總覽 · 封鎖申訴 · 賽季與公告排程</p>
+                    </div>
                 </div>
-                <button type="button" onclick="if(window.AdminConsole) window.AdminConsole.close();" class="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center cursor-pointer" aria-label="關閉管理員控制台">
+                <button type="button" onclick="if(window.AdminConsole) window.AdminConsole.close();" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer" aria-label="關閉管理員控制台">
                     <i class="fa-solid fa-xmark text-base"></i>
                 </button>
             </div>
-            <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 flex items-center gap-2 shrink-0">
-                <button type="button" id="adminTabPlayersBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('players');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-extrabold bg-rose-600 text-white cursor-pointer">玩家管理</button>
-                <button type="button" id="adminTabAppealsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('appeals');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">封鎖申訴</button>
-                <button type="button" id="adminTabSeasonBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('season');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">賽季控制</button>
-                <button type="button" id="adminTabAnnouncementsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('announcements');" class="flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">排程公告</button>
+            <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 flex items-center gap-1.5 flex-wrap shrink-0">
+                <button type="button" id="adminTabPlayersBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('players');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-extrabold bg-rose-600 text-white cursor-pointer">玩家管理</button>
+                <button type="button" id="adminTabAnalyticsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('analytics');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">數據總覽</button>
+                <button type="button" id="adminTabAppealsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('appeals');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">封鎖申訴</button>
+                <button type="button" id="adminTabSeasonBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('season');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">賽季控制</button>
+                <button type="button" id="adminTabAnnouncementsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('announcements');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">排程公告</button>
             </div>
             <div id="adminConsoleBody" class="p-4 overflow-y-auto flex-1"></div>
         </div>
@@ -2918,9 +2955,12 @@
     <script src="js/helpAndTour.js"></script>
     <script src="js/fullscreen-sheet.js"></script>
     <script src="js/global-quick-bar.js"></script>
+    <script src="js/achievements-audio.js"></script>
+    <script src="js/telemetry.js"></script>
     <script src="js/companion-system.js"></script>
     <script src="js/gamification-v15.js"></script>
     <script src="js/dialogue-mode.js"></script>
+    <script src="js/companion-analytics.js"></script>
     <script src="js/world-3d.js"></script>
     <script src="js/interactive-tour.js"></script>
     <script src="js/ui-sync.js"></script>

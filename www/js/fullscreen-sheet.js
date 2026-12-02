@@ -133,26 +133,44 @@
 
         const children = Array.from(el.children);
         let backdrop = null;
-        let panel = null;
+        let wrapper = null;
 
         for (const ch of children) {
-            const cls = ch.className || '';
-            if (!backdrop && (cls.includes('inset-0') && (cls.includes('bg-slate-900') || cls.includes('bg-black') || cls.includes('backdrop')))) {
+            const cls = String(ch.className || '');
+            if (!backdrop && cls.includes('inset-0') && (cls.includes('bg-slate-900') || cls.includes('bg-black') || cls.includes('backdrop'))) {
                 backdrop = ch;
-            } else if (!panel) {
-                panel = ch;
+            } else if (!wrapper) {
+                wrapper = ch;
             }
         }
         if (backdrop) backdrop.classList.add('lzh-drawer-backdrop');
-        if (!panel) return;
-        panel.classList.add('lzh-drawer-panel');
+        if (!wrapper) return;
 
-        // 若面板頂部尚未有統一「‹ 返回」列，於最上方插入
-        if (!panel.querySelector('[data-lzh-fs-topbar="1"]')) {
-            const title = DRAWER_TITLES[id] || inferModalTitle(panel, '');
-            const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
-            panel.insertBefore(topBar, panel.firstChild);
+        // 尋找真正的 flex-col 內部面板（如 #chatDrawerPanel / #settingsDrawerPanel / #storeDrawerPanel）
+        const innerPanel = wrapper.querySelector('[id$="DrawerPanel"]') || wrapper.firstElementChild || wrapper;
+        if (wrapper !== innerPanel) {
+            wrapper.classList.add('lzh-drawer-wrap');
+            wrapper.classList.remove('pr-10', 'pl-2', 'sm:pl-6', 'pointer-events-none');
         }
+        innerPanel.classList.add('lzh-drawer-panel');
+        innerPanel.classList.remove('max-w-xs', 'max-w-sm', 'max-w-md', 'max-w-xl', 'lg:max-w-2xl', 'w-[85vw]', 'w-[88vw]');
+
+        // 若面板頂部尚未有統一「‹ 返回」列，於真正的 flex-col 面板最上方插入
+        if (!innerPanel.querySelector('[data-lzh-fs-topbar="1"]')) {
+            const title = DRAWER_TITLES[id] || inferModalTitle(innerPanel, '');
+            const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
+            innerPanel.insertBefore(topBar, innerPanel.firstChild);
+        }
+    }
+
+    function stripBoxConstraints(node) {
+        if (!node || node.nodeType !== 1 || !node.classList) return;
+        Array.from(node.classList).forEach((c) => {
+            if (/^(sm:|md:|lg:)?(max-w-|max-h-|shadow-|rounded-)/.test(c)) {
+                node.classList.remove(c);
+            }
+        });
+        node.classList.add('w-full');
     }
 
     function enhanceModal(el) {
@@ -171,29 +189,39 @@
 
         el.dataset.lzhFsEnhanced = '1';
         el.classList.add('lzh-fs-sheet');
+        if (id === 'adminConsoleModal' || id === 'learningStudioWorkspaceModal') {
+            el.classList.add('lzh-fs-wide');
+        }
 
-        // 找到內層主卡片容器
-        const panel = el.firstElementChild;
-        if (!panel) return;
-        panel.classList.add('lzh-fs-panel');
+        // 避免覆寫動態渲染 host（如 #lzhCompanionHost / #lzhGamiHost / #lzhWorld3dHost），
+        // 統一建立獨立外層 .lzh-fs-panel 殼層，確保左上角「‹ 返回」永不被內部 renderModal 洗掉！
+        if (!el.querySelector(':scope > .lzh-fs-panel')) {
+            const isFullBleedGame = id === 'world3dModal';
+            const title = FULLSCREEN_TITLES[id] || inferModalTitle(el, '');
+            const shell = document.createElement('div');
+            shell.className = isFullBleedGame ? 'lzh-fs-panel lzh-fs-fullbleed' : 'lzh-fs-panel';
 
-        // 確保主容器內可捲動，同時加上統一左上角「‹ 返回」列
-        if (!panel.querySelector('[data-lzh-fs-topbar="1"]')) {
-            const title = FULLSCREEN_TITLES[id] || inferModalTitle(panel, '');
-            const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
+            const existingNodes = Array.from(el.childNodes);
+            el.innerHTML = '';
 
-            // 若內部內容不是 flex-col 結構，將原本子元素包進捲動容器
-            const existingChildren = Array.from(panel.childNodes);
-            const scrollWrap = document.createElement('div');
-            scrollWrap.className = 'lzh-fs-body-scroll';
-            const inner = document.createElement('div');
-            inner.className = 'lzh-fs-body-inner';
-            existingChildren.forEach((n) => inner.appendChild(n));
-            scrollWrap.appendChild(inner);
-
-            panel.innerHTML = '';
-            panel.appendChild(topBar);
-            panel.appendChild(scrollWrap);
+            if (!isFullBleedGame) {
+                const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
+                const scrollWrap = document.createElement('div');
+                scrollWrap.className = 'lzh-fs-body-scroll';
+                const inner = document.createElement('div');
+                inner.className = 'lzh-fs-body-inner';
+                existingNodes.forEach((n) => {
+                    stripBoxConstraints(n);
+                    inner.appendChild(n);
+                });
+                scrollWrap.appendChild(inner);
+                shell.appendChild(topBar);
+                shell.appendChild(scrollWrap);
+            } else {
+                // 3D 大世界採全螢幕滿版遊戲畫面（左上角改由遊戲內派蒙風設定選單控制）
+                existingNodes.forEach((n) => shell.appendChild(n));
+            }
+            el.appendChild(shell);
         }
     }
 

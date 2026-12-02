@@ -85,13 +85,30 @@ nav.fixed.bottom-0 {
 
 .dark #sec-settings > div,
 .dark #sec-list > div,
-.dark #sec-home button:not([class*="bg-brand"]):not([class*="bg-rose"]):not([class*="bg-emerald"]):not([class*="bg-sky"]):not([class*="bg-amber"]),
+.dark #sec-stats > div,
+.dark #sec-store > div,
+.dark #sec-home #homeQuickActionDock > button,
+.dark #sec-home #homeQuickActionDock > div > button,
+.dark #sec-home #homeCardFlashcard,
+.dark #sec-home #homeCardQuiz,
+.dark #sec-home #homeCardWorld3d,
 .dark #quizContainer,
 .dark .modal-container,
 .dark .apple-card {
   background-color: var(--apple-surface) !important;
   border-color: var(--apple-border) !important;
   color: var(--apple-text) !important;
+}
+
+.dark #lzhV15HomeStrip button:not([title="開啟嚮導與伴侶中心"]) {
+  background-color: var(--apple-surface-2) !important;
+  color: var(--apple-text) !important;
+  border: 0.5px solid var(--apple-border);
+}
+
+.dark .lzh-fs-body-inner > div {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
 }
 
 .dark input[type="text"],
@@ -177,6 +194,15 @@ nav.fixed.bottom-0 {
   display: none !important;
 }
 
+.lzh-fs-drawer .lzh-drawer-wrap {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  padding: 0 !important;
+  pointer-events: auto !important;
+}
+
 .lzh-fs-drawer .lzh-drawer-panel {
   position: fixed !important;
   inset: 0 !important;
@@ -188,6 +214,7 @@ nav.fixed.bottom-0 {
   border: none !important;
   background-color: var(--apple-bg) !important;
   box-shadow: none !important;
+  pointer-events: auto !important;
   animation: lzhSheetSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -260,6 +287,10 @@ nav.fixed.bottom-0 {
   width: 100%;
   max-width: 780px;
   margin: 0 auto;
+}
+
+.lzh-fs-wide .lzh-fs-body-inner {
+  max-width: 1120px;
 }
 
 @keyframes lzhSheetSlideIn {
@@ -407,3 +438,98 @@ html[data-widget-mode="desktop"] #lzhQuickGlobalBar {
   color: var(--apple-text);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+
+/* ==========================================================================
+   7. 全站 Apple 級順滑動畫、Z-Index 嚴格分層與 3D 滿版支援 (v15.1)
+   ========================================================================== */
+
+/* 嚴格分層：Toast 與成就通知永遠置頂，不被管理員面板或任何全螢幕彈窗遮蓋 */
+#toast-container {
+  z-index: 100000 !important;
+  top: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 12px) !important;
+}
+
+#lzhLineNotifStack {
+  z-index: 99950 !important;
+}
+
+#lzhAchievementToastHost {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100010 !important;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 380px);
+}
+
+/* 3D 大世界滿版殼層 */
+.lzh-fs-fullbleed {
+  padding: 0 !important;
+  background-color: #000000 !important;
+}
+
+/* Apple 級微互動：所有按鈕、切換卡、頁籤皆具備彈性按壓與順暢過渡 */
+button,
+[role="button"] {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.2s ease,
+    opacity 0.16s ease;
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: scale(0.97);
+}
+
+/* 主區塊切換流暢淡入上滑 */
+main > section:not(.hidden) {
+  animation: lzhSectionEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lzhSectionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 統一按鈕與卡片暗色一致質感（清除舊版偏藍灰與雜亂漸層） */
+.dark #homeGamePortalContainer > div > div,
+.dark #sec-stats .rounded-2xl,
+.dark #sec-list .rounded-2xl {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
+}
+
+/* 測試環境低調頂部提示條（僅 staging 顯示） */
+#lzhStagingBanner {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(255, 149, 0, 0.14);
+  border-bottom: 0.5px solid rgba(255, 149, 0, 0.35);
+  color: #B45309;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  padding: 4px 12px;
+  backdrop-filter: blur(12px);
+}
+.dark #lzhStagingBanner {
+  color: #FCD34D;
+  background: rgba(255, 149, 0, 0.18);
+}
+

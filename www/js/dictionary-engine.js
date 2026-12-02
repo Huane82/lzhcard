@@ -184,6 +184,25 @@
         return out;
     }
 
+    async function getEntriesByLevel(level, lang = 'en') {
+        await loadAllPacks(false);
+        const map = lang === 'ja' ? jaMap : enMap;
+        const target = String(level).trim().toUpperCase();
+        const seenWords = new Set();
+        const out = [];
+        map.forEach((v) => {
+            const vLv = String(v.level || '').trim().toUpperCase();
+            if (vLv === target || (lang === 'ja' && vLv === `N${target}`)) {
+                const key = normKey(v.word);
+                if (!seenWords.has(key)) {
+                    seenWords.add(key);
+                    out.push(v);
+                }
+            }
+        });
+        return out;
+    }
+
     // 啟動即非同步預載內建辭典
     if (typeof document !== 'undefined') {
         if (document.readyState === 'loading') {
@@ -200,6 +219,7 @@
         lookupSync,
         submitCommunityEntry,
         getStats,
-        getEntriesByTag
+        getEntriesByTag,
+        getEntriesByLevel
     };
 })(typeof window !== 'undefined' ? window : globalThis);

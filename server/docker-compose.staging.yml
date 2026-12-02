@@ -1,0 +1,53 @@
+# LZHCard 測試服（Staging）獨立 Docker Compose 組態
+# 與正式服完全隔離：獨立資料庫 (lzhcard_staging)、獨立 Redis、獨立 Port (3001 / Tailscale Serve 8443)
+# 使用方式：部署測試服.bat 會自動同步到 /opt/lzhcard-staging 並啟動本組態
+
+services:
+  postgres-staging:
+    image: postgres:18-alpine
+    container_name: lzhcard-pg-staging
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lzhcard_staging
+      POSTGRES_USER: ${POSTGRES_USER:-lzhcard_staging}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lzhcard_staging_pass}
+    volumes:
+      - lzhcard_pg_staging_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lzhcard_staging} -d lzhcard_staging"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-staging:
+    image: redis:7-alpine
+    container_name: lzhcard-redis-staging
+    restart: unless-stopped
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+
+  api-staging:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: lzhcard-api-staging
+    restart: unless-stopped
+    depends_on:
+      postgres-staging:
+        condition: service_healthy
+      redis-staging:
+        condition: service_started
+    env_file:
+      - .env.staging
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-lzhcard_staging}:${POSTGRES_PASSWORD:-lzhcard_staging_pass}@postgres-staging:5432/lzhcard_staging
+      REDIS_URL: redis://redis-staging:6379
+      WWW_ROOT: /app/www
+    ports:
+      - "127.0.0.1:3001:3000"
+    volumes:
+      - ./www:/app/www:ro
+
+volumes:
+  lzhcard_pg_staging_data:

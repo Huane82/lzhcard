@@ -38,6 +38,8 @@
     let appealsLoadError = '';
     let adminAnnouncementsList = [];
     let isLoadingAnnouncements = false;
+    let adminTelemetrySummary = null;
+    let isLoadingTelemetry = false;
     let seasonState = {
         seasonNumber: 1,
         lastResetAt: 0,
@@ -183,7 +185,7 @@
         activeTab = 'players';
         selectedPlayer = null;
         playerSearchQuery = '';
-        playerSortBy = 'rankPoints';
+        playerSortBy = 'newest';
         playersLoadError = '';
 
         modal.classList.remove('hidden');
@@ -191,7 +193,7 @@
 
         renderAdminTabs();
         await Promise.all([
-            fetchPlayersList({ resetFilter: true }),
+            fetchPlayersList({ resetFilter: true, forceSync: true }),
             fetchSeasonState()
         ]);
         renderAdminBody();
@@ -207,16 +209,18 @@
     }
 
     function switchAdminTab(tab) {
-        activeTab = ['players', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
+        activeTab = ['players', 'analytics', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
         selectedPlayer = null;
         renderAdminTabs();
         if (activeTab === 'players') {
             if (allPlayersList.length === 0) {
-                fetchPlayersList().then(renderAdminBody);
+                fetchPlayersList({ forceSync: true }).then(renderAdminBody);
             } else {
                 applyClientFilterAndSort();
                 renderAdminBody();
             }
+        } else if (activeTab === 'analytics') {
+            fetchAdminTelemetry().then(renderAdminBody);
         } else if (activeTab === 'appeals') {
             fetchAppealsList().then(renderAdminBody);
         } else if (activeTab === 'announcements') {
@@ -230,6 +234,7 @@
     function renderAdminTabs() {
         const tabs = [
             { id: 'players', elId: 'adminTabPlayersBtn' },
+            { id: 'analytics', elId: 'adminTabAnalyticsBtn' },
             { id: 'appeals', elId: 'adminTabAppealsBtn' },
             { id: 'season', elId: 'adminTabSeasonBtn' },
             { id: 'announcements', elId: 'adminTabAnnouncementsBtn' }
@@ -392,6 +397,12 @@
             return;
         }
 
+        if (activeTab === 'analytics') {
+            body.innerHTML = renderAdminAnalyticsHtml();
+            bindAdminAnalyticsEvents();
+            return;
+        }
+
         if (activeTab === 'appeals') {
             body.innerHTML = renderAppealsHtml();
             bindAppealsEvents();
@@ -406,6 +417,83 @@
 
         body.innerHTML = renderSeasonHtml();
         bindSeasonEvents();
+    }
+
+    async function fetchAdminTelemetry() {
+        isLoadingTelemetry = true;
+        try {
+            adminTelemetrySummary = await adminApiFetch('/v1/admin/telemetry/summary');
+        } catch (e) {
+            adminTelemetrySummary = { error: e.message || '尚未載入數據（請確認後端已更新遷移 005）' };
+        } finally {
+            isLoadingTelemetry = false;
+        }
+    }
+
+    function renderAdminAnalyticsHtml() {
+        const curEnv = global.LZH_ENV || 'prod';
+        const envBar = `
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap">
+                <div class="text-xs font-bold">目前伺服器環境：<span class="text-[#007AFF]">${curEnv === 'staging' ? '🧪 測試服 (Staging)' : '🚀 正式服 (Production)'}</span></div>
+                <div class="flex gap-1.5">
+                    <button type="button" id="adminSwitchStagingBtn" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 cursor-pointer">切測試服</button>
+                    <button type="button" id="adminSwitchProdBtn" class="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-[#007AFF]/15 text-[#007AFF] cursor-pointer">切正式服</button>
+                </div>
+            </div>
+        `;
+        if (isLoadingTelemetry) {
+            return `<div class="space-y-3">${envBar}<div class="py-8 text-center text-xs text-slate-400">正在載入匿名玩家數據統計...</div></div>`;
+        }
+        const d = adminTelemetrySummary || {};
+        if (d.error) {
+            return `<div class="space-y-3">${envBar}<div class="p-4 rounded-2xl bg-amber-500/10 text-xs text-amber-700 dark:text-amber-300">${escapeHtml(d.error)}</div></div>`;
+        }
+        const daily = Array.isArray(d.dailyActive) ? d.dailyActive : [];
+        const modes = Array.isArray(d.modeUsage) ? d.modeUsage : [];
+        const hard = Array.isArray(d.hardestWords) ? d.hardestWords : [];
+        const plats = Array.isArray(d.platforms) ? d.platforms : [];
+        const errs = Array.isArray(d.recentErrors) ? d.recentErrors : [];
+
+        return `
+            <div class="space-y-3.5 text-xs">
+                ${envBar}
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                        <div class="font-bold">📈 近 7 日活躍與事件量</div>
+                        ${daily.length ? daily.map((r) => `<div class="flex justify-between font-mono text-[11px]"><span>${escapeHtml(r.day)}</span><span>${r.active_users} 人 · ${r.events} 筆</span></div>`).join('') : '<div class="text-slate-400">尚無資料</div>'}
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                        <div class="font-bold">📱 裝置平台分布</div>
+                        ${plats.length ? plats.map((r) => `<div class="flex justify-between font-mono text-[11px]"><span>${escapeHtml(r.platform)}</span><span>${r.cnt}</span></div>`).join('') : '<div class="text-slate-400">尚無資料</div>'}
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                        <div class="font-bold">🎮 各模式使用比例</div>
+                        ${modes.length ? modes.map((r) => `<div class="flex justify-between font-mono text-[11px]"><span>${escapeHtml(r.mode)}</span><span>${r.cnt}</span></div>`).join('') : '<div class="text-slate-400">尚無資料</div>'}
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                        <div class="font-bold">🔥 全服最常答錯困難單字</div>
+                        ${hard.length ? hard.map((r) => `<div class="flex justify-between font-mono text-[11px]"><span>${escapeHtml(r.word)}</span><span class="text-rose-500">錯 ${r.misses} 次</span></div>`).join('') : '<div class="text-slate-400">尚無資料</div>'}
+                    </div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                    <div class="font-bold text-rose-500">🚨 近 7 日前端錯誤自動回報</div>
+                    ${errs.length ? errs.map((e) => `<div class="p-2 rounded-lg bg-rose-500/8 font-mono text-[11px] truncate">[${e.cnt}x] ${escapeHtml(e.src)}: ${escapeHtml(e.msg)}</div>`).join('') : '<div class="text-emerald-600 font-semibold">✓ 近 7 日零未捕捉前端錯誤！</div>'}
+                </div>
+            </div>
+        `;
+    }
+
+    function bindAdminAnalyticsEvents() {
+        const sBtn = document.getElementById('adminSwitchStagingBtn');
+        const pBtn = document.getElementById('adminSwitchProdBtn');
+        if (sBtn) sBtn.onclick = () => {
+            try { localStorage.setItem('lzh_env_mode', 'staging'); } catch (e) {}
+            location.href = location.pathname + '?env=staging';
+        };
+        if (pBtn) pBtn.onclick = () => {
+            try { localStorage.removeItem('lzh_env_mode'); } catch (e) {}
+            location.href = location.pathname + '?env=prod';
+        };
     }
 
     async function fetchAdminAnnouncements() {
@@ -565,9 +653,8 @@
             <div class="space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2">
                     <div class="flex-1 flex items-center gap-1.5">
-                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、Email 或 UID 即時篩選（Enter 同步最新）..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
-                        <button type="button" id="adminPlayerRefreshBtn" title="重新從伺服器載入並同步新用戶" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
-                        <button type="button" id="adminPlayerSyncFbBtn" title="立即從 Firebase 補齊最新註冊用戶與暱稱" class="min-h-[38px] px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer shrink-0">同步新用戶</button>
+                        <input type="text" id="adminPlayerSearchInput" value="${escapeHtml(searchVal)}" placeholder="輸入暱稱、Email 或 UID 即時篩選（Enter 自動同步最新）..." class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs outline-none focus:ring-2 focus:ring-rose-500">
+                        <button type="button" id="adminPlayerRefreshBtn" title="重新載入最新玩家資料（系統已自動同步）" class="min-h-[38px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0">🔄 更新</button>
                     </div>
                     <select id="adminPlayerSortSelect" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none cursor-pointer">
                         <option value="newest" ${sortVal === 'newest' ? 'selected' : ''}>排序：最新註冊優先</option>

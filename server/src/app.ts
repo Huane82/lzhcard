@@ -20,6 +20,8 @@ import { registerBillingRoutes } from './routes/billing.js';
 import { registerLearningRoutes } from './routes/learning.js';
 import { registerDictionaryRoutes } from './routes/dictionary.js';
 import { registerV15Routes } from './routes/v15.js';
+import { registerTtsRoutes } from './routes/tts.js';
+import { registerTelemetryRoutes } from './routes/telemetry.js';
 import { registerMultiplayerRoutes } from './routes/multiplayer.js';
 import { publishDueScheduledAnnouncements, registerSocialRoutes } from './routes/social.js';
 import { registerStoreRoutes } from './routes/store.js';
@@ -220,6 +222,11 @@ export async function buildApp(deps: BuildAppDeps) {
     authMiddleware
   });
   await registerV15Routes(app, {
+    pool,
+    authMiddleware
+  });
+  await registerTtsRoutes(app);
+  await registerTelemetryRoutes(app, {
     pool,
     authMiddleware
   });

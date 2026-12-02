@@ -1,11 +1,12 @@
 {
   "name": "lzhcard-desktop-widget",
   "version": "1.0.0",
-  "description": "LZHCard 電腦版獨立桌面懸浮翻譯與好友聊天小工具 (Electron Always-on-Top Transparent Widget)",
+  "description": "LZHCard 電腦版完整學習 App（含 3D 大世界、可開關桌面懸浮翻譯視窗與狐狸桌寵）",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "start:dev": "electron . --url=http://localhost:3000/?widget=desktop",
+    "start:widget": "electron . --widget-only",
+    "start:dev": "electron . --url=http://localhost:3000/",
     "pack": "electron-builder --dir",
     "build:win": "electron-builder --win nsis",
     "build:mac": "electron-builder --mac dmg zip",
@@ -14,7 +15,9 @@
   "keywords": [
     "LZHCard",
     "electron",
+    "desktop-app",
     "floating-widget",
+    "desktop-pet",
     "translator",
     "flashcards"
   ],
@@ -25,7 +28,7 @@
   },
   "build": {
     "appId": "com.lzhcard.desktopwidget",
-    "productName": "LZHCard 桌面懸浮視窗",
+    "productName": "LZHCard 電腦版",
     "asar": true,
     "directories": {
       "output": "dist-widget"
@@ -33,6 +36,7 @@
     "files": [
       "main.js",
       "preload.js",
+      "pet.html",
       "subtitle.html",
       "package.json",
       "README.md"
@@ -56,7 +60,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "LZHCard 桌面翻譯小工具",
+      "shortcutName": "LZHCard 電腦版",
       "deleteAppDataOnUninstall": true
     },
     "mac": {

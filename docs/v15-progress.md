@@ -55,3 +55,30 @@
 ## ✅ 階段 6：情境對話新模式與 3D 卡通渲染大世界（#10, #19b）
 - [x] 新增 `www/js/dialogue-mode.js`：5 大英／日真實情境與伴侶聊天、文法修正與翻譯、生字一鍵免額度收錄字庫、支援離線練習。
 - [x] 新增 `www/js/world-3d.js`：App／電腦版限定＋按需下載資源包；Three.js Cel-Shaded 卡通大世界、WASD 與手機虛擬搖桿、打單字史萊姆＝快速答題暴擊、魔王「遺忘巨龍」＝清算到期複習、採集知識水晶＝收錄新字、支援本機匯入標準 `.glb/.gltf/.vrm` 角色模型替換外觀。
+
+
+---
+
+## ✅ v15.1 全面打磨、Bug 修復與大世界重構
+
+- [x] **Antigravity 44.9.1 繁中化腳本修復**：重寫 `antigravity-zh-tw-setup/setup-zh-tw.ps1` 與 `setup-zh-tw.bat`（相容 Antigravity 44.9.1，自動關閉程序、`git reset --hard origin/main`、`localization_engine.js --tw --sync-watcher`）。
+- [x] **手機／平板一鍵裝機工具**：新增 `安裝App到手機平板.bat` 與 `scripts/install-to-device.ps1`（支援 Android ADB 編譯安裝／快速安裝，以及自動呼叫 `C:\Users\tomli\AppData\Local\Sideloadly` 載入 IPA 至 iPhone）。
+- [x] **測試服（Staging）與正式服（Production）分離**：
+  - 新增 `server/docker-compose.staging.yml`、`server/Dockerfile`、`設定伺服器免密SSH.bat`、`部署測試服.bat`、`部署正式服.bat`、`scripts/deploy-env.ps1`。
+  - 前端 `www/js/api-client.js` 支援 `?env=staging` 自動切換至測試服 API 並顯示低調提示條；同步流程一次同步 `www/` 與 `server/` 並重建容器執行遷移。
+- [x] **6 大關鍵 Bug 全面修復**：
+  1. 修復 `POST /v1/auth/exchange-firebase` 400（前後端雙向相容 body + Bearer header）；管理員面板開啟時預設依最新註冊（`newest`）排序並自動靜默同步，移除多餘手動同步按鈕。
+  2. 修復全螢幕彈窗（伴侶中心、每日任務、3D 大世界、抽屜面板 `chatDrawer`/`settingsDrawer`/`storeDrawer`）無法關閉或版面受限問題：以獨立外層 `.lzh-fs-panel` 包覆確保「‹ 返回」永不被內部重繪覆寫。
+  3. 嚴格 Z-Index 分層：`#toast-container` (`100000`) 與成就通知 (`100010`) 永遠置頂於管理員面板與全螢幕彈窗之上。
+  4. 修復電腦版開啟全域翻譯時，點擊卡片例句單字無反應：自動同步 `screenTapEnabled` 狀態。
+  5. 移除商店上架彈窗多餘的「發布者暱稱 (已鎖定帳號)」列；移除首頁底部無趣的 4 張舊小遊戲入口（深淵魔王整合進 3D 大世界）；修正 `onboardingSetupModal` 預設例句正面與自動播音；清理首頁重複「懸浮翻譯視窗」按鈕。
+  6. 升級 `www/sw.js` 至 `v15.1` 並將 JS/CSS 改為 Network-First，確保更新後立即生效同時保留完整離線能力。
+- [x] **免額度免費內建字庫強化**：單字填寫、快速新增與批次補齊皆優先查詢內建＋社群免費字庫，免會員可用、不消耗 AI 額度，並以明確 Toast 提示「未消耗 AI 額度（免會員免費使用）」。
+- [x] **批量匯入 Level 1–6 / N5–N1 升級**：點擊分級後直接抓取內建完整預寫例句資料建立同名分類（重名自動加 `(1)`、`(2)`），自動切換字庫、關閉彈窗並跳轉主頁。
+- [x] **免費自然神經網路語音＋獨立語音音量＋「派蒙在喔」彩蛋成就**：
+  - 後端新增 `GET /v1/tts/speak`（使用免費 `msedge-tts` 微軟神經網路語音並自動磁碟與本機快取）。
+  - 設定頁與 3D 大世界內嵌獨立語音音量滑桿（0–100%），拖拉試聽小狐說「這樣的音量會太吵嗎？」，短時間來回拉動超過 10 次解鎖不重複成就 **「🏆 派蒙在喔」** 並切換撒嬌台詞「喂，今天單字背了嗎？還有心情玩我～」。
+- [x] **伴侶統計分析＋匿名數據遙測開關**：統計頁結合目前伴侶幽默分析弱點單字並一鍵啟動弱字情境對話，附成就殿堂；設定頁提供遙測開關，管理員新增「數據總覽」分頁與自動錯誤回報（`005_v15_1_telemetry_gacha.sql`）。
+- [x] **跨平台同步自動化與 Android 淨化**：Android / Windows / Web 完全隱藏所有 iOS 動態島連動 UI；所有同步皆改為自動背景同步。
+- [x] **原神風格 3D 大世界重構**：首頁新增顯眼入口「3D 冒險大世界」，支援男女主角選擇與切換、小狐漂浮肩旁伴飛、左上派蒙設定、右上 3D 角色與武器祈願抽卡（10/80 保底）與裝備庫、左下 360° 類比觸控搖桿、右下扇形技能與深淵魔王討伐（整合錯 ≥3 次頑固單字），無多餘匯入 3D 按鈕，全裝置皆可流暢進入。
+- [x] **電腦版升級為完整桌面 App**：`desktop-widget/` 啟動預設顯示完整可調整視窗主程式（含 3D 大世界）與狐狸桌寵，懸浮翻譯視窗與桌寵皆可直接從 App 內快捷列或系統匣切換開關，並將 `pet.html` 納入打包清單。

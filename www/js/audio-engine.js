@@ -1,20 +1,47 @@
 /**
- * LZHCard v15 — 統一離線音庫與多語嚮導語音引擎 (js/audio-engine.js)
- * 需求 #7 & #9-3 & Q6：
- *  - 解決各裝置系統語音音色不統一、斷網無聲的問題
- *  - 統一播放順序：
- *    1) 本地離線音庫 Cache Storage (`lzh-offline-audio-*` / `lzh-offline-guide-*`) — 100% 離線可用且全裝置同音色
- *    2) 統一預生成音庫檔案 (`/audio/en/words/<slug>.mp3`, `/audio/ja/words/<hash>.mp3`, `/audio/guide/<lang>/<cueId>.mp3`) 並自動寫入離線快取
- *    3) 自架伺服器統一 TTS 代理 (`/v1/tts/speak`) 並快取
- *    4) 最後才退回一致女聲篩選後的裝置語音（僅在完全離線且未下載該音檔時）
- *  - 小狐嚮導支援中／日／英三套聲線，自訂角色統一美式女聲！
+ * LZHCard v15.1 — 統一離線與免費神經網路語音引擎 (js/audio-engine.js)
+ * 升級：
+ *  1. 獨立語音音量控制 (0.0 ~ 1.0，儲存於 lzhcard_voice_volume，不與電腦系統主音量打架)
+ *  2. 優先播放順序：
+ *     本地離線快取 → 預生成 /audio/ 靜態檔 → 自架伺服器免費微軟神經網路語音 (/v1/tts/speak，聽過一次自動快取離線可播！)
+ *     → 最後無網路才退回篩選女聲之 Web Speech
  */
 (function (global) {
     'use strict';
 
     const RUNTIME_CACHE = 'lzh-offline-audio-runtime';
+    const VOLUME_KEY = 'lzhcard_voice_volume';
     let currentAudioEl = null;
     let playToken = 0;
+
+    function getVolume() {
+        try {
+            const raw = localStorage.getItem(VOLUME_KEY);
+            if (raw === null || raw === '') return 0.78;
+            const n = parseFloat(raw);
+            if (Number.isFinite(n)) return Math.max(0, Math.min(1, n));
+        } catch (e) {}
+        return 0.78;
+    }
+
+    function setVolume(val) {
+        const v = Math.max(0, Math.min(1, Number(val)));
+        try { localStorage.setItem(VOLUME_KEY, String(v)); } catch (e) {}
+        if (currentAudioEl) {
+            try { currentAudioEl.volume = v; } catch (e) {}
+        }
+        return v;
+    }
+
+    function getApiBase() {
+        if (typeof global.LZH_API_BASE === 'string' && global.LZH_API_BASE) {
+            return global.LZH_API_BASE.replace(/\/+$/, '');
+        }
+        if (global.LzhApi && typeof global.LzhApi.getBaseUrl === 'function') {
+            return global.LzhApi.getBaseUrl().replace(/\/+$/, '');
+        }
+        return 'https://lzhcard-server.tailee5605.ts.net';
+    }
 
     function slugifyWord(text) {
         return String(text || '')
@@ -90,6 +117,7 @@
                 return resolve(false);
             }
             const audio = new Audio(objUrl);
+            audio.volume = getVolume();
             audio.playbackRate = Math.max(0.6, Math.min(1.6, Number(rate) || 1.0));
             currentAudioEl = audio;
             const cleanup = (ok) => {
@@ -115,7 +143,7 @@
             ? ['Nanami', 'Kyoko', 'Haruka', 'Google 日本語', 'O-Ren']
             : prefix === 'zh'
                 ? ['HsiaoChen', 'HsiaoYu', 'Meijia', 'Google 國語', 'Yaoyao', 'Huihui']
-                : ['Samantha', 'Aria', 'Jenny', 'Zira', 'Google US English', 'Ava', 'Alloy'];
+                : ['Jenny', 'Aria', 'Samantha', 'Ava', 'Google US English', 'Zira'];
 
         for (const name of preferredNames) {
             const hit = pool.find((v) => v.name && v.name.toLowerCase().includes(name.toLowerCase()));
@@ -124,7 +152,7 @@
         return pool[0] || null;
     }
 
-    function speakWithConsistentWebSpeech(text, lang, seq, rate = 1.0) {
+    function speakWithConsistentWebSpeech(text, lang, seq, rate = 1.0, pitch = 1.04) {
         return new Promise((resolve) => {
             if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
                 return resolve(false);
@@ -133,8 +161,9 @@
             try {
                 const u = new SpeechSynthesisUtterance(text);
                 u.lang = lang || 'en-US';
+                u.volume = getVolume();
                 u.rate = Math.max(0.65, Math.min(1.5, Number(rate) || 0.98));
-                u.pitch = 1.04;
+                u.pitch = pitch;
                 const v = pickConsistentFemaleVoice(u.lang);
                 if (v) u.voice = v;
                 let settled = false;
@@ -153,15 +182,13 @@
         });
     }
 
-    /**
-     * 播放統一音庫單字／例句
-     */
     async function speak(text, langCode = 'en-US', options = {}) {
         const clean = String(text || '').trim();
         if (!clean) return false;
         if (!options.keepPrevious) stop();
         const seq = playToken;
         const rate = Number(options.rate) || 1.0;
+        const style = String(options.style || '');
 
         const langPrefix = String(langCode || 'en-US').toLowerCase().startsWith('ja')
             ? 'ja'
@@ -172,12 +199,14 @@
         const folder = isSentence ? 'sentences' : 'words';
         const key = isSentence ? shortHash(clean.toLowerCase()) : slugifyWord(clean);
 
+        const neuralUrl = `${getApiBase()}/v1/tts/speak?text=${encodeURIComponent(clean)}&lang=${encodeURIComponent(langPrefix)}${style ? `&style=${encodeURIComponent(style)}` : ''}`;
         const localCandidates = [
             `audio/${langPrefix}/${folder}/${key}.opus`,
-            `audio/${langPrefix}/${folder}/${key}.mp3`
+            `audio/${langPrefix}/${folder}/${key}.mp3`,
+            neuralUrl
         ];
 
-        // 1. 優先讀取已下載到本地離線音庫的統一音檔（0 延遲、100% 離線）
+        // 1. 本地離線快取優先（0 延遲、100% 離線）
         const cachedUrl = await findCachedBlobUrl(localCandidates);
         if (cachedUrl) {
             const ok = await playObjectUrl(cachedUrl, seq, rate);
@@ -185,9 +214,9 @@
         }
         if (seq !== playToken) return true;
 
-        // 2. 線上抓取統一靜態音庫並自動寫入離線快取
+        // 2. 線上免費微軟神經網路語音 / 靜態音檔（自動寫入離線快取，以後斷網也能播！）
         if (navigator.onLine !== false) {
-            for (const cand of localCandidates) {
+            for (const cand of [neuralUrl, `audio/${langPrefix}/${folder}/${key}.mp3`]) {
                 const fetched = await fetchAndCacheAudio(cand);
                 if (fetched) {
                     const ok = await playObjectUrl(fetched, seq, rate);
@@ -197,20 +226,19 @@
             }
         }
 
-        // 3. 最終一致女聲 Web Speech 備援（保證任何時候都不會靜音）
-        return await speakWithConsistentWebSpeech(clean, langCode, seq, rate);
+        // 3. 最終無網離線備援（套用獨立音量與一致女聲）
+        return await speakWithConsistentWebSpeech(clean, langCode, seq, rate, style === 'tease' ? 1.14 : 1.04);
     }
 
-    /**
-     * 播放小狐嚮導三語語音（支援中文 zh / 日文 ja / 英文 en；自訂角色固定 en-US 美式女聲）
-     */
-    async function speakGuideCue(cueId, fallbackText, voiceLang = 'zh-TW') {
+    async function speakGuideCue(cueId, fallbackText, voiceLang = 'zh-TW', style = '') {
         stop();
         const seq = playToken;
         const shortLang = String(voiceLang || 'zh').toLowerCase().slice(0, 2);
+        const neuralUrl = `${getApiBase()}/v1/tts/speak?text=${encodeURIComponent(fallbackText)}&lang=${encodeURIComponent(shortLang)}${style ? `&style=${encodeURIComponent(style)}` : ''}`;
         const candidates = [
             `audio/guide/${shortLang}/${cueId}.opus`,
-            `audio/guide/${shortLang}/${cueId}.mp3`
+            `audio/guide/${shortLang}/${cueId}.mp3`,
+            neuralUrl
         ];
 
         const cached = await findCachedBlobUrl(candidates);
@@ -219,7 +247,7 @@
             if (ok) return true;
         }
         if (navigator.onLine !== false) {
-            for (const c of candidates) {
+            for (const c of [`audio/guide/${shortLang}/${cueId}.mp3`, neuralUrl]) {
                 const fetched = await fetchAndCacheAudio(c);
                 if (fetched) {
                     const ok = await playObjectUrl(fetched, seq, 1.0);
@@ -228,13 +256,15 @@
             }
         }
         const locale = shortLang === 'ja' ? 'ja-JP' : shortLang === 'en' ? 'en-US' : 'zh-TW';
-        return await speakWithConsistentWebSpeech(fallbackText, locale, seq, 1.02);
+        return await speakWithConsistentWebSpeech(fallbackText, locale, seq, 1.02, style === 'tease' ? 1.16 : 1.06);
     }
 
     global.LZHAudioEngine = {
         speak,
         speakGuideCue,
         stop,
+        getVolume,
+        setVolume,
         slugifyWord,
         shortHash
     };

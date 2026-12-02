@@ -50,6 +50,7 @@ const MIME_TYPES = {
     '.txt': 'text/plain; charset=utf-8'
 };
 
+let appMainWin = null;
 let mainWin = null;
 let subtitleWin = null;
 let petWin = null;
@@ -388,6 +389,10 @@ function updateTrayMenu() {
     const shortcutLabel = formatShortcutLabel(activeToggleShortcut);
     tray.setToolTip(`LZHCard 桌面翻譯小工具 (${shortcutLabel})`);
     const menu = Menu.buildFromTemplate([
+        {
+            label: '開啟 LZHCard 完整電腦版（刷卡・3D 大世界）',
+            click: () => createOrShowFullAppWindow()
+        },
         {
             label: `${visible ? '隱藏桌面懸浮視窗' : '顯示桌面懸浮視窗'} (${shortcutLabel})`,
             accelerator: activeToggleShortcut,
@@ -873,6 +878,20 @@ function registerIpcHandlers() {
         }
     });
 
+    // v15.1 完整電腦版 App 主視窗（含刷卡、伴侶、統計、情境對話與 3D 大世界）
+    ipcMain.handle('desktop:open-full-app', async () => {
+        await createOrShowFullAppWindow();
+        return true;
+    });
+    ipcMain.handle('desktop:toggle-floating-widget', async () => {
+        if (!mainWin || mainWin.isDestroyed()) {
+            await createMainWindow();
+            return true;
+        }
+        toggleWidgetVisibilityOrExpand();
+        return Boolean(mainWin && !mainWin.isDestroyed() && mainWin.isVisible());
+    });
+
     // v15 狐狸桌寵 IPC
     ipcMain.handle('pet:open', async () => {
         await createOrShowPetWindow();
@@ -900,6 +919,51 @@ function registerIpcHandlers() {
         petWin.setBounds({ x: b.x, y: ny, width: w, height: h });
         return true;
     });
+}
+
+async function createOrShowFullAppWindow() {
+    if (appMainWin && !appMainWin.isDestroyed()) {
+        if (appMainWin.isMinimized()) appMainWin.restore();
+        appMainWin.show();
+        appMainWin.focus();
+        return appMainWin;
+    }
+    const wa = screen.getPrimaryDisplay().workArea;
+    const width = Math.min(1260, Math.max(960, Math.round(wa.width * 0.82)));
+    const height = Math.min(840, Math.max(680, Math.round(wa.height * 0.85)));
+
+    appMainWin = new BrowserWindow({
+        width,
+        height,
+        minWidth: 820,
+        minHeight: 600,
+        title: 'LZHCard',
+        autoHideMenuBar: true,
+        backgroundColor: '#000000',
+        icon: createWidgetTrayIcon(),
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: false,
+            backgroundThrottling: false
+        }
+    });
+
+    const origin = await ensureLocalHttpStaticServer();
+    const targetUrl = origin ? `${origin}/index.html` : 'http://localhost:3000/';
+    appMainWin.loadURL(targetUrl);
+
+    appMainWin.on('close', (event) => {
+        if (!isQuitting) {
+            event.preventDefault();
+            appMainWin.hide();
+        }
+    });
+    appMainWin.on('closed', () => {
+        appMainWin = null;
+    });
+    return appMainWin;
 }
 
 async function createOrShowPetWindow() {
@@ -1005,10 +1069,11 @@ if (!gotSingleLock) {
         registerIpcHandlers();
 
         tray = new Tray(createWidgetTrayIcon());
-        tray.setToolTip(`LZHCard 桌面翻譯小工具 (${formatShortcutLabel(activeToggleShortcut)})`);
-        tray.on('click', () => toggleWidgetVisibilityOrExpand());
+        tray.setToolTip(`LZHCard 電腦版 (${formatShortcutLabel(activeToggleShortcut)} 切換懸浮翻譯)`);
+        tray.on('click', () => createOrShowFullAppWindow());
 
-        await createMainWindow();
+        // v15.1：電腦版預設開啟完整 LZHCard 主視窗（可暢玩 3D 大世界與全功能，懸浮視窗可從內／系統匣開啟）
+        await createOrShowFullAppWindow();
         const savedCfg = readWidgetConfig();
         if (savedCfg.petEnabled !== false) {
             await createOrShowPetWindow();

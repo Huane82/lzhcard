@@ -1041,75 +1041,13 @@
 
                     ${!daily.chestOpened && !chestReady ? `
                         <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
-                            <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-500 rounded-full transition-all duration-300" style="width:${chestPct}%"></div>
+                            <div class="h-full bg-[#007AFF] rounded-full transition-all duration-300" style="width:${chestPct}%"></div>
                         </div>
                     ` : ''}
                 </div>
-
-                <!-- 四大挑戰模式入口 -->
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <button type="button" onclick="GameEngine.startArcadeMode()" class="p-3.5 bg-white dark:bg-slate-800 hover:bg-amber-50/70 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-amber-400 text-left transition shadow-2xs space-y-2 cursor-pointer group">
-                        <div class="flex items-center justify-between">
-                            <span class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
-                                <i class="fa-solid fa-stopwatch"></i>
-                            </span>
-                            <span class="text-[10px] font-bold text-amber-600 dark:text-amber-400 font-mono">最佳 ${bestArcade}</span>
-                        </div>
-                        <div>
-                            <div class="text-xs font-extrabold text-slate-900 dark:text-white">60 秒街機衝刺</div>
-                            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">極限四選一・連擊加秒</div>
-                        </div>
-                    </button>
-
-                    ${(() => {
-                        const cdMs = getAbyssBossCooldownRemainingMs();
-                        const isCooling = cdMs > 0;
-                        const cdLabel = formatBossCooldownMMSS(cdMs);
-                        return `
-                    <button type="button" onclick="GameEngine.startAbyssBossMode()" class="p-3.5 bg-white dark:bg-slate-800 hover:bg-rose-50/70 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-rose-400 text-left transition shadow-2xs space-y-2 cursor-pointer group">
-                        <div class="flex items-center justify-between">
-                            <span class="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
-                                <i class="fa-solid fa-skull"></i>
-                            </span>
-                            <span id="homeBossCooldownBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${isCooling ? 'font-mono bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300' : (abyssWords.length > 0 ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400')}">${isCooling ? `⏳ ${cdLabel}` : `${abyssWords.length} 隻`}</span>
-                        </div>
-                        <div>
-                            <div class="text-xs font-extrabold text-slate-900 dark:text-white">深淵魔王懸賞</div>
-                            <div id="homeBossCooldownSub" class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">${isCooling ? `冷卻中・剩餘 ${cdLabel}` : '專打錯 3 次以上魔王字'}</div>
-                        </div>
-                    </button>
-                        `;
-                    })()}
-
-                    <button type="button" id="homeMultiplayerEntry" onclick="if(typeof MultiplayerEngine!=='undefined') MultiplayerEngine.openModal('duel')" class="p-3.5 bg-white dark:bg-slate-800 hover:bg-brand-50/70 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-left transition shadow-2xs space-y-2 cursor-pointer group">
-                        <div class="flex items-center justify-between">
-                            <span class="w-9 h-9 rounded-xl bg-brand-100 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
-                                <i class="fa-solid fa-bolt"></i>
-                            </span>
-                            <span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">即時連線</span>
-                        </div>
-                        <div>
-                            <div class="text-xs font-extrabold text-slate-900 dark:text-white">1v1 拔河排位</div>
-                            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">好友邀請碼 / 排位配對</div>
-                        </div>
-                    </button>
-
-                    <button type="button" onclick="if(typeof MultiplayerEngine!=='undefined') MultiplayerEngine.openModal('coop')" class="p-3.5 bg-white dark:bg-slate-800 hover:bg-purple-50/70 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-purple-400 text-left transition shadow-2xs space-y-2 cursor-pointer group">
-                        <div class="flex items-center justify-between">
-                            <span class="w-9 h-9 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center text-base group-hover:scale-110 transition-transform">
-                                <i class="fa-solid fa-dragon"></i>
-                            </span>
-                            <span class="text-[10px] font-bold text-purple-600 dark:text-purple-400">團隊 / 影子</span>
-                        </div>
-                        <div>
-                            <div class="text-xs font-extrabold text-slate-900 dark:text-white">四人打王 & 幽靈</div>
-                            <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">共鬥討伐 / 10題影子競速</div>
-                        </div>
-                    </button>
-                </div>
+                <!-- 舊版四格小遊戲列已移除；深淵魔王懸賞（錯 3 次以上頑固單字）已完整整合進 3D 冒險大世界 -->
             </div>
         `;
-        if (getAbyssBossCooldownRemainingMs() > 0) ensureBossCooldownTicker();
     }
 
     /* ==========================================================================

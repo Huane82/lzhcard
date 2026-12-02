@@ -2647,7 +2647,11 @@ async function handleAiSingleFill() {
             if (result.meaning) document.getElementById('formMeaning').value = result.meaning;
             if (result.sentence) document.getElementById('formSentence').value = result.sentence;
             if (result.translation) document.getElementById('formTranslation').value = result.translation;
-            showToast(tr('toastAiSingleSuccess', 'AI 自動補齊成功！'), 'success');
+            if (result._fromFreeDictionary) {
+                showToast(`✨ 已由${result._freeSourceLabel || '內建免費字庫'}快速填入・未消耗 AI 額度（免會員免費使用）`, 'success');
+            } else {
+                showToast(tr('toastAiSingleSuccess', 'AI 自動補齊成功！'), 'success');
+            }
         }
     }
 
