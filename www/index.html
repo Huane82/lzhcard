@@ -376,7 +376,7 @@
                 <div class="min-w-0">
                     <h1 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight truncate">LZHCard</h1>
                     <div class="flex items-center space-x-1.5 min-w-0">
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v14.26.11.28</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.1</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden xs:inline" data-i18n="appSubtitle">小考背單字神器</span>
                     </div>
                 </div>
@@ -443,31 +443,31 @@
 
             <!-- 極簡高效率快速工具列：一鍵直達四大核心功能 -->
             <div id="homeQuickActionDock" class="max-w-2xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <button type="button" id="quickActionVipBtn" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-amber-50/80 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-amber-400 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
-                    <span class="flex items-center gap-2 min-w-0">
-                        <span class="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <button type="button" id="quickActionVipBtn" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="min-h-[48px] px-2.5 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-amber-50/80 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-amber-400 transition shadow-2xs flex items-center justify-between gap-1.5 cursor-pointer group">
+                    <span class="flex items-center gap-1.5 min-w-0">
+                        <span class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
                         </span>
-                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickVipLabel">VIP / 儲值</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap" data-i18n="quickVipLabel">VIP 儲值</span>
                     </span>
-                    <span id="quickVipTierBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0 uppercase">FREE</span>
+                    <span id="quickVipTierBadge" class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0 uppercase">FREE</span>
                 </button>
 
-                <button type="button" id="quickActionAddBtn" onclick="openModal('quickAddModal')" class="min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-emerald-50/80 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-emerald-400 transition shadow-2xs flex items-center gap-2 cursor-pointer group">
-                    <span class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <button type="button" id="quickActionAddBtn" onclick="openModal('quickAddModal')" class="min-h-[48px] px-2.5 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-emerald-50/80 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-emerald-400 transition shadow-2xs flex items-center gap-1.5 cursor-pointer group">
+                    <span class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
                     </span>
-                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickAddLabel">快速新增字卡</span>
+                    <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap" data-i18n="quickAddLabel">快速新增</span>
                 </button>
 
-                <button type="button" id="quickActionTranslateBtn" onclick="if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.openPhotoCapture==='function'){ window.LZHGlobalQuickBar.openPhotoCapture(); } else if(window.PhotoOcrImporter){ window.PhotoOcrImporter.open(); }" aria-pressed="false" class="min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
-                    <span class="flex items-center gap-2 min-w-0">
-                        <span id="quickTranslateIconWrap" class="w-8 h-8 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <button type="button" id="quickActionTranslateBtn" onclick="if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.openPhotoCapture==='function'){ window.LZHGlobalQuickBar.openPhotoCapture(); } else if(window.PhotoOcrImporter){ window.PhotoOcrImporter.open(); }" aria-pressed="false" class="min-h-[48px] px-2.5 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-1.5 cursor-pointer group">
+                    <span class="flex items-center gap-1.5 min-w-0">
+                        <span id="quickTranslateIconWrap" class="w-7 h-7 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         </span>
-                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">拍照收字</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">拍照收字</span>
                     </span>
-                    <span id="quickTranslateStateBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OCR</span>
+                    <span id="quickTranslateStateBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OCR</span>
                 </button>
 
                 <button type="button" id="quickActionAutoAudioBtn" onclick="if(typeof toggleHomeAutoAudioBtn==='function') toggleHomeAutoAudioBtn();" aria-pressed="true" class="hidden min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">

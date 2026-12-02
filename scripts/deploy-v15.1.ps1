@@ -26,7 +26,7 @@ Pop-Location
 Write-Host "`n=== [5/5] Git Commit & Push to GitHub main ===" -ForegroundColor Cyan
 git add -A
 git status --short
-git commit -m "feat(v15.1): staging/prod split, free neural TTS & Paimon achievement, Genshin 3D world gacha, full desktop app & UI/bug audit"
+git commit -m "fix(v15.1): resolve live browser audit findings (zero audio 404, clean home dock, Paimon tease hold, desktop bar spacing, v15.1 badge)"
 git push -u origin main
 
 Write-Host "`n=== ALL CLOUD DEPLOY STEPS COMPLETED ===" -ForegroundColor Green

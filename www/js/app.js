@@ -2867,27 +2867,11 @@ function updateFloatingMasterSwitchUI() {
     }
 
     if (quickTransBtn) {
-        quickTransBtn.classList.toggle('hidden', !isIos);
+        // v15.1：全平台皆固定顯示「拍照收字」，簡潔直覺
+        quickTransBtn.classList.remove('hidden');
     }
     if (quickAutoAudioBtn) {
-        quickAutoAudioBtn.classList.toggle('hidden', isIos);
-        if (!isIos) {
-            quickAutoAudioBtn.setAttribute('aria-pressed', autoAudioEnabled ? 'true' : 'false');
-            quickAutoAudioBtn.className = autoAudioEnabled
-                ? 'min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-emerald-50/80 dark:hover:bg-slate-700/70 rounded-2xl border border-emerald-300 dark:border-emerald-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group'
-                : 'min-h-[48px] px-3 py-2.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 rounded-2xl border border-slate-200 dark:border-slate-700 transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group';
-            if (autoAudioIconWrap) {
-                autoAudioIconWrap.className = autoAudioEnabled
-                    ? 'w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform'
-                    : 'w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform';
-            }
-            if (autoAudioBadge) {
-                autoAudioBadge.textContent = autoAudioEnabled ? 'ON' : 'OFF';
-                autoAudioBadge.className = autoAudioEnabled
-                    ? 'px-1.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 shrink-0 uppercase'
-                    : 'px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase';
-            }
-        }
+        quickAutoAudioBtn.classList.add('hidden');
     }
 
     const quickTransIconWrap = document.getElementById('quickTranslateIconWrap');
@@ -2954,8 +2938,8 @@ function updateFloatingMasterSwitchUI() {
     }
 
     if (toggleText) {
-        toggleText.setAttribute('data-i18n', 'quickFloatingToggleLabel');
-        toggleText.textContent = tr('quickFloatingToggleLabel', '懸浮翻譯視窗');
+        toggleText.removeAttribute('data-i18n');
+        toggleText.textContent = '全域翻譯';
     }
 
     if (btn) {

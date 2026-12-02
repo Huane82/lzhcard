@@ -331,6 +331,18 @@ html:not([data-widget-mode="desktop"]) #floatingTranslatorBall {
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
+@media (min-width: 768px) {
+  #lzhQuickGlobalBar {
+    bottom: 16px;
+    right: 16px;
+  }
+}
+
+#sec-flashcard,
+#sec-quiz {
+  padding-bottom: 96px;
+}
+
 .dark #lzhQuickGlobalBar {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
 }

@@ -3,7 +3,7 @@
  * 修正：升版時保留離線音庫、離線辭典包、3D 資源包與使用者自訂伴侶圖片，避免更新後離線資料被洗掉。
  */
 (async function () {
-    const CURRENT_VERSION = '15.0.0';
+    const CURRENT_VERSION = '15.1.0';
     const VERSION_KEY = 'lzhcard_app_version';
     const PRESERVED_CACHE_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
     const PRESERVED_IDB_NAMES = new Set(['LzhOfflineAssetsDB', 'LzhCompanionMediaDB']);
@@ -13,6 +13,10 @@
         'lzh_daily_goal_',
         'lzh_gamification_',
         'lzh_currency_',
+        'lzh_achievements_',
+        'lzh_world3d_',
+        'lzh_telemetry_',
+        'lzhcard_voice_volume',
         'lzhcard_auto_audio',
         'lzhcard_show_sentence_front',
         'lzhcard_floating_translator_enabled',

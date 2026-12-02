@@ -25,6 +25,7 @@
     let dragTimestamps = [];
     let lastSliderVal = null;
     let lastSliderDir = 0;
+    let teaseHoldUntil = 0;
     let previewDebounceTimer = null;
 
     function loadUnlocked() {
@@ -132,6 +133,7 @@
         // 彩蛋條件：15 秒內來回拉動超過 10 次，且尚未解鎖「派蒙在喔」
         if (dragTimestamps.length > 10 && !isUnlocked('paimon_is_here')) {
             dragTimestamps = [];
+            teaseHoldUntil = now + 9000;
             if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
             unlock('paimon_is_here');
             const teaseLine = '喂，今天單字背了嗎？還有心情玩我～';
@@ -143,8 +145,14 @@
         }
 
         if (isFinalRelease) {
+            if (now < teaseHoldUntil) {
+                // 剛觸發完派蒙彩蛋後的短時間內保留撒嬌台詞，不被普通試聽文字立刻覆蓋
+                updateVolumeGuideHint('喂，今天單字背了嗎？還有心情玩我～', true);
+                return;
+            }
             if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
             previewDebounceTimer = setTimeout(() => {
+                if (Date.now() < teaseHoldUntil) return;
                 const line = '這樣的音量會太吵嗎？';
                 updateVolumeGuideHint(line, false);
                 if (global.LZHAudioEngine && typeof global.LZHAudioEngine.speakGuideCue === 'function') {

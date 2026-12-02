@@ -214,16 +214,14 @@
         }
         if (seq !== playToken) return true;
 
-        // 2. 線上免費微軟神經網路語音 / 靜態音檔（自動寫入離線快取，以後斷網也能播！）
+        // 2. 線上免費微軟神經網路語音（自動寫入離線快取，以後斷網也能播；不再盲打未下載的靜態 MP3 避免 404）
         if (navigator.onLine !== false) {
-            for (const cand of [neuralUrl, `audio/${langPrefix}/${folder}/${key}.mp3`]) {
-                const fetched = await fetchAndCacheAudio(cand);
-                if (fetched) {
-                    const ok = await playObjectUrl(fetched, seq, rate);
-                    if (ok) return true;
-                }
-                if (seq !== playToken) return true;
+            const fetched = await fetchAndCacheAudio(neuralUrl);
+            if (fetched) {
+                const ok = await playObjectUrl(fetched, seq, rate);
+                if (ok) return true;
             }
+            if (seq !== playToken) return true;
         }
 
         // 3. 最終無網離線備援（套用獨立音量與一致女聲）
@@ -247,12 +245,10 @@
             if (ok) return true;
         }
         if (navigator.onLine !== false) {
-            for (const c of [`audio/guide/${shortLang}/${cueId}.mp3`, neuralUrl]) {
-                const fetched = await fetchAndCacheAudio(c);
-                if (fetched) {
-                    const ok = await playObjectUrl(fetched, seq, 1.0);
-                    if (ok) return true;
-                }
+            const fetched = await fetchAndCacheAudio(neuralUrl);
+            if (fetched) {
+                const ok = await playObjectUrl(fetched, seq, 1.0);
+                if (ok) return true;
             }
         }
         const locale = shortLang === 'ja' ? 'ja-JP' : shortLang === 'en' ? 'en-US' : 'zh-TW';

@@ -951,7 +951,7 @@ const I18N_DICTIONARY = {
         desktopGuideSub: "無邊框透明、永遠置頂（alwaysOnTop）脫離瀏覽器懸浮於其他軟體上方",
         btnDownloadDesktopExe: "下載 Windows 桌面版 (.exe)",
         desktopExeInstallSteps: "安裝與操作說明：\n1. 點擊上方下載 .exe 執行檔並啟動（若 Windows SmartScreen 提示請點「仍要執行」）。\n2. 啟動後將常駐透明懸浮球於桌面最上層，可拖曳吸附邊緣，並按 Alt + T 快速展開／收合。",
-        quickVipLabel: "VIP / 儲值",
+        quickVipLabel: "VIP 儲值",
         quickFloatingToggleLabel: "懸浮翻譯視窗",
         quickFloatingOn: "ON",
         quickFloatingOff: "OFF",
