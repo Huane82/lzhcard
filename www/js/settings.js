@@ -890,7 +890,6 @@ async function handleWelcomeGoogleLogin() {
         return;
     }
     localStorage.setItem('lzhcard_tos_accepted', 'true');
-    localStorage.removeItem('lzhcard_guest_mode');
     if (typeof loginWithGoogle === 'function') {
         const user = await loginWithGoogle();
         const activeUser = user || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser);
@@ -907,7 +906,6 @@ async function handleWelcomeAppleLogin() {
         return;
     }
     localStorage.setItem('lzhcard_tos_accepted', 'true');
-    localStorage.removeItem('lzhcard_guest_mode');
     if (typeof loginWithApple === 'function') {
         const user = await loginWithApple();
         const activeUser = user || (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser);
@@ -944,6 +942,11 @@ function handleWelcomeGuestLogin() {
     // 1. 關閉歡迎與條款彈窗
     closeWelcomeModal();
 
+    // 1.5 為初次進入的訪客立刻準備預設 100 單字字庫（依目標語言與母語）
+    if (window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.ensureStarter100ForCurrentScope === 'function') {
+        window.LZHStarterAndHandover.ensureStarter100ForCurrentScope({ isBrandNewAccount: false }).catch(() => {});
+    }
+
     // 2. 訪客登入採預設設定，直接檢查並開啟新手設定彈窗
     checkAndOpenOnboardingModal();
 
@@ -969,31 +972,18 @@ function openWelcomeModal() {
 }
 
 function checkAuthAndTosState() {
+    // Firebase 啟用時由 firebase.js 單一 onAuthStateChanged 統一控制，避免雙重監聽與過期閉包競態
+    if (typeof firebase !== 'undefined' && firebase.auth) {
+        updatePlatformComplianceUI();
+        return;
+    }
     const tosAccepted = localStorage.getItem('lzhcard_tos_accepted') === 'true';
     const isGuest = localStorage.getItem('lzhcard_guest_mode') === 'true';
-
-    if (typeof firebase !== 'undefined' && firebase.auth) {
-        firebase.auth().onAuthStateChanged((user) => {
-            if (typeof applyLanguageUI === 'function') applyLanguageUI();
-            updatePlatformComplianceUI();
-
-            if (user) {
-                closeWelcomeModal();
-                syncSettingsUI();
-                // 新手設定交由 StorageEngine.loadData() 完成雲端同步後再判斷開啟，避免換新裝置時誤彈視窗
-            } else if (isGuest && tosAccepted) {
-                closeWelcomeModal();
-            } else {
-                openWelcomeModal();
-            }
-        });
+    updatePlatformComplianceUI();
+    if (isGuest && tosAccepted) {
+        closeWelcomeModal();
     } else {
-        updatePlatformComplianceUI();
-        if (isGuest && tosAccepted) {
-            closeWelcomeModal();
-        } else {
-            openWelcomeModal();
-        }
+        openWelcomeModal();
     }
 }
 

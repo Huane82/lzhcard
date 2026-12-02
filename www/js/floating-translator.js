@@ -1133,6 +1133,7 @@
             '#readerTranslatePopover',
             '#ftTapBubble',
             '#floatingTranslatorRoot',
+            '#lzhQuickGlobalBar',
             '#ftSelectionFloatingBar',
             '#welcomeModal',
             '#onboardingTourOverlay',
@@ -1551,9 +1552,15 @@
         screenTapEnabled = Boolean(flag);
         try {
             localStorage.setItem(STORAGE_TAP_ENABLED_KEY, screenTapEnabled ? 'true' : 'false');
+            localStorage.setItem('lzhcard_inapp_tap_translate', screenTapEnabled ? 'true' : 'false');
         } catch (e) {}
         const chk = q('ftScreenTapToggle');
         if (chk) chk.checked = screenTapEnabled;
+        try {
+            global.dispatchEvent(new CustomEvent('lzh:inapp-tap-translate-changed', {
+                detail: { enabled: screenTapEnabled }
+            }));
+        } catch (e) {}
     }
 
     function setPageSelectionMode(flag) {
@@ -6925,7 +6932,9 @@
                 } else if (action === 'stop_subtitle_recognition') {
                     await stopIosPip();
                 } else if (action === 'toggle_inapp_floating') {
-                    if (typeof global.handleHomeFloatingTranslateBtn === 'function') {
+                    if (global.LZHGlobalQuickBar && typeof global.LZHGlobalQuickBar.toggleTranslate === 'function') {
+                        global.LZHGlobalQuickBar.toggleTranslate();
+                    } else if (typeof global.handleHomeFloatingTranslateBtn === 'function') {
                         await global.handleHomeFloatingTranslateBtn();
                     } else {
                         togglePanel();
@@ -6936,6 +6945,18 @@
                     }
                 } else if (action === 'open_quick_translate') {
                     openPanel('camera');
+                } else if (action === 'open_companion_hub') {
+                    if (global.LZHCompanion && typeof global.LZHCompanion.open === 'function') {
+                        global.LZHCompanion.open();
+                    }
+                } else if (action === 'open_companion_dialogue') {
+                    if (global.LZHDialogueMode && typeof global.LZHDialogueMode.open === 'function') {
+                        global.LZHDialogueMode.open();
+                    }
+                } else if (action === 'toggle_companion_live_activity') {
+                    if (global.LZHCompanion && typeof global.LZHCompanion.toggleIosLiveActivity === 'function') {
+                        global.LZHCompanion.toggleIosLiveActivity();
+                    }
                 } else if (action === 'save_current_subtitle') {
                     const src = String((ev && ev.sourceText) || _iosLiveSubtitleState.sourceText || '').trim();
                     const tr = String((ev && ev.translatedText) || _iosLiveSubtitleState.translatedText || '').trim();
@@ -6953,6 +6974,12 @@
                             global.syncIosEcosystemSnapshot();
                         }
                     }
+                }
+            });
+            plugin.addListener('companionPoked', (ev) => {
+                const pokes = Math.max(1, Number(ev && ev.pokes) || 1);
+                if (global.LZHCompanion && typeof global.LZHCompanion.applyExternalWidgetPokes === 'function') {
+                    global.LZHCompanion.applyExternalWidgetPokes(pokes);
                 }
             });
             plugin.addListener('pipError', (ev) => {
@@ -7738,9 +7765,13 @@
             }
             applyBallPosition();
         }
-        // v15.1：開啟全域翻譯時自動同步開啟點詞翻譯（解決電腦版點擊字卡例句單字不彈出翻譯的問題）
+        // v15.3：App 內點詞翻譯獨立預設開啟，不綁定 iOS 子母畫面 PiP 狀態
         const tapSaved = localStorage.getItem(STORAGE_TAP_ENABLED_KEY);
-        setScreenTapEnabled(tapSaved === null ? isFeatureEnabled() : (tapSaved === 'true' && isFeatureEnabled()));
+        const inAppSaved = localStorage.getItem('lzhcard_inapp_tap_translate');
+        const resolvedTap = inAppSaved !== null
+            ? inAppSaved !== 'false'
+            : (tapSaved !== null ? tapSaved !== 'false' : true);
+        setScreenTapEnabled(resolvedTap);
         if (isDesktopWidgetShell()) {
             // 僅獨立懸浮條模式啟動時預設展開懸浮面板；完整桌面 App 維持清爽主畫面
             openPanel(activeTab, '', { fromElectronShortcut: true });
@@ -7792,6 +7823,7 @@
         setTargetNativeLang,
         getTargetNativeLang: () => targetNativeLang,
         setScreenTapEnabled,
+        isScreenTapEnabled: () => screenTapEnabled,
         setPageSelectionMode,
         switchTab,
         setSubtitleSubMode: (mode) => {

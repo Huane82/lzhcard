@@ -15,6 +15,7 @@
         'welcomeModal',
         'onboardingSetupModal',
         'lzhConfirmModal',
+        'lzhGuestHandoverModal',
         'chatDeleteConfirmModal',
         'deleteAccountModal',
         'sessionKickedModal',

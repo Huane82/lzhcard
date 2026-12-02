@@ -2,6 +2,9 @@ import Foundation
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 #if canImport(AppIntents)
 import AppIntents
 
@@ -53,6 +56,45 @@ public struct SaveCurrentSubtitleCardIntent: LiveActivityIntent {
     }
 }
 
+/// Interactive Widget & Dynamic Island Companion Pat/Poke Intent (iOS 17+)
+@available(iOS 17.0, *)
+public struct PokeCompanionIntent: LiveActivityIntent {
+    public static var title: LocalizedStringResource = "摸摸 LZHCard 伴侶頭"
+    public static var description = IntentDescription("直接在主畫面小工具或動態島與伴侶互動並增加好感度。")
+    public static var openAppWhenRun: Bool = false
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        let updated = LzhSharedEcosystemStore.recordWidgetCompanionPoke()
+
+        #if canImport(WidgetKit)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+
+        #if canImport(ActivityKit)
+        for act in Activity<LzhCompanionActivityAttributes>.activities {
+            let nextState = LzhCompanionActivityAttributes.ContentState(
+                companionName: updated.companionName,
+                mode: updated.mode,
+                isAngry: updated.isAngry,
+                affectionLevel: updated.affectionLevel,
+                todayReviews: updated.todayReviews,
+                targetReviews: updated.targetReviews,
+                streakDays: updated.streakDays,
+                dueCount: updated.dueCount,
+                greeting: updated.greeting,
+                lang: updated.lang,
+                updatedAt: updated.updatedAt
+            )
+            await act.update(using: nextState)
+        }
+        #endif
+
+        return .result(dialog: "\(updated.companionName)：\(updated.greeting)")
+    }
+}
+
 @available(iOS 16.0, *)
 public struct StartSubtitleRecognitionIntent: AppIntent {
     public static var title: LocalizedStringResource = "啟動 LZHCard 字幕識別"
@@ -86,14 +128,14 @@ public struct StopSubtitleRecognitionIntent: AppIntent {
 @available(iOS 16.0, *)
 public struct ToggleFloatingTranslatorIntent: AppIntent {
     public static var title: LocalizedStringResource = "切換 LZHCard 懸浮球"
-    public static var description = IntentDescription("顯示或隱藏 LZHCard App 內角落可拖曳懸浮翻譯球。")
+    public static var description = IntentDescription("顯示或切換 LZHCard App 內點詞翻譯懸浮球。")
     public static var openAppWhenRun: Bool = true
 
     public init() {}
 
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         LzhSharedEcosystemStore.dispatchShortcutAction("toggle_inapp_floating")
-        return .result(dialog: "已切換 LZHCard 角落懸浮球顯示狀態。")
+        return .result(dialog: "已切換 LZHCard 點詞翻譯懸浮球。")
     }
 }
 
@@ -171,7 +213,7 @@ public struct SaveLatestSubtitleShortcutIntent: AppIntent {
 @available(iOS 16.0, *)
 public struct CheckCompanionGoalIntent: AppIntent {
     public static var title: LocalizedStringResource = "詢問伴侶今日目標進度"
-    public static var description = IntentDescription("由你的 LZHCard 伴侶回報今日剩餘複習數、連勝與情緒狀態。")
+    public static var description = IntentDescription("由你的 LZHCard 伴侶回報今日剩餘複習數、好感度、連勝與情緒狀態。")
     public static var openAppWhenRun: Bool = false
 
     public init() {}
@@ -183,7 +225,7 @@ public struct CheckCompanionGoalIntent: AppIntent {
             return .result(dialog: "\(snap.companionName)氣鼓鼓地說：昨天偷懶囉！今天還差 \(remain) 張達標，快回來補進度吧！")
         }
         if remain == 0 {
-            return .result(dialog: "\(snap.companionName)開心地說：今日目標 \(snap.todayReviews)/\(snap.targetReviews) 張全部完成啦！連續 \(snap.streakDays) 天超棒的！")
+            return .result(dialog: "\(snap.companionName)開心地說：今日目標 \(snap.todayReviews)/\(snap.targetReviews) 張全部完成啦！連續 \(snap.streakDays) 天、好感 Lv.\(snap.affectionLevel) 超棒的！")
         }
         return .result(dialog: "\(snap.companionName)提醒你：今天已完成 \(snap.todayReviews)/\(snap.targetReviews) 張，只差 \(remain) 張就能達標囉！")
     }
@@ -204,8 +246,37 @@ public struct StartCompanionDialogueIntent: AppIntent {
 }
 
 @available(iOS 16.0, *)
+public struct OpenCompanionHubIntent: AppIntent {
+    public static var title: LocalizedStringResource = "開啟 LZHCard 伴侶面板"
+    public static var description = IntentDescription("立即打開伴侶與桌寵互動介面。")
+    public static var openAppWhenRun: Bool = true
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        LzhSharedEcosystemStore.dispatchShortcutAction("open_companion_hub")
+        return .result(dialog: "正在喚醒你的 LZHCard 專屬伴侶。")
+    }
+}
+
+@available(iOS 16.0, *)
+public struct ToggleCompanionLiveActivityIntent: AppIntent {
+    public static var title: LocalizedStringResource = "切換伴侶動態島進度條"
+    public static var description = IntentDescription("開啟或關閉動態島上的伴侶每日單字目標常駐進度條。")
+    public static var openAppWhenRun: Bool = true
+
+    public init() {}
+
+    public func perform() async throws -> some IntentResult & ProvidesDialog {
+        LzhSharedEcosystemStore.dispatchShortcutAction("toggle_companion_live_activity")
+        return .result(dialog: "正在切換伴侶動態島常駐顯示。")
+    }
+}
+
+@available(iOS 16.0, *)
 public struct LzhShortcutsProvider: AppShortcutsProvider {
     public static var appShortcuts: [AppShortcut] {
+        // Apple iOS limit: maximum 10 AppShortcuts per AppShortcutsProvider
         AppShortcut(
             intent: StartSubtitleRecognitionIntent(),
             phrases: [
@@ -286,6 +357,15 @@ public struct LzhShortcutsProvider: AppShortcutsProvider {
             ],
             shortTitle: "伴侶對話",
             systemImageName: "bubble.left.and.bubble.right.fill"
+        )
+        AppShortcut(
+            intent: OpenCompanionHubIntent(),
+            phrases: [
+                "打開 \(.applicationName) 伴侶",
+                "看看我的 \(.applicationName) 伴侶"
+            ],
+            shortTitle: "呼叫伴侶",
+            systemImageName: "sparkles"
         )
     }
 }

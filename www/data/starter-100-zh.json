@@ -1,0 +1,1611 @@
+{
+  "version": "15.2",
+  "targetLang": "zh-TW",
+  "deckNames": {
+    "zh-TW": "新手必背 100 基礎中文",
+    "en": "Starter 100 Core Chinese",
+    "ja": "初心者必須 100 中国語"
+  },
+  "entries": [
+    {
+      "word": "你好",
+      "phonetic": "nǐ hǎo",
+      "sentence": "你好，很高興認識你。",
+      "pos": { "zh-TW": "問候語", "en": "greeting", "ja": "挨拶" },
+      "meaning": {
+        "zh-TW": "打招呼用語",
+        "en": "hello; hi",
+        "ja": "こんにちは"
+      },
+      "translation": {
+        "zh-TW": "你好，很高興認識你。",
+        "en": "Hello, nice to meet you.",
+        "ja": "こんにちは、はじめまして。"
+      }
+    },
+    {
+      "word": "謝謝",
+      "phonetic": "xiè xie",
+      "sentence": "謝謝你的幫忙！",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "感謝他人",
+        "en": "thank you; to thank",
+        "ja": "ありがとう；感謝する"
+      },
+      "translation": {
+        "zh-TW": "謝謝你的幫忙！",
+        "en": "Thank you for your help!",
+        "ja": "手伝ってくれてありがとう！"
+      }
+    },
+    {
+      "word": "不客氣",
+      "phonetic": "bú kè qi",
+      "sentence": "不客氣，這是我應該做的。",
+      "pos": { "zh-TW": "慣用語", "en": "phrase", "ja": "フレーズ" },
+      "meaning": {
+        "zh-TW": "回應道謝的客氣話",
+        "en": "you're welcome",
+        "ja": "どういたしまして"
+      },
+      "translation": {
+        "zh-TW": "不客氣，這是我應該做的。",
+        "en": "You're welcome, it's the least I can do.",
+        "ja": "どういたしまして、当然のことです。"
+      }
+    },
+    {
+      "word": "對不起",
+      "phonetic": "duì bu qǐ",
+      "sentence": "對不起，我遲到了。",
+      "pos": { "zh-TW": "慣用語", "en": "phrase", "ja": "フレーズ" },
+      "meaning": {
+        "zh-TW": "道歉用語",
+        "en": "sorry; excuse me",
+        "ja": "ごめんなさい；すみません"
+      },
+      "translation": {
+        "zh-TW": "對不起，我遲到了。",
+        "en": "I'm sorry, I'm late.",
+        "ja": "ごめんなさい、遅れました。"
+      }
+    },
+    {
+      "word": "沒關係",
+      "phonetic": "méi guān xi",
+      "sentence": "沒關係，不要放在心上。",
+      "pos": { "zh-TW": "慣用語", "en": "phrase", "ja": "フレーズ" },
+      "meaning": {
+        "zh-TW": "不要緊、沒問題",
+        "en": "it's okay; never mind",
+        "ja": "大丈夫です；気にしないで"
+      },
+      "translation": {
+        "zh-TW": "沒關係，不要放在心上。",
+        "en": "It's okay, don't worry about it.",
+        "ja": "大丈夫ですよ、気にしないでください。"
+      }
+    },
+    {
+      "word": "請問",
+      "phonetic": "qǐng wèn",
+      "sentence": "請問，洗手間在哪裡？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "禮貌地向人詢問",
+        "en": "excuse me, may I ask",
+        "ja": "すみませんが、お伺いします"
+      },
+      "translation": {
+        "zh-TW": "請問，洗手間在哪裡？",
+        "en": "Excuse me, where is the restroom?",
+        "ja": "すみません、お手洗いはどこですか？"
+      }
+    },
+    {
+      "word": "再見",
+      "phonetic": "zài jiàn",
+      "sentence": "明天見，再見！",
+      "pos": { "zh-TW": "問候語", "en": "greeting", "ja": "挨拶" },
+      "meaning": {
+        "zh-TW": "道別用語",
+        "en": "goodbye; see you again",
+        "ja": "さようなら；またね"
+      },
+      "translation": {
+        "zh-TW": "明天見，再見！",
+        "en": "See you tomorrow, goodbye!",
+        "ja": "また明日、さようなら！"
+      }
+    },
+    {
+      "word": "早安",
+      "phonetic": "zǎo ān",
+      "sentence": "早安，今天睡得好嗎？",
+      "pos": { "zh-TW": "問候語", "en": "greeting", "ja": "挨拶" },
+      "meaning": {
+        "zh-TW": "早晨的問候語",
+        "en": "good morning",
+        "ja": "おはようございます"
+      },
+      "translation": {
+        "zh-TW": "早安，今天睡得好嗎？",
+        "en": "Good morning, did you sleep well?",
+        "ja": "おはようございます、よく眠れましたか？"
+      }
+    },
+    {
+      "word": "晚安",
+      "phonetic": "wǎn ān",
+      "sentence": "時間不早了，大家晚安。",
+      "pos": { "zh-TW": "問候語", "en": "greeting", "ja": "挨拶" },
+      "meaning": {
+        "zh-TW": "睡前道別的問候語",
+        "en": "good night",
+        "ja": "おやすみなさい"
+      },
+      "translation": {
+        "zh-TW": "時間不早了，大家晚安。",
+        "en": "It's getting late, good night everyone.",
+        "ja": "もう遅いですね、皆さんおやすみなさい。"
+      }
+    },
+    {
+      "word": "歡迎",
+      "phonetic": "huān yíng",
+      "sentence": "歡迎你來台灣玩！",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "熱情迎接",
+        "en": "welcome; to welcome",
+        "ja": "ようこそ；歓迎する"
+      },
+      "translation": {
+        "zh-TW": "歡迎你來台灣玩！",
+        "en": "Welcome to visit Taiwan!",
+        "ja": "台湾へようこそ！"
+      }
+    },
+    {
+      "word": "我",
+      "phonetic": "wǒ",
+      "sentence": "我是從日本來的。",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "第一人稱單數",
+        "en": "I; me",
+        "ja": "私"
+      },
+      "translation": {
+        "zh-TW": "我是從日本來的。",
+        "en": "I am from Japan.",
+        "ja": "私は日本から来ました。"
+      }
+    },
+    {
+      "word": "你",
+      "phonetic": "nǐ",
+      "sentence": "你喜歡喝茶嗎？",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "第二人稱單數",
+        "en": "you",
+        "ja": "あなた"
+      },
+      "translation": {
+        "zh-TW": "你喜歡喝茶嗎？",
+        "en": "Do you like drinking tea?",
+        "ja": "あなたはお茶を飲むのが好きですか？"
+      }
+    },
+    {
+      "word": "他",
+      "phonetic": "tā",
+      "sentence": "他是我的大學同學。",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "第三人稱單數（男性或泛稱）",
+        "en": "he; him",
+        "ja": "彼"
+      },
+      "translation": {
+        "zh-TW": "他是我的大學同學。",
+        "en": "He is my college classmate.",
+        "ja": "彼は私の大学の同級生です。"
+      }
+    },
+    {
+      "word": "她",
+      "phonetic": "tā",
+      "sentence": "她正在圖書館看書。",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "第三人稱單數（女性）",
+        "en": "she; her",
+        "ja": "彼女"
+      },
+      "translation": {
+        "zh-TW": "她正在圖書館看書。",
+        "en": "She is reading a book in the library.",
+        "ja": "彼女は図書館で本を読んでいます。"
+      }
+    },
+    {
+      "word": "我們",
+      "phonetic": "wǒ men",
+      "sentence": "我們週末去爬山吧。",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "第一人稱複數",
+        "en": "we; us",
+        "ja": "私たち"
+      },
+      "translation": {
+        "zh-TW": "我們週末去爬山吧。",
+        "en": "Let's go hiking this weekend.",
+        "ja": "私たちは週末に山登りに行きましょう。"
+      }
+    },
+    {
+      "word": "大家",
+      "phonetic": "dà jiā",
+      "sentence": "大家好，請多多指教。",
+      "pos": { "zh-TW": "代名詞", "en": "pronoun", "ja": "代名詞" },
+      "meaning": {
+        "zh-TW": "眾人、各位",
+        "en": "everyone; everybody",
+        "ja": "みんな；皆さん"
+      },
+      "translation": {
+        "zh-TW": "大家好，請多多指教。",
+        "en": "Hello everyone, nice to meet you all.",
+        "ja": "皆さんこんにちは、よろしくお願いします。"
+      }
+    },
+    {
+      "word": "朋友",
+      "phonetic": "péng you",
+      "sentence": "我有很多台灣朋友。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "交情好的人",
+        "en": "friend",
+        "ja": "友達；友人"
+      },
+      "translation": {
+        "zh-TW": "我有很多台灣朋友。",
+        "en": "I have many Taiwanese friends.",
+        "ja": "私には台湾の友達がたくさんいます。"
+      }
+    },
+    {
+      "word": "家人",
+      "phonetic": "jiā rén",
+      "sentence": "我常常打電話給家人。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "同住或有親屬關係的人",
+        "en": "family member; family",
+        "ja": "家族"
+      },
+      "translation": {
+        "zh-TW": "我常常打電話給家人。",
+        "en": "I often call my family.",
+        "ja": "私はよく家族に電話をかけます。"
+      }
+    },
+    {
+      "word": "爸爸",
+      "phonetic": "bà ba",
+      "sentence": "我爸爸很會做菜。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "父親",
+        "en": "father; dad",
+        "ja": "お父さん；父"
+      },
+      "translation": {
+        "zh-TW": "我爸爸很會做菜。",
+        "en": "My dad is very good at cooking.",
+        "ja": "私の父は料理がとても上手です。"
+      }
+    },
+    {
+      "word": "媽媽",
+      "phonetic": "mā ma",
+      "sentence": "媽媽每天早上都會喝咖啡。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "母親",
+        "en": "mother; mom",
+        "ja": "お母さん；母"
+      },
+      "translation": {
+        "zh-TW": "媽媽每天早上都會喝咖啡。",
+        "en": "Mom drinks coffee every morning.",
+        "ja": "母は毎朝コーヒーを飲みます。"
+      }
+    },
+    {
+      "word": "老師",
+      "phonetic": "lǎo shī",
+      "sentence": "這位是教我們中文的老師。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "教授知識的人",
+        "en": "teacher",
+        "ja": "先生；教師"
+      },
+      "translation": {
+        "zh-TW": "這位是教我們中文的老師。",
+        "en": "This is the teacher who teaches us Chinese.",
+        "ja": "こちらが私たちに中国語を教えてくれる先生です。"
+      }
+    },
+    {
+      "word": "學生",
+      "phonetic": "xué sheng",
+      "sentence": "他是一位認真的學生。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "在學校就讀的人",
+        "en": "student",
+        "ja": "学生"
+      },
+      "translation": {
+        "zh-TW": "他是一位認真的學生。",
+        "en": "He is a diligent student.",
+        "ja": "彼は真面目な学生です。"
+      }
+    },
+    {
+      "word": "什麼",
+      "phonetic": "shén me",
+      "sentence": "你晚上想吃什麼？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問事物",
+        "en": "what",
+        "ja": "何"
+      },
+      "translation": {
+        "zh-TW": "你晚上想吃什麼？",
+        "en": "What do you want to eat tonight?",
+        "ja": "今晩は何を食べたいですか？"
+      }
+    },
+    {
+      "word": "誰",
+      "phonetic": "shéi",
+      "sentence": "門口站著的那個人是誰？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問人",
+        "en": "who; whom",
+        "ja": "誰"
+      },
+      "translation": {
+        "zh-TW": "門口站著的那個人是誰？",
+        "en": "Who is that person standing at the door?",
+        "ja": "入り口に立っているあの人は誰ですか？"
+      }
+    },
+    {
+      "word": "哪裡",
+      "phonetic": "nǎ lǐ",
+      "sentence": "你現在要去哪裡？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問地點",
+        "en": "where",
+        "ja": "どこ"
+      },
+      "translation": {
+        "zh-TW": "你現在要去哪裡？",
+        "en": "Where are you going right now?",
+        "ja": "今どこへ行くのですか？"
+      }
+    },
+    {
+      "word": "什麼時候",
+      "phonetic": "shén me shí hou",
+      "sentence": "火車什麼時候會到？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問時間",
+        "en": "when",
+        "ja": "いつ"
+      },
+      "translation": {
+        "zh-TW": "火車什麼時候會到？",
+        "en": "When will the train arrive?",
+        "ja": "電車はいつ到着しますか？"
+      }
+    },
+    {
+      "word": "為什麼",
+      "phonetic": "wèi shén me",
+      "sentence": "你為什麼想學中文？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問原因",
+        "en": "why",
+        "ja": "なぜ；どうして"
+      },
+      "translation": {
+        "zh-TW": "你為什麼想學中文？",
+        "en": "Why do you want to learn Chinese?",
+        "ja": "なぜ中国語を学びたいのですか？"
+      }
+    },
+    {
+      "word": "怎麼",
+      "phonetic": "zěn me",
+      "sentence": "這個字用中文怎麼說？",
+      "pos": { "zh-TW": "疑問副詞", "en": "interrogative adverb", "ja": "疑問副詞" },
+      "meaning": {
+        "zh-TW": "詢問方法或方式",
+        "en": "how",
+        "ja": "どうやって；どのように"
+      },
+      "translation": {
+        "zh-TW": "這個字用中文怎麼說？",
+        "en": "How do you say this word in Chinese?",
+        "ja": "この言葉は中国語でどう言いますか？"
+      }
+    },
+    {
+      "word": "多少",
+      "phonetic": "duō shǎo",
+      "sentence": "請問這杯珍珠奶茶多少錢？",
+      "pos": { "zh-TW": "疑問詞", "en": "interrogative", "ja": "疑問詞" },
+      "meaning": {
+        "zh-TW": "詢問數量或價格",
+        "en": "how much; how many",
+        "ja": "いくら；いくつ"
+      },
+      "translation": {
+        "zh-TW": "請問這杯珍珠奶茶多少錢？",
+        "en": "Excuse me, how much is this cup of bubble tea?",
+        "ja": "すみません、このタピオカミルクティーはいくらですか？"
+      }
+    },
+    {
+      "word": "是",
+      "phonetic": "shì",
+      "sentence": "台北是台灣最大的城市。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "表示等同或肯定",
+        "en": "to be (am, is, are); yes",
+        "ja": "〜である；はい"
+      },
+      "translation": {
+        "zh-TW": "台北是台灣最大的城市。",
+        "en": "Taipei is the largest city in Taiwan.",
+        "ja": "台北は台湾で最大の都市です。"
+      }
+    },
+    {
+      "word": "不是",
+      "phonetic": "bú shì",
+      "sentence": "那支手機不是我的。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "表示否定",
+        "en": "is not; no",
+        "ja": "〜ではない；いいえ"
+      },
+      "translation": {
+        "zh-TW": "那支手機不是我的。",
+        "en": "That phone is not mine.",
+        "ja": "あの携帯電話は私のものではありません。"
+      }
+    },
+    {
+      "word": "有",
+      "phonetic": "yǒu",
+      "sentence": "我今天下午有空。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "擁有、存在",
+        "en": "to have; there is",
+        "ja": "ある；持っている"
+      },
+      "translation": {
+        "zh-TW": "我今天下午有空。",
+        "en": "I am free this afternoon.",
+        "ja": "私は今日の午後、時間があります。"
+      }
+    },
+    {
+      "word": "沒有",
+      "phonetic": "méi yǒu",
+      "sentence": "冰箱裡沒有牛奶了。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "不存在、未擁有",
+        "en": "do not have; there is not",
+        "ja": "ない；持っていない"
+      },
+      "translation": {
+        "zh-TW": "冰箱裡沒有牛奶了。",
+        "en": "There is no milk left in the fridge.",
+        "ja": "冷蔵庫の中に牛乳がありません。"
+      }
+    },
+    {
+      "word": "今天",
+      "phonetic": "jīn tiān",
+      "sentence": "今天的天氣非常舒服。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "說話的這一天",
+        "en": "today",
+        "ja": "今日"
+      },
+      "translation": {
+        "zh-TW": "今天的天氣非常舒服。",
+        "en": "The weather today is very pleasant.",
+        "ja": "今日の天気はとても快適です。"
+      }
+    },
+    {
+      "word": "明天",
+      "phonetic": "míng tiān",
+      "sentence": "我明天要去台南旅行。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "今天的下一天",
+        "en": "tomorrow",
+        "ja": "明日"
+      },
+      "translation": {
+        "zh-TW": "我明天要去台南旅行。",
+        "en": "I am going to travel to Tainan tomorrow.",
+        "ja": "私は明日、台南へ旅行に行きます。"
+      }
+    },
+    {
+      "word": "昨天",
+      "phonetic": "zuó tiān",
+      "sentence": "我昨天晚上十一點才回家。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "今天的前一天",
+        "en": "yesterday",
+        "ja": "昨日"
+      },
+      "translation": {
+        "zh-TW": "我昨天晚上十一點才回家。",
+        "en": "I didn't get home until 11 p.m. yesterday.",
+        "ja": "私は昨日の夜11時にやっと帰宅しました。"
+      }
+    },
+    {
+      "word": "現在",
+      "phonetic": "xiàn zài",
+      "sentence": "現在是中午十二點半。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "此時此刻",
+        "en": "now; at present",
+        "ja": "今；現在"
+      },
+      "translation": {
+        "zh-TW": "現在是中午十二點半。",
+        "en": "It is 12:30 p.m. right now.",
+        "ja": "今は昼の12時半です。"
+      }
+    },
+    {
+      "word": "時間",
+      "phonetic": "shí jiān",
+      "sentence": "不好意思，耽誤你的時間了。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "時刻、光陰",
+        "en": "time",
+        "ja": "時間"
+      },
+      "translation": {
+        "zh-TW": "不好意思，耽誤你的時間了。",
+        "en": "Sorry for taking up your time.",
+        "ja": "お時間を取ってしまい申し訳ありません。"
+      }
+    },
+    {
+      "word": "早上",
+      "phonetic": "zǎo shang",
+      "sentence": "我早上七點半起床。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "清晨到上午這段時間",
+        "en": "morning",
+        "ja": "朝"
+      },
+      "translation": {
+        "zh-TW": "我早上七點半起床。",
+        "en": "I wake up at 7:30 in the morning.",
+        "ja": "私は朝7時半に起きます。"
+      }
+    },
+    {
+      "word": "晚上",
+      "phonetic": "wǎn shang",
+      "sentence": "我們晚上去逛夜市吧。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "太陽下山後的時間",
+        "en": "evening; night",
+        "ja": "夜；晩"
+      },
+      "translation": {
+        "zh-TW": "我們晚上去逛夜市吧。",
+        "en": "Let's go to the night market tonight.",
+        "ja": "今晩は夜市を散策しに行きましょう。"
+      }
+    },
+    {
+      "word": "每天",
+      "phonetic": "měi tiān",
+      "sentence": "她每天都練習說中文。",
+      "pos": { "zh-TW": "副詞", "en": "adverb", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "天天、每一天",
+        "en": "every day; daily",
+        "ja": "毎日"
+      },
+      "translation": {
+        "zh-TW": "她每天都練習說中文。",
+        "en": "She practices speaking Chinese every day.",
+        "ja": "彼女は毎日中国語を話す練習をしています。"
+      }
+    },
+    {
+      "word": "星期",
+      "phonetic": "xīng qī",
+      "sentence": "下個星期我們有中文考試。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "週、七天為一單位",
+        "en": "week",
+        "ja": "週；曜日"
+      },
+      "translation": {
+        "zh-TW": "下個星期我們有中文考試。",
+        "en": "We have a Chinese exam next week.",
+        "ja": "来週、私たちは中国語のテストがあります。"
+      }
+    },
+    {
+      "word": "小時",
+      "phonetic": "xiǎo shí",
+      "sentence": "從台北坐高鐵到高雄只要兩個小時。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "六十分鐘的計時單位",
+        "en": "hour",
+        "ja": "時間（時間の長さ）"
+      },
+      "translation": {
+        "zh-TW": "從台北坐高鐵到高雄只要兩個小時。",
+        "en": "Taking the High Speed Rail from Taipei to Kaohsiung only takes two hours.",
+        "ja": "台北から新幹線で高雄までは2時間しかかかりません。"
+      }
+    },
+    {
+      "word": "分鐘",
+      "phonetic": "fēn zhōng",
+      "sentence": "從這裡走到車站只要五分鐘。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "六十秒的計時單位",
+        "en": "minute",
+        "ja": "分（時間の長さ）"
+      },
+      "translation": {
+        "zh-TW": "從這裡走到車站只要五分鐘。",
+        "en": "It only takes five minutes to walk from here to the station.",
+        "ja": "ここから駅まで歩いて5分しかかかりません。"
+      }
+    },
+    {
+      "word": "週末",
+      "phonetic": "zhōu mò",
+      "sentence": "你這個週末有什麼計畫？",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "星期六和星期日",
+        "en": "weekend",
+        "ja": "週末"
+      },
+      "translation": {
+        "zh-TW": "你這個週末有什麼計畫？",
+        "en": "What are your plans for this weekend?",
+        "ja": "今週末は何か予定がありますか？"
+      }
+    },
+    {
+      "word": "已經",
+      "phonetic": "yǐ jīng",
+      "sentence": "我已經吃飽了，謝謝。",
+      "pos": { "zh-TW": "副詞", "en": "adverb", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "表示動作或狀態完成",
+        "en": "already",
+        "ja": "すでに；もう"
+      },
+      "translation": {
+        "zh-TW": "我已經吃飽了，謝謝。",
+        "en": "I'm already full, thank you.",
+        "ja": "もうお腹いっぱいです、ありがとうございます。"
+      }
+    },
+    {
+      "word": "去",
+      "phonetic": "qù",
+      "sentence": "我等一下要去超商買東西。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "前往某個地方",
+        "en": "to go",
+        "ja": "行く"
+      },
+      "translation": {
+        "zh-TW": "我等一下要去超商買東西。",
+        "en": "I'm going to the convenience store to buy something later.",
+        "ja": "私はあとでコンビニに買い物に行きます。"
+      }
+    },
+    {
+      "word": "來",
+      "phonetic": "lái",
+      "sentence": "歡迎你隨時來我家玩。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "來到說話者所在之處",
+        "en": "to come",
+        "ja": "来る"
+      },
+      "translation": {
+        "zh-TW": "歡迎你隨時來我家玩。",
+        "en": "Feel free to come visit my place anytime.",
+        "ja": "いつでも私の家に遊びに来てくださいね。"
+      }
+    },
+    {
+      "word": "吃",
+      "phonetic": "chī",
+      "sentence": "你想吃牛肉麵還是滷肉飯？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "進食",
+        "en": "to eat",
+        "ja": "食べる"
+      },
+      "translation": {
+        "zh-TW": "你想吃牛肉麵還是滷肉飯？",
+        "en": "Do you want to eat beef noodle soup or braised pork rice?",
+        "ja": "牛肉麺と魯肉飯、どちらを食べたいですか？"
+      }
+    },
+    {
+      "word": "喝",
+      "phonetic": "hē",
+      "sentence": "天氣很熱，多喝一點水。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "飲用液體",
+        "en": "to drink",
+        "ja": "飲む"
+      },
+      "translation": {
+        "zh-TW": "天氣很熱，多喝一點水。",
+        "en": "It's hot, drink more water.",
+        "ja": "暑いので、水をたくさん飲んでください。"
+      }
+    },
+    {
+      "word": "看",
+      "phonetic": "kàn",
+      "sentence": "我們週末一起去看電影吧。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "觀看、閱讀、拜訪",
+        "en": "to look; to watch; to read",
+        "ja": "見る；読む"
+      },
+      "translation": {
+        "zh-TW": "我們週末一起去看電影吧。",
+        "en": "Let's go watch a movie together this weekend.",
+        "ja": "週末に一緒に映画を見に行きましょう。"
+      }
+    },
+    {
+      "word": "聽",
+      "phonetic": "tīng",
+      "sentence": "我喜歡一邊散步一邊聽音樂。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "用耳朵接收聲音",
+        "en": "to listen; to hear",
+        "ja": "聞く；聴く"
+      },
+      "translation": {
+        "zh-TW": "我喜歡一邊散步一邊聽音樂。",
+        "en": "I like listening to music while taking a walk.",
+        "ja": "私は散歩しながら音楽を聴くのが好きです。"
+      }
+    },
+    {
+      "word": "說",
+      "phonetic": "shuō",
+      "sentence": "請再說一次，好嗎？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "說話、表達",
+        "en": "to speak; to say",
+        "ja": "話す；言う"
+      },
+      "translation": {
+        "zh-TW": "請再說一次，好嗎？",
+        "en": "Could you please say that again?",
+        "ja": "もう一度言っていただけますか？"
+      }
+    },
+    {
+      "word": "寫",
+      "phonetic": "xiě",
+      "sentence": "請在這裡寫下你的名字。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "書寫文字",
+        "en": "to write",
+        "ja": "書く"
+      },
+      "translation": {
+        "zh-TW": "請在這裡寫下你的名字。",
+        "en": "Please write down your name here.",
+        "ja": "ここにあなたの名前を書いてください。"
+      }
+    },
+    {
+      "word": "讀",
+      "phonetic": "dú",
+      "sentence": "這個中文字怎麼讀？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "念出聲音、閱讀、就學",
+        "en": "to read; to pronounce; to study",
+        "ja": "読む；勉強する"
+      },
+      "translation": {
+        "zh-TW": "這個中文字怎麼讀？",
+        "en": "How do you pronounce this Chinese character?",
+        "ja": "この漢字はどう読みますか？"
+      }
+    },
+    {
+      "word": "做",
+      "phonetic": "zuò",
+      "sentence": "你假日通常會做什麼？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "進行、製作、從事",
+        "en": "to do; to make",
+        "ja": "する；作る"
+      },
+      "translation": {
+        "zh-TW": "你假日通常會做什麼？",
+        "en": "What do you usually do on holidays?",
+        "ja": "休日は普段何をしますか？"
+      }
+    },
+    {
+      "word": "買",
+      "phonetic": "mǎi",
+      "sentence": "我想買一張台北到台中的車票。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "購買",
+        "en": "to buy",
+        "ja": "買う"
+      },
+      "translation": {
+        "zh-TW": "我想買一張台北到台中的車票。",
+        "en": "I want to buy a ticket from Taipei to Taichung.",
+        "ja": "台北から台中までの切符を1枚買いたいです。"
+      }
+    },
+    {
+      "word": "賣",
+      "phonetic": "mài",
+      "sentence": "這家早餐店有賣蛋餅和豆漿。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "販售",
+        "en": "to sell",
+        "ja": "売る"
+      },
+      "translation": {
+        "zh-TW": "這家早餐店有賣蛋餅和豆漿。",
+        "en": "This breakfast shop sells egg pancakes and soy milk.",
+        "ja": "この朝食屋ではダンビンと豆乳を売っています。"
+      }
+    },
+    {
+      "word": "喜歡",
+      "phonetic": "xǐ huan",
+      "sentence": "我非常喜歡台灣的美食。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "喜愛、有好感",
+        "en": "to like",
+        "ja": "好きだ"
+      },
+      "translation": {
+        "zh-TW": "我非常喜歡台灣的美食。",
+        "en": "I really like Taiwanese food.",
+        "ja": "私は台湾のグルメが大好きです。"
+      }
+    },
+    {
+      "word": "想",
+      "phonetic": "xiǎng",
+      "sentence": "我好想再喝一杯烏龍茶。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "思考、想要、懷念",
+        "en": "to want to; to think; to miss",
+        "ja": "〜したい；思う；恋しい"
+      },
+      "translation": {
+        "zh-TW": "我好想再喝一杯烏龍茶。",
+        "en": "I really want to have another cup of oolong tea.",
+        "ja": "もう一杯ウーロン茶が飲みたいです。"
+      }
+    },
+    {
+      "word": "要",
+      "phonetic": "yào",
+      "sentence": "請問你要點什麼飲料？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "想要、需要、將要",
+        "en": "to want; to need; going to",
+        "ja": "欲しい；必要だ；〜するつもりだ"
+      },
+      "translation": {
+        "zh-TW": "請問你要點什麼飲料？",
+        "en": "What drink would you like to order?",
+        "ja": "飲み物は何をご注文されますか？"
+      }
+    },
+    {
+      "word": "知道",
+      "phonetic": "zhī dào",
+      "sentence": "你知道這附近哪裡有便利商店嗎？",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "了解、明白",
+        "en": "to know",
+        "ja": "知っている；分かる"
+      },
+      "translation": {
+        "zh-TW": "你知道這附近哪裡有便利商店嗎？",
+        "en": "Do you know where there is a convenience store around here?",
+        "ja": "この近くにコンビニがあるか知っていますか？"
+      }
+    },
+    {
+      "word": "認識",
+      "phonetic": "rèn shi",
+      "sentence": "很高興今天能認識你。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "結識某人或辨識事物",
+        "en": "to know (someone); to meet; to recognize",
+        "ja": "知り合う；知っている"
+      },
+      "translation": {
+        "zh-TW": "很高興今天能認識你。",
+        "en": "I'm very glad to meet you today.",
+        "ja": "今日あなたと知り合えて嬉しいです。"
+      }
+    },
+    {
+      "word": "學習",
+      "phonetic": "xué xí",
+      "sentence": "學習新的語言很有趣。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "學習知識或技能",
+        "en": "to learn; to study",
+        "ja": "学ぶ；学習する"
+      },
+      "translation": {
+        "zh-TW": "學習新的語言很有趣。",
+        "en": "Learning a new language is very interesting.",
+        "ja": "新しい言語を学ぶのはとても面白いです。"
+      }
+    },
+    {
+      "word": "工作",
+      "phonetic": "gōng zuò",
+      "sentence": "我哥哥在一家軟體公司工作。",
+      "pos": { "zh-TW": "動詞／名詞", "en": "verb / noun", "ja": "動詞／名詞" },
+      "meaning": {
+        "zh-TW": "勞動、就業、職業",
+        "en": "to work; job; work",
+        "ja": "働く；仕事"
+      },
+      "translation": {
+        "zh-TW": "我哥哥在一家軟體公司工作。",
+        "en": "My older brother works at a software company.",
+        "ja": "私の兄はソフトウェア会社で働いています。"
+      }
+    },
+    {
+      "word": "休息",
+      "phonetic": "xiū xi",
+      "sentence": "走累了，我們先坐下來休息一下吧。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "暫停活動以恢復體力",
+        "en": "to rest; to take a break",
+        "ja": "休む；休憩する"
+      },
+      "translation": {
+        "zh-TW": "走累了，我們先坐下來休息一下吧。",
+        "en": "We're tired from walking, let's sit down and take a break first.",
+        "ja": "歩き疲れたので、少し座って休みましょう。"
+      }
+    },
+    {
+      "word": "睡覺",
+      "phonetic": "shuì jiào",
+      "sentence": "我每天晚上十一點半睡覺。",
+      "pos": { "zh-TW": "動詞", "en": "verb", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "入睡、睡眠",
+        "en": "to sleep; to go to bed",
+        "ja": "寝る；眠る"
+      },
+      "translation": {
+        "zh-TW": "我每天晚上十一點半睡覺。",
+        "en": "I go to sleep at 11:30 every night.",
+        "ja": "私は毎晩11時半に寝ます。"
+      }
+    },
+    {
+      "word": "幫助",
+      "phonetic": "bāng zhù",
+      "sentence": "謝謝你經常幫助我練習中文。",
+      "pos": { "zh-TW": "動詞／名詞", "en": "verb / noun", "ja": "動詞／名詞" },
+      "meaning": {
+        "zh-TW": "協助、幫忙",
+        "en": "to help; help; assistance",
+        "ja": "助ける；助け"
+      },
+      "translation": {
+        "zh-TW": "謝謝你經常幫助我練習中文。",
+        "en": "Thank you for often helping me practice Chinese.",
+        "ja": "いつも中国語の練習を手伝ってくれてありがとう。"
+      }
+    },
+    {
+      "word": "水",
+      "phonetic": "shuǐ",
+      "sentence": "請問可以給我一杯溫水嗎？",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "飲用水、液體",
+        "en": "water",
+        "ja": "水"
+      },
+      "translation": {
+        "zh-TW": "請問可以給我一杯溫水嗎？",
+        "en": "Could I have a glass of warm water, please?",
+        "ja": "すみません、温かいお水を1杯いただけますか？"
+      }
+    },
+    {
+      "word": "茶",
+      "phonetic": "chá",
+      "sentence": "台灣的高山茶非常有名。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "茶葉或泡製的茶飲",
+        "en": "tea",
+        "ja": "お茶"
+      },
+      "translation": {
+        "zh-TW": "台灣的高山茶非常有名。",
+        "en": "Taiwan's high-mountain tea is very famous.",
+        "ja": "台湾の高山茶はとても有名です。"
+      }
+    },
+    {
+      "word": "咖啡",
+      "phonetic": "kā fēi",
+      "sentence": "我想點一杯熱拿鐵咖啡。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "咖啡飲品",
+        "en": "coffee",
+        "ja": "コーヒー"
+      },
+      "translation": {
+        "zh-TW": "我想點一杯熱拿鐵咖啡。",
+        "en": "I would like to order a hot cafe latte.",
+        "ja": "ホットカフェラテを1杯注文したいです。"
+      }
+    },
+    {
+      "word": "飯",
+      "phonetic": "fàn",
+      "sentence": "中午到了，我們去吃飯吧。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "米飯、餐食",
+        "en": "cooked rice; meal",
+        "ja": "ご飯；食事"
+      },
+      "translation": {
+        "zh-TW": "中午到了，我們去吃飯吧。",
+        "en": "It's noon, let's go eat.",
+        "ja": "お昼になったので、ご飯を食べに行きましょう。"
+      }
+    },
+    {
+      "word": "菜",
+      "phonetic": "cài",
+      "sentence": "桌上的每一道菜都很美味。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "菜餚、蔬菜",
+        "en": "dish; cuisine; vegetable",
+        "ja": "料理；おかず；野菜"
+      },
+      "translation": {
+        "zh-TW": "桌上的每一道菜都很美味。",
+        "en": "Every dish on the table is delicious.",
+        "ja": "テーブルの上のどの料理もとても美味しいです。"
+      }
+    },
+    {
+      "word": "水果",
+      "phonetic": "shuǐ guǒ",
+      "sentence": "夏天的時候，我最喜歡吃台灣的水果。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "可食用的植物果實",
+        "en": "fruit",
+        "ja": "果物；フルーツ"
+      },
+      "translation": {
+        "zh-TW": "夏天的時候，我最喜歡吃台灣的水果。",
+        "en": "In summer, I love eating Taiwanese fruit the most.",
+        "ja": "夏になると、台湾の果物を食べるのが一番好きです。"
+      }
+    },
+    {
+      "word": "錢",
+      "phonetic": "qián",
+      "sentence": "我忘記帶錢包了，身上沒有錢。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "貨幣、金錢",
+        "en": "money",
+        "ja": "お金"
+      },
+      "translation": {
+        "zh-TW": "我忘記帶錢包了，身上沒有錢。",
+        "en": "I forgot my wallet and don't have any money on me.",
+        "ja": "財布を忘れてしまい、お金を持っていません。"
+      }
+    },
+    {
+      "word": "手機",
+      "phonetic": "shǒu jī",
+      "sentence": "出門前別忘了帶手機和鑰匙。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "行動電話",
+        "en": "mobile phone; smartphone",
+        "ja": "携帯電話；スマホ"
+      },
+      "translation": {
+        "zh-TW": "出門前別忘了帶手機和鑰匙。",
+        "en": "Don't forget to bring your phone and keys before going out.",
+        "ja": "出かける前にスマホと鍵を忘れないでね。"
+      }
+    },
+    {
+      "word": "電腦",
+      "phonetic": "diàn nǎo",
+      "sentence": "我每天都需要用電腦寫報告。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "電子計算機、個人電腦",
+        "en": "computer",
+        "ja": "パソコン；コンピュータ"
+      },
+      "translation": {
+        "zh-TW": "我每天都需要用電腦寫報告。",
+        "en": "I need to use a computer every day to write reports.",
+        "ja": "私は毎日パソコンを使ってレポートを書く必要があります。"
+      }
+    },
+    {
+      "word": "家",
+      "phonetic": "jiā",
+      "sentence": "我的家在車站附近。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "住所、家庭",
+        "en": "home; family; house",
+        "ja": "家；家庭"
+      },
+      "translation": {
+        "zh-TW": "我的家在車站附近。",
+        "en": "My home is near the station.",
+        "ja": "私の家は駅の近くにあります。"
+      }
+    },
+    {
+      "word": "學校",
+      "phonetic": "xué xiào",
+      "sentence": "這所學校的環境非常安靜。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "進行教育的場所",
+        "en": "school",
+        "ja": "学校"
+      },
+      "translation": {
+        "zh-TW": "這所學校的環境非常安靜。",
+        "en": "The environment of this school is very quiet.",
+        "ja": "この学校の環境はとても静かです。"
+      }
+    },
+    {
+      "word": "公司",
+      "phonetic": "gōng sī",
+      "sentence": "他每天搭公車去公司上班。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "企業組織、辦公場所",
+        "en": "company; office",
+        "ja": "会社"
+      },
+      "translation": {
+        "zh-TW": "他每天搭公車去公司上班。",
+        "en": "He takes the bus to the company for work every day.",
+        "ja": "彼は毎日バスに乗って会社に出勤します。"
+      }
+    },
+    {
+      "word": "醫院",
+      "phonetic": "yī yuàn",
+      "sentence": "如果一直發燒，記得要去醫院看醫生。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "診治病人的醫療機構",
+        "en": "hospital",
+        "ja": "病院"
+      },
+      "translation": {
+        "zh-TW": "如果一直發燒，記得要去醫院看醫生。",
+        "en": "If you keep having a fever, remember to go to the hospital to see a doctor.",
+        "ja": "ずっと熱が続くなら、忘れずに病院へ行って診察を受けてください。"
+      }
+    },
+    {
+      "word": "車站",
+      "phonetic": "chē zhàn",
+      "sentence": "我們約在台北車站門口見面吧。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "火車或客運停靠上下客的地方",
+        "en": "station (train / bus)",
+        "ja": "駅；停留所"
+      },
+      "translation": {
+        "zh-TW": "我們約在台北車站門口見面吧。",
+        "en": "Let's meet at the entrance of Taipei Main Station.",
+        "ja": "台北駅の入り口で待ち合わせしましょう。"
+      }
+    },
+    {
+      "word": "捷運",
+      "phonetic": "jié yùn",
+      "sentence": "在台北搭捷運非常方便又快速。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "台灣的大眾捷運系統（地鐵）",
+        "en": "MRT; metro; subway",
+        "ja": "MRT（台湾の都市鉄道・地下鉄）"
+      },
+      "translation": {
+        "zh-TW": "在台北搭捷運非常方便又快速。",
+        "en": "Taking the MRT in Taipei is very convenient and fast.",
+        "ja": "台北でMRTに乗るのはとても便利で速いです。"
+      }
+    },
+    {
+      "word": "餐廳",
+      "phonetic": "cān tīng",
+      "sentence": "這家餐廳的小籠包很有名。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "提供餐飲服務的店家",
+        "en": "restaurant",
+        "ja": "レストラン；食堂"
+      },
+      "translation": {
+        "zh-TW": "這家餐廳的小籠包很有名。",
+        "en": "The xiaolongbao at this restaurant is very famous.",
+        "ja": "このレストランの小籠包はとても有名です。"
+      }
+    },
+    {
+      "word": "廁所",
+      "phonetic": "cè suǒ",
+      "sentence": "捷運站裡面通常都有乾淨的廁所。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "衛生間、洗手間",
+        "en": "restroom; toilet; bathroom",
+        "ja": "トイレ；お手洗い"
+      },
+      "translation": {
+        "zh-TW": "捷運站裡面通常都有乾淨的廁所。",
+        "en": "MRT stations usually have clean restrooms inside.",
+        "ja": "MRTの駅構内にはたいてい綺麗なトイレがあります。"
+      }
+    },
+    {
+      "word": "天氣",
+      "phonetic": "tiān qì",
+      "sentence": "最近的天氣常常下雨。",
+      "pos": { "zh-TW": "名詞", "en": "noun", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "大氣的陰晴冷暖變化",
+        "en": "weather",
+        "ja": "天気"
+      },
+      "translation": {
+        "zh-TW": "最近的天氣常常下雨。",
+        "en": "It has been raining a lot lately.",
+        "ja": "最近の天気はよく雨が降ります。"
+      }
+    },
+    {
+      "word": "好",
+      "phonetic": "hǎo",
+      "sentence": "這個主意真好，就這麼決定吧！",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "優良、令人滿意",
+        "en": "good; fine; okay",
+        "ja": "良い；大丈夫"
+      },
+      "translation": {
+        "zh-TW": "這個主意真好，就這麼決定吧！",
+        "en": "That's a great idea, let's go with that!",
+        "ja": "それはいいアイデアですね、それで決めましょう！"
+      }
+    },
+    {
+      "word": "大",
+      "phonetic": "dà",
+      "sentence": "這間房間很大，採光也很好。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "面積、體積或規模寬廣",
+        "en": "big; large",
+        "ja": "大きい"
+      },
+      "translation": {
+        "zh-TW": "這間房間很大，採光也很好。",
+        "en": "This room is very big and gets good natural light.",
+        "ja": "この部屋はとても広くて、日当たりも良いです。"
+      }
+    },
+    {
+      "word": "小",
+      "phonetic": "xiǎo",
+      "sentence": "這隻小貓咪真的很可愛。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "面積、體積或年紀微細",
+        "en": "small; little",
+        "ja": "小さい"
+      },
+      "translation": {
+        "zh-TW": "這隻小貓咪真的很可愛。",
+        "en": "This little kitten is really cute.",
+        "ja": "この子猫は本当に可愛いです。"
+      }
+    },
+    {
+      "word": "多",
+      "phonetic": "duō",
+      "sentence": "週末的時候，觀光客非常多。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "數量大、不少",
+        "en": "many; much; a lot",
+        "ja": "多い"
+      },
+      "translation": {
+        "zh-TW": "週末的時候，觀光客非常多。",
+        "en": "On weekends, there are a lot of tourists.",
+        "ja": "週末は観光客がとても多いです。"
+      }
+    },
+    {
+      "word": "少",
+      "phonetic": "shǎo",
+      "sentence": "這條巷子平時車子很少，很安靜。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "數量不多",
+        "en": "few; little; less",
+        "ja": "少ない"
+      },
+      "translation": {
+        "zh-TW": "這條巷子平時車子很少，很安靜。",
+        "en": "There are usually very few cars in this alley, so it's quiet.",
+        "ja": "この路地は普段車が少ないので、とても静かです。"
+      }
+    },
+    {
+      "word": "高興",
+      "phonetic": "gāo xìng",
+      "sentence": "聽到這個好消息，大家都非常高興。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "愉快、開心",
+        "en": "happy; glad",
+        "ja": "嬉しい；楽しい"
+      },
+      "translation": {
+        "zh-TW": "聽到這個好消息，大家都非常高興。",
+        "en": "Everyone was very happy to hear this good news.",
+        "ja": "この良い知らせを聞いて、みんなとても嬉しかったです。"
+      }
+    },
+    {
+      "word": "好吃",
+      "phonetic": "hǎo chī",
+      "sentence": "這碗芒果冰超級好吃！",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "食物美味",
+        "en": "delicious; tasty",
+        "ja": "美味しい"
+      },
+      "translation": {
+        "zh-TW": "這碗芒果冰超級好吃！",
+        "en": "This bowl of mango shaved ice is super delicious!",
+        "ja": "このマンゴーかき氷はすごく美味しいです！"
+      }
+    },
+    {
+      "word": "漂亮",
+      "phonetic": "piào liang",
+      "sentence": "夕陽下的淡水河真漂亮。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "美麗、好看",
+        "en": "pretty; beautiful",
+        "ja": "綺麗だ；美しい"
+      },
+      "translation": {
+        "zh-TW": "夕陽下的淡水河真漂亮。",
+        "en": "The Tamsui River under the sunset is so beautiful.",
+        "ja": "夕焼けの下の淡水河は本当に綺麗です。"
+      }
+    },
+    {
+      "word": "忙",
+      "phonetic": "máng",
+      "sentence": "最近工作比較忙，很少有時間出門。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "事務繁多、沒有空閒",
+        "en": "busy",
+        "ja": "忙しい"
+      },
+      "translation": {
+        "zh-TW": "最近工作比較忙，很少有時間出門。",
+        "en": "Work has been quite busy lately, so I rarely have time to go out.",
+        "ja": "最近仕事が忙しくて、あまり出かける時間がありません。"
+      }
+    },
+    {
+      "word": "累",
+      "phonetic": "lèi",
+      "sentence": "今天走了一萬步，覺得有點累。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "疲倦、勞累",
+        "en": "tired; exhausted",
+        "ja": "疲れた"
+      },
+      "translation": {
+        "zh-TW": "今天走了一萬步，覺得有點累。",
+        "en": "I walked ten thousand steps today and feel a bit tired.",
+        "ja": "今日は1万歩歩いたので、少し疲れました。"
+      }
+    },
+    {
+      "word": "熱",
+      "phonetic": "rè",
+      "sentence": "今天外面好熱，我想喝冰水。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "溫度高",
+        "en": "hot",
+        "ja": "暑い；熱い"
+      },
+      "translation": {
+        "zh-TW": "今天外面好熱，我想喝冰水。",
+        "en": "It's so hot outside today, I want to drink iced water.",
+        "ja": "今日は外がとても暑いので、冷たい水が飲みたいです。"
+      }
+    },
+    {
+      "word": "冷",
+      "phonetic": "lěng",
+      "sentence": "冬天山上的風很冷，記得穿外套。",
+      "pos": { "zh-TW": "形容詞", "en": "adjective", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "溫度低",
+        "en": "cold",
+        "ja": "寒い；冷たい"
+      },
+      "translation": {
+        "zh-TW": "冬天山上的風很冷，記得穿外套。",
+        "en": "The wind in the mountains is very cold in winter, remember to wear a jacket.",
+        "ja": "冬の山は風がとても冷たいので、上着を着るのを忘れないでください。"
+      }
+    },
+    {
+      "word": "很",
+      "phonetic": "hěn",
+      "sentence": "你的中文發音很標準！",
+      "pos": { "zh-TW": "副詞", "en": "adverb", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "非常、十分（程度副詞）",
+        "en": "very; quite",
+        "ja": "とても；非常に"
+      },
+      "translation": {
+        "zh-TW": "你的中文發音很標準！",
+        "en": "Your Chinese pronunciation is very accurate!",
+        "ja": "あなたの中国語の発音はとても正確です！"
+      }
+    },
+    {
+      "word": "一起",
+      "phonetic": "yì qǐ",
+      "sentence": "下班後我們一起去吃火鍋吧！",
+      "pos": { "zh-TW": "副詞", "en": "adverb", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "一同、共同",
+        "en": "together",
+        "ja": "一緒に"
+      },
+      "translation": {
+        "zh-TW": "下班後我們一起去吃火鍋吧！",
+        "en": "Let's go eat hot pot together after work!",
+        "ja": "仕事の後、一緒に鍋を食べに行きましょう！"
+      }
+    }
+  ]
+}

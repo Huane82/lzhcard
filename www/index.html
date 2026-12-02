@@ -17,6 +17,14 @@
     
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+        }
+    }
+    </script>
     <script>
     (function initLzhSafeAreaVars() {
         function updateSafeAreaVars() {
@@ -199,7 +207,7 @@
 
                 <!-- 🔒 訪客功能限制警示標籤 -->
                 <p class="text-[11px] text-amber-600 dark:text-amber-400 text-center font-bold pt-1">
-                    <i class="fa-solid fa-lock mr-1"></i><span data-i18n="welcomeGuestWarning">注意：訪客模式將封鎖「聊天室」與「商店下載/發布」功能</span>
+                    <i class="fa-solid fa-circle-info mr-1"></i><span data-i18n="welcomeGuestWarning">提示：訪客模式可免費下載商店免費字庫（僅存本機，刪除軟體即遺失）；聊天室、發布與付費字庫需登入帳號</span>
                 </p>
             </div>
 
@@ -376,7 +384,7 @@
                 <div class="min-w-0">
                     <h1 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight truncate">LZHCard</h1>
                     <div class="flex items-center space-x-1.5 min-w-0">
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.1</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.3</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden xs:inline" data-i18n="appSubtitle">小考背單字神器</span>
                     </div>
                 </div>
@@ -481,7 +489,7 @@
                 </button>
 
                 <div class="flex items-stretch gap-1.5 min-w-0">
-                    <button type="button" id="quickActionFloatingToggleBtn" onclick="if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.toggleTranslate==='function'){ window.LZHGlobalQuickBar.toggleTranslate(); } else if(typeof toggleMasterFloatingOverlay==='function'){ toggleMasterFloatingOverlay(); }" aria-pressed="true" class="flex-1 min-w-0 min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
+                    <button type="button" id="quickActionFloatingToggleBtn" onclick="if(typeof toggleMasterFloatingOverlay==='function'){ toggleMasterFloatingOverlay(); } else if(window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.toggleTranslate==='function'){ window.LZHGlobalQuickBar.toggleTranslate(); }" aria-pressed="true" class="flex-1 min-w-0 min-h-[48px] px-3 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-[#007AFF] transition shadow-2xs flex items-center justify-between gap-2 cursor-pointer group">
                         <span class="flex items-center gap-2 min-w-0">
                             <span id="quickFloatingIconWrap" class="w-8 h-8 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                                 <i class="fa-solid fa-language text-sm"></i>
@@ -2185,7 +2193,7 @@
                                         <i class="fa-brands fa-apple text-base"></i>
                                         <span data-i18n="btnLoginApple">使用 Apple 帳號登入</span>
                                     </button>
-                                    <button type="button" onclick="loginWithGoogle()" class="w-full py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-bold rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-xs cursor-pointer">
+                                    <button type="button" id="settingsGoogleLoginBtn" onclick="loginWithGoogle()" class="w-full py-2.5 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-bold rounded-xl text-xs transition flex items-center justify-center space-x-2 shadow-xs cursor-pointer">
                                         <i class="fa-brands fa-google text-red-500 text-sm"></i>
                                         <span data-i18n="btnLoginGoogle">使用 Google 帳號登入</span>
                                     </button>
@@ -2919,6 +2927,7 @@
     <script src="js/vocab-7000.js"></script>
     <script src="js/api-client.js"></script>
     <script src="js/learning-studio.js"></script>
+    <script src="js/guest-starter-handover.js"></script>
     <script src="js/firebase.js"></script>
     <script src="js/membership.js"></script>
     <script src="js/entitlements.js"></script>

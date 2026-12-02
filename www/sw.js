@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v15.1';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15.3';
 const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
 
 const APP_SHELL_ASSETS = [
@@ -12,7 +12,10 @@ const APP_SHELL_ASSETS = [
   '/images/icon-192.png',
   '/images/apple-touch-icon.png',
   '/data/morphology-extended.json',
-  '/data/dict-en-core.json'
+  '/data/dict-en-core.json',
+  '/data/starter-100-en.json',
+  '/data/starter-100-ja.json',
+  '/data/starter-100-zh.json'
 ];
 
 self.addEventListener('install', (event) => {

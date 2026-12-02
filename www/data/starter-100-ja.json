@@ -1,0 +1,1611 @@
+{
+  "version": "15.2",
+  "targetLang": "ja",
+  "deckNames": {
+    "zh-TW": "新手必背 100 日文 N5",
+    "en": "Starter 100 Japanese N5",
+    "ja": "初心者必須 100 日本語"
+  },
+  "entries": [
+    {
+      "word": "食べる",
+      "phonetic": "たべる",
+      "sentence": "毎朝パンを食べます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "吃",
+        "en": "to eat",
+        "ja": "口に入れて噛み、飲み込むこと"
+      },
+      "translation": {
+        "zh-TW": "我每天早上吃麵包。",
+        "en": "I eat bread every morning.",
+        "ja": "毎日朝にパンを口にします。"
+      }
+    },
+    {
+      "word": "飲む",
+      "phonetic": "のむ",
+      "sentence": "食後に温かいお茶を飲みます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "喝",
+        "en": "to drink",
+        "ja": "水や飲み物を口から体の中に入れること"
+      },
+      "translation": {
+        "zh-TW": "飯後會喝溫熱的茶。",
+        "en": "I drink warm tea after meals.",
+        "ja": "ご飯を食べたあと、温かいお茶をいただきます。"
+      }
+    },
+    {
+      "word": "見る",
+      "phonetic": "みる",
+      "sentence": "週末に友達と映画を見ます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "看、觀看",
+        "en": "to see, to watch",
+        "ja": "目を使って物事や映像を捉えること"
+      },
+      "translation": {
+        "zh-TW": "週末要和朋友一起看電影。",
+        "en": "I will watch a movie with my friend on the weekend.",
+        "ja": "土日に友人と映画館で映画を楽しみます。"
+      }
+    },
+    {
+      "word": "聞く",
+      "phonetic": "きく",
+      "sentence": "寝る前に静かな音楽を聞きます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "聽、詢問",
+        "en": "to listen, to ask",
+        "ja": "耳で音や声を捉えること、または尋ねること"
+      },
+      "translation": {
+        "zh-TW": "睡覺前我會聽安靜的音樂。",
+        "en": "I listen to quiet music before going to bed.",
+        "ja": "眠る前に落ち着いた音楽に耳を傾けます。"
+      }
+    },
+    {
+      "word": "話す",
+      "phonetic": "はなす",
+      "sentence": "日本語でゆっくり話してください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "說話、交談",
+        "en": "to speak, to talk",
+        "ja": "言葉を使って相手に思いや内容を伝えること"
+      },
+      "translation": {
+        "zh-TW": "請用日文慢慢說。",
+        "en": "Please speak slowly in Japanese.",
+        "ja": "日本語を使って、急がずに言ってください。"
+      }
+    },
+    {
+      "word": "読む",
+      "phonetic": "よむ",
+      "sentence": "図書館で日本の小説を読みます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "閱讀、唸",
+        "en": "to read",
+        "ja": "文字を見てその意味を理解すること"
+      },
+      "translation": {
+        "zh-TW": "我在圖書館讀日本小說。",
+        "en": "I read Japanese novels at the library.",
+        "ja": "図書館で日本の物語の本に目を通します。"
+      }
+    },
+    {
+      "word": "書く",
+      "phonetic": "かく",
+      "sentence": "ここに名前と住所を書いてください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "寫、書寫",
+        "en": "to write",
+        "ja": "ペンや鉛筆などで文字や絵を記すこと"
+      },
+      "translation": {
+        "zh-TW": "請在這裡寫上姓名與地址。",
+        "en": "Please write your name and address here.",
+        "ja": "この場所に、お名前と住んでいる所を記入してください。"
+      }
+    },
+    {
+      "word": "行く",
+      "phonetic": "いく",
+      "sentence": "来月、家族と京都へ行きます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "去、前往",
+        "en": "to go",
+        "ja": "今いる場所から別の場所へ移動すること"
+      },
+      "translation": {
+        "zh-TW": "下個月要和家人一起去京都。",
+        "en": "I am going to Kyoto with my family next month.",
+        "ja": "次の月に、家族みんなで京都へ出かけます。"
+      }
+    },
+    {
+      "word": "来る",
+      "phonetic": "くる",
+      "sentence": "午後三時に友達が家に来ます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "來、來到",
+        "en": "to come",
+        "ja": "相手のほうや話し手のいる場所へ近づいてくること"
+      },
+      "translation": {
+        "zh-TW": "朋友下午三點會來我家。",
+        "en": "My friend is coming to my house at 3:00 p.m.",
+        "ja": "昼の三時に友人が私の家を訪ねてきます。"
+      }
+    },
+    {
+      "word": "帰る",
+      "phonetic": "かえる",
+      "sentence": "仕事が終わったらすぐ家に帰ります。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "回家、回去",
+        "en": "to return home, to go back",
+        "ja": "自分の家や元の場所へ戻ること"
+      },
+      "translation": {
+        "zh-TW": "工作一結束我就馬上回家。",
+        "en": "I will go straight home as soon as work finishes.",
+        "ja": "仕事が済んだら、すぐに自宅へ戻ります。"
+      }
+    },
+    {
+      "word": "起きる",
+      "phonetic": "おきる",
+      "sentence": "毎朝六時に起きて散歩します。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "起床、發生",
+        "en": "to wake up, to get up",
+        "ja": "眠りから覚めて体を起こすこと、または出来事が生じること"
+      },
+      "translation": {
+        "zh-TW": "每天早上六點起床去散步。",
+        "en": "I wake up at six every morning and go for a walk.",
+        "ja": "毎日朝六時に目を覚まして、外を歩きます。"
+      }
+    },
+    {
+      "word": "寝る",
+      "phonetic": "ねる",
+      "sentence": "明日は早いので十時に寝ます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "睡覺、就寢",
+        "en": "to sleep, to go to bed",
+        "ja": "体を横にして眠りにつくこと"
+      },
+      "translation": {
+        "zh-TW": "因為明天要早起，所以十點就睡覺。",
+        "en": "Since I have an early start tomorrow, I am going to bed at ten.",
+        "ja": "明日は朝が早いので、夜十時に布団に入ります。"
+      }
+    },
+    {
+      "word": "買う",
+      "phonetic": "かう",
+      "sentence": "駅前のスーパーで果物を買いました。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "購買、買",
+        "en": "to buy",
+        "ja": "お金を払って品物を自分のものにすること"
+      },
+      "translation": {
+        "zh-TW": "我在車站前的超市買了水果。",
+        "en": "I bought fruit at the supermarket in front of the station.",
+        "ja": "駅の近くのスーパーマーケットで果物を購入しました。"
+      }
+    },
+    {
+      "word": "売る",
+      "phonetic": "うる",
+      "sentence": "この店では新鮮な魚を売っています。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "賣、販售",
+        "en": "to sell",
+        "ja": "お金を受け取って品物を人に渡すこと"
+      },
+      "translation": {
+        "zh-TW": "這家店有賣新鮮的魚。",
+        "en": "This shop sells fresh fish.",
+        "ja": "こちらのお店では新しい魚を販売しています。"
+      }
+    },
+    {
+      "word": "作る",
+      "phonetic": "つくる",
+      "sentence": "母が美味しい晩ご飯を作ってくれました。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "製作、做（料理）",
+        "en": "to make, to cook",
+        "ja": "材料を組み合わせて新しい物や料理を生み出すこと"
+      },
+      "translation": {
+        "zh-TW": "媽媽幫我做了美味的晚餐。",
+        "en": "My mother made a delicious dinner for me.",
+        "ja": "お母さんが美味しい夜ご飯を用意してくれました。"
+      }
+    },
+    {
+      "word": "使う",
+      "phonetic": "つかう",
+      "sentence": "辞書を使って新しい言葉を調べます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "使用、運用",
+        "en": "to use",
+        "ja": "道具や方法などを役立てて何かをすること"
+      },
+      "translation": {
+        "zh-TW": "我會使用字典來查詢新的單字。",
+        "en": "I use a dictionary to look up new words.",
+        "ja": "辞書を開いて、知らない言葉の意味を調べます。"
+      }
+    },
+    {
+      "word": "知る",
+      "phonetic": "しる",
+      "sentence": "駅への行き方を知っていますか。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "知道、認識",
+        "en": "to know",
+        "ja": "情報や事実、人のことなどを頭の中に持っていること"
+      },
+      "translation": {
+        "zh-TW": "你知道怎麼去車站嗎？",
+        "en": "Do you know how to get to the station?",
+        "ja": "駅までどうやって行くか、ご存じですか。"
+      }
+    },
+    {
+      "word": "分かる",
+      "phonetic": "わかる",
+      "sentence": "先生の説明はとても分かりやすかったです。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "明白、懂",
+        "en": "to understand",
+        "ja": "物事の意味や理由をはっきりと理解すること"
+      },
+      "translation": {
+        "zh-TW": "老師的講解非常容易懂。",
+        "en": "The teacher's explanation was very easy to understand.",
+        "ja": "先生のお話は、とても理解しやすかったです。"
+      }
+    },
+    {
+      "word": "待つ",
+      "phonetic": "まつ",
+      "sentence": "改札口の前で十分ぐらい待ちました。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "等待",
+        "en": "to wait",
+        "ja": "人や物が来るまで、その場で時間を過ごすこと"
+      },
+      "translation": {
+        "zh-TW": "我在剪票口前等了大約十分鐘。",
+        "en": "I waited in front of the ticket gate for about ten minutes.",
+        "ja": "駅の改札の前で、十分ほど相手が来るのを待っていました。"
+      }
+    },
+    {
+      "word": "持つ",
+      "phonetic": "もつ",
+      "sentence": "雨が降りそうなので傘を持っていきます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "拿、攜帶、擁有",
+        "en": "to hold, to carry, to have",
+        "ja": "手や体に何かを身につけて運ぶこと、または所有すること"
+      },
+      "translation": {
+        "zh-TW": "感覺快下雨了，所以我要帶傘出門。",
+        "en": "It looks like it's going to rain, so I will take an umbrella.",
+        "ja": "雨が降るかもしれないので、傘を手にして出かけます。"
+      }
+    },
+    {
+      "word": "取る",
+      "phonetic": "とる",
+      "sentence": "テーブルの上の塩を取ってください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "拿取、取得",
+        "en": "to take, to pass",
+        "ja": "手を伸ばして物を手にすること、または手に入れること"
+      },
+      "translation": {
+        "zh-TW": "請幫我拿桌上的鹽巴。",
+        "en": "Please pass me the salt on the table.",
+        "ja": "テーブルに置いてある塩を手にとって渡してください。"
+      }
+    },
+    {
+      "word": "入る",
+      "phonetic": "はいる",
+      "sentence": "どうぞ部屋に入ってください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "進入",
+        "en": "to enter",
+        "ja": "外から中へ移動すること"
+      },
+      "translation": {
+        "zh-TW": "請進房間裡面吧。",
+        "en": "Please come into the room.",
+        "ja": "遠慮なく、部屋の中へお上がりください。"
+      }
+    },
+    {
+      "word": "出る",
+      "phonetic": "でる",
+      "sentence": "朝八時に家を出ないと遅刻します。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "出去、離開、出現",
+        "en": "to leave, to go out",
+        "ja": "中から外へ移動すること、または出発すること"
+      },
+      "translation": {
+        "zh-TW": "早上八點不出門的話會遲到。",
+        "en": "If I don't leave home at 8:00 a.m., I will be late.",
+        "ja": "朝八時に家から出発しないと、時間に間に合いません。"
+      }
+    },
+    {
+      "word": "開ける",
+      "phonetic": "あける",
+      "sentence": "暑いので窓を少し開けましょう。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "打開",
+        "en": "to open",
+        "ja": "閉まっている戸や箱などを開いた状態にすること"
+      },
+      "translation": {
+        "zh-TW": "因為很熱，我們把窗戶打開一點吧。",
+        "en": "It's hot, so let's open the window a little.",
+        "ja": "部屋が暑いので、窓を少し広げて風を入れましょう。"
+      }
+    },
+    {
+      "word": "閉める",
+      "phonetic": "しめる",
+      "sentence": "出かける前に必ずドアを閉めてください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "關上",
+        "en": "to close, to shut",
+        "ja": "開いている戸や窓などを閉じた状態にすること"
+      },
+      "translation": {
+        "zh-TW": "出門前請務必把門關好。",
+        "en": "Please be sure to close the door before going out.",
+        "ja": "外出するときは、忘れずにドアを閉じてください。"
+      }
+    },
+    {
+      "word": "乗る",
+      "phonetic": "のる",
+      "sentence": "ここから電車に乗って会社へ行きます。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "搭乘、騎乘",
+        "en": "to ride, to get on",
+        "ja": "電車やバス、自転車などの乗り物の中に身をおくこと"
+      },
+      "translation": {
+        "zh-TW": "從這裡搭電車去公司。",
+        "en": "I take the train from here to go to my company.",
+        "ja": "ここから電車を利用して会社へ向かいます。"
+      }
+    },
+    {
+      "word": "降りる",
+      "phonetic": "おりる",
+      "sentence": "次の駅で降りてください。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "下車、下來",
+        "en": "to get off",
+        "ja": "乗り物から外へ出ること、または高い所から下へ移ること"
+      },
+      "translation": {
+        "zh-TW": "請在下一站下車。",
+        "en": "Please get off at the next station.",
+        "ja": "今度の駅で電車から外へ出てください。"
+      }
+    },
+    {
+      "word": "遊ぶ",
+      "phonetic": "あそぶ",
+      "sentence": "放課後に公園で友達と遊びました。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "玩耍、遊玩",
+        "en": "to play, to hang out",
+        "ja": "楽しいことをして気ままに時間を過ごすこと"
+      },
+      "translation": {
+        "zh-TW": "放學後我和朋友在公園玩。",
+        "en": "I played with my friends at the park after school.",
+        "ja": "授業が終わったあと、公園で友人と楽しく過ごしました。"
+      }
+    },
+    {
+      "word": "泳ぐ",
+      "phonetic": "およぐ",
+      "sentence": "夏休みは毎日プールで泳ぎたいです。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "游泳",
+        "en": "to swim",
+        "ja": "手足を動かして水の中を進むこと"
+      },
+      "translation": {
+        "zh-TW": "暑假想每天都在游泳池游泳。",
+        "en": "I want to swim in the pool every day during summer vacation.",
+        "ja": "夏の休みの間は、毎日プールに入って水の中を進みたいです。"
+      }
+    },
+    {
+      "word": "走る",
+      "phonetic": "はしる",
+      "sentence": "健康のために毎朝公園を走っています。",
+      "pos": { "zh-TW": "動詞", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "跑步、奔跑",
+        "en": "to run",
+        "ja": "両足を速く動かして前へ進むこと"
+      },
+      "translation": {
+        "zh-TW": "為了健康，我每天早上都在公園跑步。",
+        "en": "I run in the park every morning for my health.",
+        "ja": "元気な体を保つために、毎朝公園でランニングをしています。"
+      }
+    },
+    {
+      "word": "大きい",
+      "phonetic": "おおきい",
+      "sentence": "庭にとても大きい木があります。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "大的",
+        "en": "big, large",
+        "ja": "形や量、規模などが広いこと"
+      },
+      "translation": {
+        "zh-TW": "院子裡有一棵非常大的樹。",
+        "en": "There is a very big tree in the yard.",
+        "ja": "お庭に背が高くて立派な木が生えています。"
+      }
+    },
+    {
+      "word": "小さい",
+      "phonetic": "ちいさい",
+      "sentence": "この靴は私には少し小さいです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "小的",
+        "en": "small, little",
+        "ja": "形やサイズ、規模などが狭い・少ないこと"
+      },
+      "translation": {
+        "zh-TW": "這雙鞋子對我來說有點小。",
+        "en": "These shoes are a little small for me.",
+        "ja": "この靴は、私の足には少しきついサイズです。"
+      }
+    },
+    {
+      "word": "新しい",
+      "phonetic": "あたらしい",
+      "sentence": "先週、新しいパソコンを買いました。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "新的",
+        "en": "new",
+        "ja": "できてから時間が経っていない様子"
+      },
+      "translation": {
+        "zh-TW": "上週買了一台新的電腦。",
+        "en": "I bought a new computer last week.",
+        "ja": "前の週に、新品のパソコンを手に入れました。"
+      }
+    },
+    {
+      "word": "古い",
+      "phonetic": "ふるい",
+      "sentence": "この町には古いお寺がたくさんあります。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "舊的、古老的",
+        "en": "old",
+        "ja": "作られてから長い時間が経っている様子"
+      },
+      "translation": {
+        "zh-TW": "這個城鎮裡有很多古老的寺廟。",
+        "en": "There are many old temples in this town.",
+        "ja": "この街には昔からあるお寺が多く残っています。"
+      }
+    },
+    {
+      "word": "高い",
+      "phonetic": "たかい",
+      "sentence": "このレストランは美味しいですが、少し高いです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "高的、昂貴的",
+        "en": "high, tall, expensive",
+        "ja": "位置や程度が上であること、または値段が大きいこと"
+      },
+      "translation": {
+        "zh-TW": "這家餐廳雖然很好吃，但價錢有點貴。",
+        "en": "This restaurant is delicious, though a bit expensive.",
+        "ja": "こちらのお店は料理が美味しいけれど、値段が少し張ります。"
+      }
+    },
+    {
+      "word": "安い",
+      "phonetic": "やすい",
+      "sentence": "近くの商店街は野菜が安いです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "便宜的",
+        "en": "cheap, inexpensive",
+        "ja": "値段や費用が少ないこと"
+      },
+      "translation": {
+        "zh-TW": "附近的商店街蔬菜很便宜。",
+        "en": "Vegetables are cheap at the nearby shopping street.",
+        "ja": "家の近くの商店街では、野菜を手頃な値段で買えます。"
+      }
+    },
+    {
+      "word": "暑い",
+      "phonetic": "あつい",
+      "sentence": "今日の午後はとても暑いですね。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "炎熱的（天氣、氣溫）",
+        "en": "hot (weather)",
+        "ja": "気温が高く、体が温まりすぎて汗が出る様子"
+      },
+      "translation": {
+        "zh-TW": "今天下午真是熱呢。",
+        "en": "It is very hot this afternoon, isn't it?",
+        "ja": "今日の昼過ぎは気温がすごく高いですね。"
+      }
+    },
+    {
+      "word": "寒い",
+      "phonetic": "さむい",
+      "sentence": "冬は朝晩がとても寒くなります。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "寒冷的（天氣、氣溫）",
+        "en": "cold (weather)",
+        "ja": "気温が低く、体が冷えて震えるような様子"
+      },
+      "translation": {
+        "zh-TW": "冬天早晚會變得很冷。",
+        "en": "It gets very cold in the mornings and evenings in winter.",
+        "ja": "冬の季節は、朝と夜に空気がとても冷え込みます。"
+      }
+    },
+    {
+      "word": "暖かい",
+      "phonetic": "あたたかい",
+      "sentence": "春になって毎日暖かくなりました。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "溫暖的",
+        "en": "warm",
+        "ja": "ほどよく温もりがあって心地よい様子"
+      },
+      "translation": {
+        "zh-TW": "到了春天，每天都變得好溫暖。",
+        "en": "Now that spring has arrived, it has become warm every day.",
+        "ja": "春がやって来て、毎日過ごしやすい気温になりました。"
+      }
+    },
+    {
+      "word": "涼しい",
+      "phonetic": "すずしい",
+      "sentence": "夕方は風が吹いて涼しいです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "涼爽的",
+        "en": "cool, refreshing",
+        "ja": "ほどよく冷えていて気持ちがよい様子"
+      },
+      "translation": {
+        "zh-TW": "傍晚吹著微風很涼爽。",
+        "en": "It is cool in the evening with the breeze blowing.",
+        "ja": "夕方になると心地よい風が吹いて、暑さが和らぎます。"
+      }
+    },
+    {
+      "word": "美味しい",
+      "phonetic": "おいしい",
+      "sentence": "駅前のラーメン屋はとても美味しいです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "美味的、好吃的",
+        "en": "delicious, tasty",
+        "ja": "食べ物や飲み物の味がよくて満足できる様子"
+      },
+      "translation": {
+        "zh-TW": "車站前的拉麵店非常好吃。",
+        "en": "The ramen shop in front of the station is very delicious.",
+        "ja": "駅前にあるラーメン屋さんの味は最高です。"
+      }
+    },
+    {
+      "word": "忙しい",
+      "phonetic": "いそがしい",
+      "sentence": "今週は仕事が忙しくて休めません。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "忙碌的",
+        "en": "busy",
+        "ja": "することが多くて休む時間がない様子"
+      },
+      "translation": {
+        "zh-TW": "這週工作很忙，沒辦法休息。",
+        "en": "I am so busy with work this week that I cannot take a rest.",
+        "ja": "今週はやることが多くて、ゆっくり休む時間がありません。"
+      }
+    },
+    {
+      "word": "楽しい",
+      "phonetic": "たのしい",
+      "sentence": "みんなで行った旅行はとても楽しかったです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "愉快的、開心的",
+        "en": "fun, enjoyable",
+        "ja": "心が明るく満たされて喜ばしい気持ちになる様子"
+      },
+      "translation": {
+        "zh-TW": "大家一起去的旅行非常愉快。",
+        "en": "The trip we all went on together was really fun.",
+        "ja": "みんなと出かけた旅は、とてもいい思い出になりました。"
+      }
+    },
+    {
+      "word": "難しい",
+      "phonetic": "むずかしい",
+      "sentence": "漢字を覚えるのは少し難しいです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "困難的",
+        "en": "difficult, hard",
+        "ja": "簡単にできたり理解したりしにくい様子"
+      },
+      "translation": {
+        "zh-TW": "記住漢字有點困難。",
+        "en": "Memorizing kanji is a little difficult.",
+        "ja": "漢字を頭に入れるのは、少し大変だと感じます。"
+      }
+    },
+    {
+      "word": "易しい",
+      "phonetic": "やさしい",
+      "sentence": "今回のテストは思ったより易しかったです。",
+      "pos": { "zh-TW": "い形容詞", "en": "i-adj.", "ja": "い形容詞" },
+      "meaning": {
+        "zh-TW": "簡單的、容易的",
+        "en": "easy, simple",
+        "ja": "手間や苦労がなく簡単にできる様子"
+      },
+      "translation": {
+        "zh-TW": "這次的考試比想像中還要簡單。",
+        "en": "This test was easier than I expected.",
+        "ja": "今度の試験は、考えていたよりもずっと簡単でした。"
+      }
+    },
+    {
+      "word": "好き",
+      "phonetic": "すき",
+      "sentence": "私は日本の料理がとても好きです。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "喜歡的",
+        "en": "to like, fond of",
+        "ja": "心が惹かれ、よいと感じて大切に思う様子"
+      },
+      "translation": {
+        "zh-TW": "我非常喜歡日本料理。",
+        "en": "I really like Japanese food.",
+        "ja": "私は日本の食べ物が大のお気に入りです。"
+      }
+    },
+    {
+      "word": "嫌い",
+      "phonetic": "きらい",
+      "sentence": "子どものころはピーマンが嫌いでした。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "討厭的",
+        "en": "to dislike, to hate",
+        "ja": "気持ちに合わず、避けたいと感じる様子"
+      },
+      "translation": {
+        "zh-TW": "小時候我很討厭吃青椒。",
+        "en": "When I was a child, I disliked green peppers.",
+        "ja": "小さいころは、ピーマンを食べるのが苦手でした。"
+      }
+    },
+    {
+      "word": "上手",
+      "phonetic": "じょうず",
+      "sentence": "田中さんは料理がとても上手です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "擅長的、拿手的",
+        "en": "good at, skillful",
+        "ja": "物事を行う技術が優れていて巧みな様子"
+      },
+      "translation": {
+        "zh-TW": "田中先生非常擅長做菜。",
+        "en": "Mr. Tanaka is very good at cooking.",
+        "ja": "田中さんはご飯を作る腕前がすばらしいです。"
+      }
+    },
+    {
+      "word": "下手",
+      "phonetic": "へた",
+      "sentence": "私は絵を描くのが下手です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "不擅長的、笨拙的",
+        "en": "bad at, unskillful",
+        "ja": "物事を行う技術が未熟でうまくできない様子"
+      },
+      "translation": {
+        "zh-TW": "我很不擅長畫畫。",
+        "en": "I am bad at drawing pictures.",
+        "ja": "私は絵をうまく描くことができません。"
+      }
+    },
+    {
+      "word": "静か",
+      "phonetic": "しずか",
+      "sentence": "図書館の中はとても静かです。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "安靜的",
+        "en": "quiet, peaceful",
+        "ja": "音や動きが少なくて落ち着いている様子"
+      },
+      "translation": {
+        "zh-TW": "圖書館裡面非常安靜。",
+        "en": "It is very quiet inside the library.",
+        "ja": "図書館の中は物音がせず、とても落ち着いています。"
+      }
+    },
+    {
+      "word": "時間",
+      "phonetic": "じかん",
+      "sentence": "映画が始まるまでまだ時間があります。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "時間",
+        "en": "time",
+        "ja": "時のある点からある点までの長さや時刻"
+      },
+      "translation": {
+        "zh-TW": "離電影開始還有時間。",
+        "en": "There is still time before the movie starts.",
+        "ja": "映画の上映が始まるまで、まだ少し余裕があります。"
+      }
+    },
+    {
+      "word": "毎日",
+      "phonetic": "まいにち",
+      "sentence": "毎日少しずつ日本語を勉強しています。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "每天",
+        "en": "every day",
+        "ja": "一日も欠かさずすべての日"
+      },
+      "translation": {
+        "zh-TW": "我每天一點一點地學習日文。",
+        "en": "I study Japanese little by little every day.",
+        "ja": "一日ずつ休みなく、少しずつ日本語を学んでいます。"
+      }
+    },
+    {
+      "word": "今日",
+      "phonetic": "きょう",
+      "sentence": "今日はいい天気ですね。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "今天",
+        "en": "today",
+        "ja": "今まさに過ごしているこの日"
+      },
+      "translation": {
+        "zh-TW": "今天天氣真好呢。",
+        "en": "The weather is nice today, isn't it?",
+        "ja": "本日は空が晴れていて気持ちがいいですね。"
+      }
+    },
+    {
+      "word": "明日",
+      "phonetic": "あした",
+      "sentence": "明日の朝、東京へ出発します。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "明天",
+        "en": "tomorrow",
+        "ja": "今日のすぐ次に来る日"
+      },
+      "translation": {
+        "zh-TW": "明天早上我要出發去東京。",
+        "en": "I am departing for Tokyo tomorrow morning.",
+        "ja": "次の日の朝に、東京へ向けて旅立ちます。"
+      }
+    },
+    {
+      "word": "昨日",
+      "phonetic": "きのう",
+      "sentence": "昨日は雨が降ってとても寒かったです。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "昨天",
+        "en": "yesterday",
+        "ja": "今日のすぐ前の日"
+      },
+      "translation": {
+        "zh-TW": "昨天下了雨，變得非常冷。",
+        "en": "It rained yesterday and was very cold.",
+        "ja": "前の日は雨が降って、とても肌寒かったです。"
+      }
+    },
+    {
+      "word": "朝",
+      "phonetic": "あさ",
+      "sentence": "朝起きてすぐコーヒーを飲みます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "早上、早晨",
+        "en": "morning",
+        "ja": "太陽が昇ってから昼ごろまでの時間帯"
+      },
+      "translation": {
+        "zh-TW": "我早上起床後會馬上喝咖啡。",
+        "en": "I drink coffee right after waking up in the morning.",
+        "ja": "目を覚ましたら、すぐにコーヒーをいただきます。"
+      }
+    },
+    {
+      "word": "昼",
+      "phonetic": "ひる",
+      "sentence": "昼ご飯は会社の食堂で食べます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "中午、白天",
+        "en": "noon, daytime",
+        "ja": "正午の前後、または太陽が出ている明るい時間"
+      },
+      "translation": {
+        "zh-TW": "午餐都在公司的員工餐廳吃。",
+        "en": "I eat lunch at the company cafeteria.",
+        "ja": "お昼の食事は職場の食堂でとります。"
+      }
+    },
+    {
+      "word": "夜",
+      "phonetic": "よる",
+      "sentence": "夜遅くまでテレビを見ないでください。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "晚上、夜晚",
+        "en": "night, evening",
+        "ja": "太陽が沈んでから次の日の朝までの暗い時間"
+      },
+      "translation": {
+        "zh-TW": "請不要看電視看到半夜很晚。",
+        "en": "Please don't watch TV until late at night.",
+        "ja": "暗くなってから遅い時間まで、ずっとテレビを見るのは控えてください。"
+      }
+    },
+    {
+      "word": "家族",
+      "phonetic": "かぞく",
+      "sentence": "お正月は家族みんなで過ごします。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "家人、家庭",
+        "en": "family",
+        "ja": "夫婦や親子など、一緒に暮らしたり結びついたりしている親しい身内"
+      },
+      "translation": {
+        "zh-TW": "過年時會和全家人一起度過。",
+        "en": "I spend the New Year holidays together with my whole family.",
+        "ja": "新年のお休みは、親やきょうだいみんなで一緒に過ごします。"
+      }
+    },
+    {
+      "word": "友達",
+      "phonetic": "ともだち",
+      "sentence": "駅で友達と待ち合わせをしています。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "朋友",
+        "en": "friend",
+        "ja": "気が合って親しく付き合っている相手"
+      },
+      "translation": {
+        "zh-TW": "我正在車站和朋友會合。",
+        "en": "I am meeting up with a friend at the station.",
+        "ja": "駅で親しい友人と会う約束をしています。"
+      }
+    },
+    {
+      "word": "先生",
+      "phonetic": "せんせい",
+      "sentence": "分からないことがあったら先生に質問します。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "老師、醫生",
+        "en": "teacher, doctor",
+        "ja": "学校などで勉強や技術を教える人、また医師などへの敬称"
+      },
+      "translation": {
+        "zh-TW": "有不懂的地方就會向老師提問。",
+        "en": "If there is something I don't understand, I ask the teacher.",
+        "ja": "意味が分からないときは、教えてくれる方に質問をします。"
+      }
+    },
+    {
+      "word": "学生",
+      "phonetic": "がくせい",
+      "sentence": "私は日本語学校の学生です。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "學生",
+        "en": "student",
+        "ja": "学校に通って学問や知識を学んでいる人"
+      },
+      "translation": {
+        "zh-TW": "我是日語學校的學生。",
+        "en": "I am a student at a Japanese language school.",
+        "ja": "私は日本語を学ぶ学校に通っています。"
+      }
+    },
+    {
+      "word": "会社",
+      "phonetic": "かいしゃ",
+      "sentence": "父は毎日朝八時に会社へ行きます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "公司",
+        "en": "company, office",
+        "ja": "人々が集まって仕事や商売を行う組織や職場"
+      },
+      "translation": {
+        "zh-TW": "爸爸每天早上八點去公司上班。",
+        "en": "My father goes to his company at 8:00 a.m. every day.",
+        "ja": "お父さんは毎朝八時に職場へ出勤します。"
+      }
+    },
+    {
+      "word": "学校",
+      "phonetic": "がっこう",
+      "sentence": "家から学校まで歩いて十五分かかります。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "學校",
+        "en": "school",
+        "ja": "先生が生徒に勉強などを教える場所"
+      },
+      "translation": {
+        "zh-TW": "從家裡走到學校需要十五分鐘。",
+        "en": "It takes fifteen minutes to walk from home to school.",
+        "ja": "自宅から学び舎まで徒歩で十五分ほどかかります。"
+      }
+    },
+    {
+      "word": "駅",
+      "phonetic": "えき",
+      "sentence": "一番近い駅まで歩いて五分です。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "車站",
+        "en": "station",
+        "ja": "電車や汽車が止まって人が乗り降りする場所"
+      },
+      "translation": {
+        "zh-TW": "走路到最近的車站只要五分鐘。",
+        "en": "It is a five-minute walk to the nearest station.",
+        "ja": "ここから最も近い電車の乗り場まで歩いて五分です。"
+      }
+    },
+    {
+      "word": "電車",
+      "phonetic": "でんしゃ",
+      "sentence": "朝の電車はいつも混んでいます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "電車、火車",
+        "en": "train",
+        "ja": "電気の力で線路の上を走る乗り物"
+      },
+      "translation": {
+        "zh-TW": "早上的電車總是人很多。",
+        "en": "The morning trains are always crowded.",
+        "ja": "朝の通勤時間の列車は、毎回たくさんの人でいっぱいです。"
+      }
+    },
+    {
+      "word": "地下鉄",
+      "phonetic": "ちかてつ",
+      "sentence": "東京では地下鉄を使うと便利です。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "地下鐵、捷運",
+        "en": "subway, metro",
+        "ja": "地面の下のトンネルを通って走る電車"
+      },
+      "translation": {
+        "zh-TW": "在東京搭地下鐵非常方便。",
+        "en": "In Tokyo, it is convenient to use the subway.",
+        "ja": "東京の町を移動するときは、地下を走る電車に乗るととても便利です。"
+      }
+    },
+    {
+      "word": "車",
+      "phonetic": "くるま",
+      "sentence": "父の車で海までドライブしました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "汽車、車子",
+        "en": "car, automobile",
+        "ja": "タイヤがついていて道路を走る乗り物"
+      },
+      "translation": {
+        "zh-TW": "搭著爸爸的車去海邊兜風。",
+        "en": "We drove to the beach in my father's car.",
+        "ja": "お父さんが運転する自動車に乗って海辺まで出かけました。"
+      }
+    },
+    {
+      "word": "自転車",
+      "phonetic": "じてんしゃ",
+      "sentence": "駅まで自転車で行きます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "腳踏車、自行車",
+        "en": "bicycle",
+        "ja": "ペダルを足でこいで進む二輪の乗り物"
+      },
+      "translation": {
+        "zh-TW": "我騎腳踏車去車站。",
+        "en": "I go to the station by bicycle.",
+        "ja": "駅までペダルをこいで向かいます。"
+      }
+    },
+    {
+      "word": "飛行機",
+      "phonetic": "ひこうき",
+      "sentence": "台湾から日本まで飛行機で三時間ほどです。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "飛機",
+        "en": "airplane",
+        "ja": "翼があって空を飛んで移動する乗り物"
+      },
+      "translation": {
+        "zh-TW": "從台灣到日本搭飛機大約三小時。",
+        "en": "It takes about three hours by airplane from Taiwan to Japan.",
+        "ja": "台湾と日本の間は、空を飛ぶ乗り物で三時間ぐらいかかります。"
+      }
+    },
+    {
+      "word": "病院",
+      "phonetic": "びょういん",
+      "sentence": "熱があるのでこれから病院へ行きます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "醫院",
+        "en": "hospital",
+        "ja": "病気やけがを治すために医者が診察や治療を行う所"
+      },
+      "translation": {
+        "zh-TW": "因為發燒了，我現在要去醫院。",
+        "en": "I have a fever, so I am going to the hospital now.",
+        "ja": "熱が高いので、これからお医者さんに診てもらいに行きます。"
+      }
+    },
+    {
+      "word": "銀行",
+      "phonetic": "ぎんこう",
+      "sentence": "銀行は午後三時に閉まります。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "銀行",
+        "en": "bank",
+        "ja": "お金を預かったり貸したりする施設"
+      },
+      "translation": {
+        "zh-TW": "銀行下午三點關門。",
+        "en": "The bank closes at 3:00 p.m.",
+        "ja": "銀行の窓口は、午後の三時に閉まります。"
+      }
+    },
+    {
+      "word": "郵便局",
+      "phonetic": "ゆうびんきょく",
+      "sentence": "郵便局で切手を買って手紙を出しました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "郵局",
+        "en": "post office",
+        "ja": "手紙や荷物を送る手続きをする所"
+      },
+      "translation": {
+        "zh-TW": "我在郵局買了郵票並寄出了信。",
+        "en": "I bought stamps at the post office and mailed a letter.",
+        "ja": "郵便を扱う窓口で切手を購入し、手紙を送りました。"
+      }
+    },
+    {
+      "word": "図書館",
+      "phonetic": "としょかん",
+      "sentence": "週末は図書館で試験の勉強をします。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "圖書館",
+        "en": "library",
+        "ja": "たくさんの本が集められていて、誰でも読んだり借りたりできる建物"
+      },
+      "translation": {
+        "zh-TW": "週末會在圖書館準備考試。",
+        "en": "On weekends, I study for exams at the library.",
+        "ja": "土日は本がたくさんある静かな施設でテスト勉強をします。"
+      }
+    },
+    {
+      "word": "店",
+      "phonetic": "みせ",
+      "sentence": "この通りに可愛い雑貨の店ができました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "商店、店鋪",
+        "en": "shop, store",
+        "ja": "品物を売ったり食事を提供したりする場所"
+      },
+      "translation": {
+        "zh-TW": "這條街上開了一家可愛的雜貨店。",
+        "en": "A cute variety shop opened on this street.",
+        "ja": "この道沿いに、かわいい小物を売るショップが新しくオープンしました。"
+      }
+    },
+    {
+      "word": "部屋",
+      "phonetic": "へや",
+      "sentence": "自分の部屋をきれいに掃除しました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "房間",
+        "en": "room",
+        "ja": "家や建物の中で壁などによって区切られた空間"
+      },
+      "translation": {
+        "zh-TW": "我把自己的房間打掃得很乾淨。",
+        "en": "I cleaned my own room neatly.",
+        "ja": "自分専用の空間をすみずみまできれいに片付けました。"
+      }
+    },
+    {
+      "word": "机",
+      "phonetic": "つくえ",
+      "sentence": "机の上に辞書とノートが置いてあります。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "書桌、桌子",
+        "en": "desk",
+        "ja": "勉強や仕事をするために本や道具を置く家具"
+      },
+      "translation": {
+        "zh-TW": "書桌上放著字典和筆記本。",
+        "en": "A dictionary and a notebook are placed on the desk.",
+        "ja": "勉強用のテーブルの上に、辞書とノートが並べてあります。"
+      }
+    },
+    {
+      "word": "椅子",
+      "phonetic": "いす",
+      "sentence": "どうぞこちらの椅子にお掛けください。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "椅子",
+        "en": "chair",
+        "ja": "人が腰を下ろして座るための道具"
+      },
+      "translation": {
+        "zh-TW": "請坐這邊的椅子。",
+        "en": "Please have a seat on this chair.",
+        "ja": "よろしければ、こちらに腰をお掛けください。"
+      }
+    },
+    {
+      "word": "本",
+      "phonetic": "ほん",
+      "sentence": "この本はとても面白くて一気に読みました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "書、書本",
+        "en": "book",
+        "ja": "文字や絵が印刷された紙をとじたもの"
+      },
+      "translation": {
+        "zh-TW": "這本書非常有趣，我一口氣就讀完了。",
+        "en": "This book was so interesting that I read it all in one sitting.",
+        "ja": "この一冊の内容がすごく面白かったので、休まず最後まで読み終えました。"
+      }
+    },
+    {
+      "word": "傘",
+      "phonetic": "かさ",
+      "sentence": "電車の中に傘を忘れてしまいました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "雨傘、傘",
+        "en": "umbrella",
+        "ja": "雨や日差しを防ぐために広げて頭の上にかざす道具"
+      },
+      "translation": {
+        "zh-TW": "我不小心把雨傘忘在電車裡了。",
+        "en": "I accidentally left my umbrella on the train.",
+        "ja": "電車の車内に雨具を置き忘れてしまいました。"
+      }
+    },
+    {
+      "word": "時計",
+      "phonetic": "とけい",
+      "sentence": "誕生日に兄から新しい時計をもらいました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "時鐘、手錶",
+        "en": "clock, watch",
+        "ja": "今の時刻や経った時間を測って知らせる機械"
+      },
+      "translation": {
+        "zh-TW": "生日時從哥哥那裡收到了一支新手錶。",
+        "en": "I received a new watch from my older brother on my birthday.",
+        "ja": "誕生日に、お兄さんから時刻を知るためのプレゼントをもらいました。"
+      }
+    },
+    {
+      "word": "電話",
+      "phonetic": "でんわ",
+      "sentence": "後で母に電話をかけます。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "電話",
+        "en": "telephone, phone call",
+        "ja": "遠くにいる人と声を届けて話し合う仕組みや道具"
+      },
+      "translation": {
+        "zh-TW": "待會兒我要打電話給媽媽。",
+        "en": "I will call my mother later.",
+        "ja": "あとでお母さんに声を届けて話します。"
+      }
+    },
+    {
+      "word": "写真",
+      "phonetic": "しゃしん",
+      "sentence": "旅行の記念にみんなで写真を撮りました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "照片",
+        "en": "photograph, photo",
+        "ja": "カメラを使って景色や人の姿をそのまま写し取ったもの"
+      },
+      "translation": {
+        "zh-TW": "為了紀念這趟旅行，大家一起拍了照片。",
+        "en": "We all took a photo to commemorate the trip.",
+        "ja": "旅の思い出を残すために、みんなでカメラに向かって写りました。"
+      }
+    },
+    {
+      "word": "手紙",
+      "phonetic": "てがみ",
+      "sentence": "祖母に長い手紙を書きました。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "信、信件",
+        "en": "letter",
+        "ja": "自分の思いや用件を紙に書いて相手に送るもの"
+      },
+      "translation": {
+        "zh-TW": "我寫了一封長信給奶奶。",
+        "en": "I wrote a long letter to my grandmother.",
+        "ja": "おばあちゃんに宛てて、長いお便りを書きました。"
+      }
+    },
+    {
+      "word": "音楽",
+      "phonetic": "おんがく",
+      "sentence": "勉強しながら音楽を聞くのが好きです。",
+      "pos": { "zh-TW": "名詞", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "音樂",
+        "en": "music",
+        "ja": "声や楽器の音を使ってリズムやメロディで表現するもの"
+      },
+      "translation": {
+        "zh-TW": "我喜歡一邊唸書一邊聽音樂。",
+        "en": "I like listening to music while studying.",
+        "ja": "勉強をしながら、好きな曲やメロディを聞くのが好きです。"
+      }
+    },
+    {
+      "word": "とても",
+      "phonetic": "とても",
+      "sentence": "今日のケーキはとても甘くて美味しいです。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "非常、很",
+        "en": "very, extremely",
+        "ja": "程度が普通よりもずっと大きい様子"
+      },
+      "translation": {
+        "zh-TW": "今天的蛋糕非常甜美可口。",
+        "en": "Today's cake is very sweet and delicious.",
+        "ja": "今日のケーキはすごく甘くて、本当に美味しいです。"
+      }
+    },
+    {
+      "word": "少し",
+      "phonetic": "すこし",
+      "sentence": "日本語が少しだけ話せます。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "一點點、稍微",
+        "en": "a little, a bit",
+        "ja": "数や量、程度などがわずかな様子"
+      },
+      "translation": {
+        "zh-TW": "我會說一點點日文。",
+        "en": "I can speak a little bit of Japanese.",
+        "ja": "日本語をほんのわずかですが話すことができます。"
+      }
+    },
+    {
+      "word": "たくさん",
+      "phonetic": "たくさん",
+      "sentence": "冷蔵庫の中に野菜がたくさんあります。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "很多、大量",
+        "en": "a lot, many, much",
+        "ja": "数や量が非常に多い様子"
+      },
+      "translation": {
+        "zh-TW": "冰箱裡面有很多蔬菜。",
+        "en": "There are a lot of vegetables in the refrigerator.",
+        "ja": "冷蔵庫の中に野菜がいっぱい入っています。"
+      }
+    },
+    {
+      "word": "いつも",
+      "phonetic": "いつも",
+      "sentence": "いつも助けてくれてありがとうございます。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "總是、平常",
+        "en": "always, usually",
+        "ja": "どんなときでも変わらず同じように行われる様子"
+      },
+      "translation": {
+        "zh-TW": "謝謝你總是幫忙我。",
+        "en": "Thank you for always helping me out.",
+        "ja": "毎回変わらず力を貸してくださり、感謝しています。"
+      }
+    },
+    {
+      "word": "もう",
+      "phonetic": "もう",
+      "sentence": "宿題はもう終わりましたか。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "已經、快要、再",
+        "en": "already, soon, more",
+        "ja": "その状態がすでに完了していること、または時間の経過を表す言葉"
+      },
+      "translation": {
+        "zh-TW": "作業已經寫完了嗎？",
+        "en": "Have you finished your homework already?",
+        "ja": "学校の課題は、すでにやり終えましたか。"
+      }
+    },
+    {
+      "word": "まだ",
+      "phonetic": "まだ",
+      "sentence": "まだ昼ご飯を食べていません。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "還、尚未",
+        "en": "still, not yet",
+        "ja": "ある状態が続いていたり、まだ終わっていなかったりする様子"
+      },
+      "translation": {
+        "zh-TW": "我還沒吃午餐。",
+        "en": "I haven't eaten lunch yet.",
+        "ja": "お昼ご飯は、今のところ口にしていません。"
+      }
+    },
+    {
+      "word": "ゆっくり",
+      "phonetic": "ゆっくり",
+      "sentence": "週末は家でゆっくり休みたいです。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "慢慢地、悠閒地、好好地",
+        "en": "slowly, leisurely",
+        "ja": "急がずに時間をかけて落ち着いて行動する様子"
+      },
+      "translation": {
+        "zh-TW": "週末想在家裡好好休息。",
+        "en": "I want to relax and rest at home on the weekend.",
+        "ja": "休みの日は家で急がずのんびり体を休めたいです。"
+      }
+    },
+    {
+      "word": "すぐ",
+      "phonetic": "すぐ",
+      "sentence": "今すぐそちらへ向かいます。",
+      "pos": { "zh-TW": "副詞", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "馬上、立刻",
+        "en": "immediately, right away",
+        "ja": "時間を置かずにただちに起こる様子"
+      },
+      "translation": {
+        "zh-TW": "我現在馬上過去那邊。",
+        "en": "I will head over there right away.",
+        "ja": "時間を空けず、ただちにそちらへ行きます。"
+      }
+    },
+    {
+      "word": "大丈夫",
+      "phonetic": "だいじょうぶ",
+      "sentence": "雨が降っていますが、傘があるので大丈夫です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "沒問題、不要緊",
+        "en": "all right, okay, safe",
+        "ja": "危険や心配がなく安心できる様子"
+      },
+      "translation": {
+        "zh-TW": "雖然正在下雨，不過我有帶傘所以沒問題。",
+        "en": "It is raining, but I have an umbrella so I'm fine.",
+        "ja": "雨が降っていても傘を持っていますから、心配いりません。"
+      }
+    },
+    {
+      "word": "元気",
+      "phonetic": "げんき",
+      "sentence": "お久しぶりです。お元気ですか。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "有精神、健康",
+        "en": "healthy, energetic, fine",
+        "ja": "心や体が健康でいきいきとしている様子"
+      },
+      "translation": {
+        "zh-TW": "好久不見，您最近好嗎？",
+        "en": "Long time no see. How have you been?",
+        "ja": "お会いするのは久しぶりですね。体調はよくお過ごしですか。"
+      }
+    },
+    {
+      "word": "便利",
+      "phonetic": "べんり",
+      "sentence": "このアプリは毎日の生活にとても便利です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "方便的、便利的",
+        "en": "convenient, handy",
+        "ja": "使いやすくて役に立つ様子"
+      },
+      "translation": {
+        "zh-TW": "這個應用程式對日常生活非常方便。",
+        "en": "This app is very convenient for daily life.",
+        "ja": "このアプリは普段の暮らしの中でとても使いやすくて役立ちます。"
+      }
+    },
+    {
+      "word": "綺麗",
+      "phonetic": "きれい",
+      "sentence": "公園の桜がとても綺麗ですね。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "漂亮的、乾淨的",
+        "en": "beautiful, clean",
+        "ja": "見た目が美しい様子、または汚れがなく清潔な様子"
+      },
+      "translation": {
+        "zh-TW": "公園裡的櫻花非常漂亮呢。",
+        "en": "The cherry blossoms in the park are so beautiful.",
+        "ja": "公園に咲いている桜の花がとても美しいですね。"
+      }
+    },
+    {
+      "word": "有名",
+      "phonetic": "ゆうめい",
+      "sentence": "この町は温泉でとても有名です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "有名的、著名的",
+        "en": "famous",
+        "ja": "世の中の多くの人に名前や良さがよく知られている様子"
+      },
+      "translation": {
+        "zh-TW": "這個城鎮以溫泉聞名。",
+        "en": "This town is very famous for its hot springs.",
+        "ja": "この街は温泉があることで多くの人に広く知られています。"
+      }
+    },
+    {
+      "word": "暇",
+      "phonetic": "ひま",
+      "sentence": "日曜日が暇なら一緒に映画を見ませんか。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "有空的、空閒的",
+        "en": "free (time), not busy",
+        "ja": "仕事や用事がなくて時間に余裕がある様子"
+      },
+      "translation": {
+        "zh-TW": "星期天如果有空的話，要不要一起看電影？",
+        "en": "If you are free on Sunday, would you like to watch a movie together?",
+        "ja": "日曜日に予定が空いていたら、一緒に映画を見に行きませんか。"
+      }
+    },
+    {
+      "word": "大切",
+      "phonetic": "たいせつ",
+      "sentence": "家族との時間はとても大切です。",
+      "pos": { "zh-TW": "な形容詞", "en": "na-adj.", "ja": "な形容詞" },
+      "meaning": {
+        "zh-TW": "重要的、珍貴的",
+        "en": "important, precious",
+        "ja": "かけがえがなく、大事に扱うべき様子"
+      },
+      "translation": {
+        "zh-TW": "和家人相處的時光非常重要。",
+        "en": "Time spent with family is very precious.",
+        "ja": "家族と過ごすひとときは、何よりも大事にすべきものです。"
+      }
+    }
+  ]
+}

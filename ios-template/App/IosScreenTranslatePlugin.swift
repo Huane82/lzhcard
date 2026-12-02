@@ -9,6 +9,7 @@ import CoreVideo
 import Darwin
 import Network
 import SwiftUI
+import UserNotifications
 #if canImport(Translation)
 import Translation
 #endif
@@ -33,7 +34,12 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         CAPPluginMethod(name: "startPipSubtitle", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopPipSubtitle", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updatePipText", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "syncEcosystemSnapshot", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "syncEcosystemSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "syncCompanionProgress", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "startCompanionLiveActivity", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopCompanionLiveActivity", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scheduleCompanionNotifications", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "drainPendingCompanionPokes", returnType: CAPPluginReturnPromise)
     ]
 
     private let loopbackHost = "127.0.0.1"
@@ -108,6 +114,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
     private var localBroadcastDarwinRegistered = false
     private var pauseDarwinRegistered = false
     private var saveSubtitleDarwinRegistered = false
+    private var companionPokedDarwinRegistered = false
 
     private var runtimeConfig: [String: Any] = [
         "engine": "apple_offline",
@@ -166,6 +173,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
             ) { [weak self] _ in
                 self?.consumePendingShortcutCommandIfNeeded()
                 self?.drainPendingSaveCardsIfNeeded()
+                self?.drainPendingCompanionPokesIfNeeded()
                 self?.startLoopbackServerIfNeeded()
             }
         }
@@ -448,6 +456,23 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
                 .deliverImmediately
             )
         }
+        if !companionPokedDarwinRegistered {
+            companionPokedDarwinRegistered = true
+            CFNotificationCenterAddObserver(
+                center,
+                observer,
+                { _, observerPtr, _, _, _ in
+                    guard let observerPtr = observerPtr else { return }
+                    let plugin = Unmanaged<IosScreenTranslatePlugin>.fromOpaque(observerPtr).takeUnretainedValue()
+                    DispatchQueue.main.async {
+                        plugin.drainPendingCompanionPokesIfNeeded()
+                    }
+                },
+                LzhSharedEcosystemStore.darwinCompanionPoked,
+                nil,
+                .deliverImmediately
+            )
+        }
     }
 
     private func unregisterEcosystemDarwinObservers() {
@@ -460,6 +485,17 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         if saveSubtitleDarwinRegistered {
             saveSubtitleDarwinRegistered = false
             CFNotificationCenterRemoveObserver(center, observer, CFNotificationName(LzhSharedEcosystemStore.darwinSaveSubtitleRequested), nil)
+        }
+        if companionPokedDarwinRegistered {
+            companionPokedDarwinRegistered = false
+            CFNotificationCenterRemoveObserver(center, observer, CFNotificationName(LzhSharedEcosystemStore.darwinCompanionPoked), nil)
+        }
+    }
+
+    private func drainPendingCompanionPokesIfNeeded() {
+        let pokes = LzhSharedEcosystemStore.drainPendingCompanionPokes()
+        if pokes > 0 {
+            notifyListeners("companionPoked", data: ["pokes": pokes])
         }
     }
 
@@ -1646,6 +1682,195 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         call.resolve(["synced": true])
     }
 
+    @objc func syncCompanionProgress(_ call: CAPPluginCall) {
+        let characterId = (call.getString("characterId") ?? "kohaku").trimmingCharacters(in: .whitespacesAndNewlines)
+        let companionName = (call.getString("companionName") ?? "小狐").trimmingCharacters(in: .whitespacesAndNewlines)
+        let mode = (call.getString("mode") ?? "partner").trimmingCharacters(in: .whitespacesAndNewlines)
+        let affectionPoints = max(0, call.getInt("affectionPoints") ?? 0)
+        let affectionLevel = max(1, call.getInt("affectionLevel") ?? ((affectionPoints / 100) + 1))
+        let isAngry = call.getBool("isAngry") ?? false
+        let todayReviews = max(0, call.getInt("todayReviews") ?? 0)
+        let targetReviews = max(1, call.getInt("targetReviews") ?? 20)
+        let streakDays = max(0, call.getInt("streakDays") ?? 0)
+        let dueCount = max(0, call.getInt("dueCount") ?? 0)
+        let totalWords = max(0, call.getInt("totalWords") ?? 0)
+        let featuredWord = (call.getString("featuredWord") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let featuredMeaning = (call.getString("featuredMeaning") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let greeting = (call.getString("greeting") ?? "準備好一起背單字了嗎？").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lang = (call.getString("lang") ?? "zh-TW").trimmingCharacters(in: .whitespacesAndNewlines)
+
+        var hasAvatar = false
+        if let rawB64 = call.getString("avatarBase64"), !rawB64.isEmpty {
+            let cleanedB64: String
+            if let commaRange = rawB64.range(of: ",") {
+                cleanedB64 = String(rawB64[commaRange.upperBound...])
+            } else {
+                cleanedB64 = rawB64
+            }
+            if let imgData = Data(base64Encoded: cleanedB64, options: .ignoreUnknownCharacters),
+               !imgData.isEmpty {
+                hasAvatar = LzhSharedEcosystemStore.saveCompanionAvatarData(imgData)
+            }
+        }
+        if !hasAvatar, let existingUrl = LzhSharedEcosystemStore.companionAvatarFileUrl() {
+            hasAvatar = FileManager.default.fileExists(atPath: existingUrl.path)
+        }
+
+        let snap = LzhSharedEcosystemStore.CompanionSnapshot(
+            characterId: characterId.isEmpty ? "kohaku" : characterId,
+            companionName: companionName.isEmpty ? "小狐" : companionName,
+            mode: mode.isEmpty ? "partner" : mode,
+            affectionPoints: affectionPoints,
+            affectionLevel: affectionLevel,
+            isAngry: isAngry,
+            todayReviews: todayReviews,
+            targetReviews: targetReviews,
+            streakDays: streakDays,
+            dueCount: dueCount,
+            totalWords: totalWords,
+            featuredWord: featuredWord,
+            featuredMeaning: featuredMeaning,
+            greeting: greeting.isEmpty ? "準備好一起背單字了嗎？" : greeting,
+            lang: lang.isEmpty ? "zh-TW" : lang,
+            hasAvatar: hasAvatar,
+            updatedAt: Date().timeIntervalSince1970
+        )
+        LzhSharedEcosystemStore.saveCompanionSnapshot(snap)
+
+        if call.getInt("totalWords") != nil || call.getInt("dueCount") != nil {
+            let studySnap = LzhSharedEcosystemStore.StudySnapshot(
+                dueCount: dueCount,
+                streakDays: streakDays,
+                totalWords: totalWords,
+                featuredWord: featuredWord,
+                featuredMeaning: featuredMeaning,
+                updatedAt: snap.updatedAt
+            )
+            LzhSharedEcosystemStore.saveSnapshot(studySnap)
+        }
+
+        #if canImport(ActivityKit)
+        if #available(iOS 16.1, *) {
+            LzhCompanionLiveActivityCoordinator.shared.updateIfRunning(snapshot: snap)
+        }
+        #endif
+
+        #if canImport(WidgetKit)
+        if #available(iOS 14.0, *) {
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        #endif
+
+        call.resolve([
+            "synced": true,
+            "hasAvatar": hasAvatar,
+            "updatedAt": snap.updatedAt
+        ])
+    }
+
+    @objc func startCompanionLiveActivity(_ call: CAPPluginCall) {
+        let existing = LzhSharedEcosystemStore.loadCompanionSnapshot()
+        let snap = LzhSharedEcosystemStore.CompanionSnapshot(
+            characterId: call.getString("characterId") ?? existing.characterId,
+            companionName: call.getString("companionName") ?? existing.companionName,
+            mode: call.getString("mode") ?? existing.mode,
+            affectionPoints: call.getInt("affectionPoints") ?? existing.affectionPoints,
+            affectionLevel: call.getInt("affectionLevel") ?? existing.affectionLevel,
+            isAngry: call.getBool("isAngry") ?? existing.isAngry,
+            todayReviews: call.getInt("todayReviews") ?? existing.todayReviews,
+            targetReviews: max(1, call.getInt("targetReviews") ?? existing.targetReviews),
+            streakDays: call.getInt("streakDays") ?? existing.streakDays,
+            dueCount: call.getInt("dueCount") ?? existing.dueCount,
+            totalWords: call.getInt("totalWords") ?? existing.totalWords,
+            featuredWord: call.getString("featuredWord") ?? existing.featuredWord,
+            featuredMeaning: call.getString("featuredMeaning") ?? existing.featuredMeaning,
+            greeting: call.getString("greeting") ?? existing.greeting,
+            lang: call.getString("lang") ?? existing.lang,
+            hasAvatar: existing.hasAvatar,
+            updatedAt: Date().timeIntervalSince1970
+        )
+        LzhSharedEcosystemStore.saveCompanionSnapshot(snap)
+
+        #if canImport(ActivityKit)
+        if #available(iOS 16.1, *) {
+            let started = LzhCompanionLiveActivityCoordinator.shared.startOrUpdate(snapshot: snap)
+            call.resolve(["active": started])
+            return
+        }
+        #endif
+        call.resolve(["active": false, "reason": "unsupported_ios_version"])
+    }
+
+    @objc func stopCompanionLiveActivity(_ call: CAPPluginCall) {
+        #if canImport(ActivityKit)
+        if #available(iOS 16.1, *) {
+            LzhCompanionLiveActivityCoordinator.shared.endAll()
+        }
+        #endif
+        call.resolve(["active": false])
+    }
+
+    @objc func scheduleCompanionNotifications(_ call: CAPPluginCall) {
+        let enabled = call.getBool("enabled") ?? true
+        let hour = min(23, max(0, call.getInt("hour") ?? 20))
+        let minute = min(59, max(0, call.getInt("minute") ?? 0))
+        let companionName = (call.getString("companionName") ?? "小狐").trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = (call.getString("title") ?? "\(companionName)提醒你背單字囉！").trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = (call.getString("body") ?? "今天的單字目標還沒完成，回來刷幾張維持連勝吧！").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lateTitle = (call.getString("lateTitle") ?? "\(companionName)有點生氣囉 💢").trimmingCharacters(in: .whitespacesAndNewlines)
+        let lateBody = (call.getString("lateBody") ?? "快過午夜了！趕快回來完成每日目標保護連勝吧～").trimmingCharacters(in: .whitespacesAndNewlines)
+        let goalDone = call.getBool("goalDone") ?? false
+
+        let center = UNUserNotificationCenter.current()
+        let ids = ["lzh_companion_daily_main", "lzh_companion_daily_late"]
+        center.removePendingNotificationRequests(withIdentifiers: ids)
+
+        if !enabled {
+            call.resolve(["scheduled": false, "enabled": false])
+            return
+        }
+
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            guard granted else {
+                call.resolve(["scheduled": false, "granted": false])
+                return
+            }
+
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            content.sound = .default
+
+            var mainDate = DateComponents()
+            mainDate.hour = hour
+            mainDate.minute = minute
+            let mainTrigger = UNCalendarNotificationTrigger(dateMatching: mainDate, repeats: true)
+            let mainReq = UNNotificationRequest(identifier: "lzh_companion_daily_main", content: content, trigger: mainTrigger)
+            center.add(mainReq, withCompletionHandler: nil)
+
+            if !goalDone {
+                let lateContent = UNMutableNotificationContent()
+                lateContent.title = lateTitle
+                lateContent.body = lateBody
+                lateContent.sound = .default
+
+                var lateDate = DateComponents()
+                lateDate.hour = min(22, max(hour + 1, 22))
+                lateDate.minute = 30
+                let lateTrigger = UNCalendarNotificationTrigger(dateMatching: lateDate, repeats: false)
+                let lateReq = UNNotificationRequest(identifier: "lzh_companion_daily_late", content: lateContent, trigger: lateTrigger)
+                center.add(lateReq, withCompletionHandler: nil)
+            }
+
+            call.resolve(["scheduled": true, "granted": true, "hour": hour, "minute": minute])
+        }
+    }
+
+    @objc func drainPendingCompanionPokes(_ call: CAPPluginCall) {
+        let pokes = LzhSharedEcosystemStore.drainPendingCompanionPokes()
+        call.resolve(["pokes": pokes])
+    }
+
     private func setupAudioSessionAndKeepAlive() {
         do {
             let session = AVAudioSession.sharedInstance()
@@ -2550,6 +2775,91 @@ private final class LzhLiveActivityCoordinator {
         )
         Task {
             for act in Activity<LzhTranslateActivityAttributes>.activities {
+                await act.end(using: finalState, dismissalPolicy: .immediate)
+            }
+            currentActivity = nil
+        }
+    }
+}
+
+@available(iOS 16.1, *)
+private final class LzhCompanionLiveActivityCoordinator {
+    static let shared = LzhCompanionLiveActivityCoordinator()
+    private var currentActivity: Activity<LzhCompanionActivityAttributes>?
+
+    private init() {}
+
+    private func makeState(from snap: LzhSharedEcosystemStore.CompanionSnapshot) -> LzhCompanionActivityAttributes.ContentState {
+        LzhCompanionActivityAttributes.ContentState(
+            companionName: snap.companionName,
+            mode: snap.mode,
+            isAngry: snap.isAngry,
+            affectionLevel: snap.affectionLevel,
+            todayReviews: snap.todayReviews,
+            targetReviews: max(1, snap.targetReviews),
+            streakDays: snap.streakDays,
+            dueCount: snap.dueCount,
+            greeting: snap.greeting,
+            lang: snap.lang,
+            updatedAt: snap.updatedAt
+        )
+    }
+
+    @discardableResult
+    func startOrUpdate(snapshot snap: LzhSharedEcosystemStore.CompanionSnapshot) -> Bool {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return false }
+        let state = makeState(from: snap)
+
+        if let act = currentActivity ?? Activity<LzhCompanionActivityAttributes>.activities.first {
+            currentActivity = act
+            Task {
+                await act.update(using: state)
+            }
+            return true
+        }
+
+        do {
+            let attrs = LzhCompanionActivityAttributes(characterId: snap.characterId)
+            currentActivity = try Activity<LzhCompanionActivityAttributes>.request(
+                attributes: attrs,
+                contentState: state,
+                pushType: nil
+            )
+            return currentActivity != nil
+        } catch {
+            currentActivity = nil
+            return false
+        }
+    }
+
+    func updateIfRunning(snapshot snap: LzhSharedEcosystemStore.CompanionSnapshot) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        let activities = Activity<LzhCompanionActivityAttributes>.activities
+        guard !activities.isEmpty else { return }
+        let state = makeState(from: snap)
+        Task {
+            for act in activities {
+                await act.update(using: state)
+            }
+        }
+    }
+
+    func endAll() {
+        let finalState = LzhCompanionActivityAttributes.ContentState(
+            companionName: "LZHCard",
+            mode: "partner",
+            isAngry: false,
+            affectionLevel: 1,
+            todayReviews: 0,
+            targetReviews: 20,
+            streakDays: 0,
+            dueCount: 0,
+            greeting: "伴侶動態島已關閉",
+            lang: "zh-TW",
+            updatedAt: Date().timeIntervalSince1970
+        )
+        Task {
+            for act in Activity<LzhCompanionActivityAttributes>.activities {
                 await act.end(using: finalState, dismissalPolicy: .immediate)
             }
             currentActivity = nil

@@ -274,6 +274,9 @@ async function skipOnboardingSetup() {
         saveStorage();
     }
     if (typeof closeModal === 'function') closeModal('onboardingSetupModal');
+    if (window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.ensureStarter100ForCurrentScope === 'function') {
+        await window.LZHStarterAndHandover.ensureStarter100ForCurrentScope({ forceRefreshUntouched: true, silent: true }).catch(() => {});
+    }
     if (!hasSeenOnboardingTour()) {
         if (typeof OnboardingTour !== 'undefined' && typeof OnboardingTour.start === 'function') {
             OnboardingTour.start();
@@ -290,8 +293,8 @@ async function saveOnboardingSetupAndContinue() {
     const nativeLang = document.getElementById('obNativeLang')?.value || 'zh-TW';
     const targetLang = document.getElementById('obTargetLang')?.value || 'en';
     const cardMode = document.getElementById('obCardDisplayMode')?.value || 'target_front';
-    const sentencePos = document.getElementById('obSentencePos')?.value || 'back';
-    const autoAudioVal = document.getElementById('obAutoPlayAudio')?.value || 'false';
+    const sentencePos = document.getElementById('obSentencePos')?.value || 'front';
+    const autoAudioVal = document.getElementById('obAutoPlayAudio')?.value || 'true';
     const showFrontBool = sentencePos === 'front';
     const autoAudioBool = autoAudioVal === 'true';
 
@@ -328,6 +331,9 @@ async function saveOnboardingSetupAndContinue() {
     }
 
     if (typeof closeModal === 'function') closeModal('onboardingSetupModal');
+    if (window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.ensureStarter100ForCurrentScope === 'function') {
+        await window.LZHStarterAndHandover.ensureStarter100ForCurrentScope({ forceRefreshUntouched: true, silent: true }).catch(() => {});
+    }
     if (!hasSeenOnboardingTour()) {
         if (typeof OnboardingTour !== 'undefined' && typeof OnboardingTour.start === 'function') {
             OnboardingTour.start();

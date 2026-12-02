@@ -45,7 +45,63 @@ function Find-LatestApk {
     return $null
 }
 
+function Expand-IosZipIfPresent {
+    $zipCandidates = @(
+        "D:\lzhcard-ios-ipa.zip",
+        (Join-Path $env:USERPROFILE "Downloads\lzhcard-ios-ipa.zip")
+    )
+    $zipPath = $null
+    foreach ($zp in $zipCandidates) {
+        if (Test-Path $zp) {
+            $zipPath = $zp
+            break
+        }
+    }
+    if (-not $zipPath) { return $false }
+
+    $targetDir = "D:\lzhcard-ios-ipa"
+    Write-Host "`n[*] 偵測到壓縮檔：$zipPath，正在自動解壓縮至 $targetDir ..." -ForegroundColor Cyan
+    try {
+        if (-not (Test-Path $targetDir)) {
+            New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+        }
+        # 先清理舊的 .ipa 避免與新版混淆
+        Get-ChildItem $targetDir -Filter "*.ipa" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+
+        $oldProgress = $ProgressPreference
+        $ProgressPreference = 'SilentlyContinue'
+        try {
+            Expand-Archive -Path $zipPath -DestinationPath $targetDir -Force
+        } finally {
+            $ProgressPreference = $oldProgress
+        }
+
+        # 驗證解壓後確實找到有效的 .ipa 檔案
+        $extractedIpa = Get-ChildItem $targetDir -Filter "*.ipa" -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if ($extractedIpa -and $extractedIpa.Length -gt 10240) {
+            Write-Host "[OK] 已成功解壓並找到 IPA：$($extractedIpa.FullName)" -ForegroundColor Green
+            try {
+                Remove-Item -Path $zipPath -Force
+                Write-Host "[OK] 已自動刪除原壓縮檔：$zipPath（保持磁碟整潔）" -ForegroundColor Green
+            } catch {
+                Write-Host "[提示] 解壓成功，但原壓縮檔正被其他程式鎖定，稍後可手動刪除：$zipPath" -ForegroundColor Yellow
+            }
+            return $true
+        } else {
+            Write-Host "[警告] 已解壓縮，但在壓縮檔內找不到有效的 .ipa 檔案，已保留原壓縮檔：$zipPath" -ForegroundColor Yellow
+            return $false
+        }
+    } catch {
+        Write-Host "[錯誤] 自動解壓縮 $zipPath 失敗：$($_.Exception.Message)" -ForegroundColor Red
+        Write-Host "    原壓縮檔已安全保留，未刪除。" -ForegroundColor Yellow
+        return $false
+    }
+}
+
 function Find-LatestIpa {
+    # 每次尋找 IPA 前，先檢查是否有新下載的 D:\lzhcard-ios-ipa.zip 並自動解壓
+    Expand-IosZipIfPresent | Out-Null
+
     $ipaDir = "D:\lzhcard-ios-ipa"
     if (Test-Path $ipaDir) {
         $f = Get-ChildItem $ipaDir -Filter "*.ipa" -Recurse -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -104,7 +160,7 @@ function Install-IosWithSideloadly {
     $sl = Find-Sideloadly
     $ipa = Find-LatestIpa
     if (-not $ipa) {
-        Write-Host "[!] 找不到 .ipa 檔案（預設搜尋 D:\lzhcard-ios-ipa\*.ipa）。" -ForegroundColor Yellow
+        Write-Host "[!] 找不到 .ipa 檔案（已自動檢查 D:\lzhcard-ios-ipa.zip 與 D:\lzhcard-ios-ipa\*.ipa）。" -ForegroundColor Yellow
         return
     }
     Write-Host "`n[OK] 找到最新 iOS IPA：$ipa" -ForegroundColor Green
@@ -114,7 +170,6 @@ function Install-IosWithSideloadly {
         return
     }
     Write-Host "[*] 正在啟動 Sideloadly 並自動載入 IPA（接上 iPhone / iPad 後點 Start 即可安裝）..." -ForegroundColor Cyan
-    # 先把 IPA 路徑複製到剪貼簿，同時嘗試直接帶參數開啟 Sideloadly
     Set-Clipboard -Value $ipa
     Start-Process -FilePath $sl -ArgumentList "`"$ipa`""
     Start-Process explorer.exe "/select,`"$ipa`""
@@ -124,11 +179,14 @@ function Install-IosWithSideloadly {
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  LZHCard 一鍵安裝到手機 / 平板工具 (Android & iOS)" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
+if (Test-Path "D:\lzhcard-ios-ipa.zip") {
+    Write-Host "  📦 已偵測到 D:\lzhcard-ios-ipa.zip（選 [3] 或 [4] 將自動解壓並清理原壓縮檔）" -ForegroundColor Green
+}
 Write-Host ""
 Write-Host "  [1] 重新打包最新版 Android APK 並自動安裝到已連接的手機／平板" -ForegroundColor White
 Write-Host "  [2] 直接安裝現有 Android APK（免重新編譯，速度最快）" -ForegroundColor White
-Write-Host "  [3] 使用 Sideloadly 安裝最新 iOS IPA 到已連接的 iPhone／iPad" -ForegroundColor White
-Write-Host "  [4] 同時安裝 Android（免重編）＋ 開啟 iOS Sideloadly" -ForegroundColor White
+Write-Host "  [3] 自動解壓 D:\lzhcard-ios-ipa.zip 並用 Sideloadly 安裝至 iPhone／iPad" -ForegroundColor White
+Write-Host "  [4] 同時安裝 Android（免重編）＋ 自動解壓並開啟 iOS Sideloadly" -ForegroundColor White
 Write-Host ""
 $choice = Read-Host "請輸入選項 (1 / 2 / 3 / 4，預設 1)"
 if ([string]::IsNullOrWhiteSpace($choice)) { $choice = "1" }

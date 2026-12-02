@@ -2939,7 +2939,8 @@ function updateFloatingMasterSwitchUI() {
 
     if (toggleText) {
         toggleText.removeAttribute('data-i18n');
-        toggleText.textContent = '全域翻譯';
+        const langNow = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
+        toggleText.textContent = langNow.startsWith('ja') ? '全体翻訳' : (langNow.startsWith('en') ? 'Translate' : '全域翻譯');
     }
 
     if (btn) {
@@ -3104,25 +3105,61 @@ function bindIosKeyboardInputScrollGuard() {
     });
 }
 
-function syncIosEcosystemSnapshot() {
+let _lzhIosEcoSyncTimer = null;
+
+function computeIosStudyMetrics() {
+    const list = Array.isArray(window.wordList) ? window.wordList : [];
+    const now = Date.now();
+    const dueCards = list.filter((w) => w && (!w.state || w.state === 'new' || (Number(w.nextReview) || 0) <= now));
+    const reviewDueOnly = list.filter((w) => w && w.state && w.state !== 'new' && (Number(w.nextReview) || 0) <= now);
+    const dueCount = reviewDueOnly.length > 0 ? reviewDueOnly.length : dueCards.length;
+    const gami = (window.LZHGamification && typeof window.LZHGamification.getState === 'function')
+        ? window.LZHGamification.getState()
+        : null;
+    const streakDays = Math.max(
+        0,
+        Number(window.userData?.progression?.streakDays) || 0,
+        Number(gami?.streakDays) || 0
+    );
+    const featured = reviewDueOnly[0] || dueCards[0] || list[0] || null;
+    return {
+        dueCount,
+        streakDays,
+        totalWords: list.length,
+        featuredWord: featured ? String(featured.word || '').trim() : '',
+        featuredMeaning: featured ? String(featured.meaning || '').trim() : ''
+    };
+}
+
+function syncIosEcosystemSnapshot(options = {}) {
     if (!isIosClientDevice()) return;
-    try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.IosScreenTranslate;
-        if (!plugin || typeof plugin.syncEcosystemSnapshot !== 'function') return;
-        const list = Array.isArray(window.wordList) ? window.wordList : [];
-        const now = Date.now();
-        const dueCards = list.filter((w) => w && (!w.state || w.state === 'new' || (w.nextReview || 0) <= now));
-        const dueCount = list.filter((w) => w && w.state && w.state !== 'new' && (w.nextReview || 0) <= now).length;
-        const streakDays = Math.max(0, Number(window.userData?.progression?.streakDays) || 0);
-        const featured = dueCards[0] || list[0] || null;
-        plugin.syncEcosystemSnapshot({
-            dueCount,
-            streakDays,
-            totalWords: list.length,
-            featuredWord: featured ? String(featured.word || '').trim() : '',
-            featuredMeaning: featured ? String(featured.meaning || '').trim() : ''
-        }).catch(() => {});
-    } catch (e) {}
+    const immediate = Boolean(options && options.immediate);
+    const doSync = () => {
+        try {
+            const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.IosScreenTranslate;
+            const metrics = computeIosStudyMetrics();
+            if (plugin && typeof plugin.syncEcosystemSnapshot === 'function') {
+                plugin.syncEcosystemSnapshot(metrics).catch(() => {});
+            }
+            if (window.LZHCompanion && typeof window.LZHCompanion.syncToIosEcosystem === 'function') {
+                window.LZHCompanion.syncToIosEcosystem(metrics);
+            }
+        } catch (e) {}
+    };
+
+    if (immediate) {
+        if (_lzhIosEcoSyncTimer) {
+            clearTimeout(_lzhIosEcoSyncTimer);
+            _lzhIosEcoSyncTimer = null;
+        }
+        doSync();
+        return;
+    }
+    if (_lzhIosEcoSyncTimer) clearTimeout(_lzhIosEcoSyncTimer);
+    _lzhIosEcoSyncTimer = setTimeout(() => {
+        _lzhIosEcoSyncTimer = null;
+        doSync();
+    }, 280);
 }
 
 function handleLzhDeepLinkUrl(rawUrl) {
@@ -3144,7 +3181,29 @@ function handleLzhDeepLinkUrl(rawUrl) {
         return true;
     }
     if (action === 'toggle-ball') {
-        handleHomeFloatingTranslateBtn();
+        if (window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.toggleTranslate === 'function') {
+            window.LZHGlobalQuickBar.toggleTranslate();
+        } else {
+            handleHomeFloatingTranslateBtn();
+        }
+        return true;
+    }
+    if (action === 'companion' || action === 'poke') {
+        if (window.LZHCompanion && typeof window.LZHCompanion.open === 'function') {
+            window.LZHCompanion.open();
+        }
+        return true;
+    }
+    if (action === 'dialogue') {
+        if (window.LZHDialogueMode && typeof window.LZHDialogueMode.open === 'function') {
+            window.LZHDialogueMode.open();
+        }
+        return true;
+    }
+    if (action === 'world3d') {
+        if (window.LZHWorld3D && typeof window.LZHWorld3D.open === 'function') {
+            window.LZHWorld3D.open();
+        }
         return true;
     }
     if (action === 'subtitle-start') {
@@ -3179,7 +3238,21 @@ if (typeof window !== 'undefined') {
     bindIosKeyboardInputScrollGuard();
     window.addEventListener('online', updateOfflineBannerUI);
     window.addEventListener('offline', updateOfflineBannerUI);
-    window.addEventListener('lzh:state-updated', syncIosEcosystemSnapshot);
+    window.addEventListener('lzh:state-updated', () => syncIosEcosystemSnapshot());
+    window.addEventListener('lzh:storage-saved', () => syncIosEcosystemSnapshot());
+    window.addEventListener('lzh:gamification-updated', () => syncIosEcosystemSnapshot());
+    window.addEventListener('lzh:companion-updated', () => syncIosEcosystemSnapshot());
+    window.addEventListener('lzh:language-changed', () => syncIosEcosystemSnapshot());
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            syncIosEcosystemSnapshot({ immediate: true });
+        } else if (document.visibilityState === 'visible') {
+            syncIosEcosystemSnapshot();
+            if (window.LZHCompanion && typeof window.LZHCompanion.drainIosWidgetPokes === 'function') {
+                window.LZHCompanion.drainIosWidgetPokes();
+            }
+        }
+    });
 
     const bindCapAppDeepLinks = () => {
         try {
@@ -3188,6 +3261,16 @@ if (typeof window !== 'undefined') {
                 window._lzhCapDeepLinkBound = true;
                 capApp.addListener('appUrlOpen', (ev) => {
                     if (ev && ev.url) handleLzhDeepLinkUrl(ev.url);
+                });
+                capApp.addListener('appStateChange', (ev) => {
+                    if (ev && ev.isActive === false) {
+                        syncIosEcosystemSnapshot({ immediate: true });
+                    } else if (ev && ev.isActive === true) {
+                        syncIosEcosystemSnapshot();
+                        if (window.LZHCompanion && typeof window.LZHCompanion.drainIosWidgetPokes === 'function') {
+                            window.LZHCompanion.drainIosWidgetPokes();
+                        }
+                    }
                 });
             }
         } catch (e) {}

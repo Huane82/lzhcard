@@ -8,6 +8,8 @@ public enum LzhSharedEcosystemStore {
     public static let darwinShortcutCommand = "com.lzhcard.app.shortcut.command" as CFString
     public static let darwinPauseToggled = "com.lzhcard.app.subtitle.pause.toggled" as CFString
     public static let darwinSaveSubtitleRequested = "com.lzhcard.app.subtitle.save.requested" as CFString
+    public static let darwinCompanionUpdated = "com.lzhcard.app.companion.updated" as CFString
+    public static let darwinCompanionPoked = "com.lzhcard.app.companion.poked" as CFString
 
     private static let kPendingActionKey = "lzh_pending_shortcut_action"
     private static let kPendingActionTsKey = "lzh_pending_shortcut_ts"
@@ -21,6 +23,8 @@ public enum LzhSharedEcosystemStore {
     private static let kSnapshotFeaturedMeaningKey = "lzh_eco_featured_meaning"
     private static let kSnapshotUpdatedAtKey = "lzh_eco_updated_at"
     private static let kPendingSaveCardsKey = "lzh_pending_save_subtitle_cards_v1"
+    private static let kCompanionSnapshotKey = "lzh_v15_companion_snapshot_json"
+    private static let kPendingCompanionPokesKey = "lzh_v15_pending_companion_pokes"
 
     public struct StudySnapshot: Codable, Equatable {
         public var dueCount: Int
@@ -56,6 +60,93 @@ public enum LzhSharedEcosystemStore {
             self.sourceText = sourceText
             self.translatedText = translatedText
             self.createdAt = createdAt
+        }
+    }
+
+    public struct CompanionSnapshot: Codable, Equatable {
+        public var characterId: String
+        public var companionName: String
+        public var mode: String
+        public var affectionPoints: Int
+        public var affectionLevel: Int
+        public var isAngry: Bool
+        public var todayReviews: Int
+        public var targetReviews: Int
+        public var streakDays: Int
+        public var dueCount: Int
+        public var totalWords: Int
+        public var featuredWord: String
+        public var featuredMeaning: String
+        public var greeting: String
+        public var lang: String
+        public var hasAvatar: Bool
+        public var updatedAt: TimeInterval
+
+        public init(
+            characterId: String = "kohaku",
+            companionName: String = "小狐",
+            mode: String = "partner",
+            affectionPoints: Int = 0,
+            affectionLevel: Int = 1,
+            isAngry: Bool = false,
+            todayReviews: Int = 0,
+            targetReviews: Int = 20,
+            streakDays: Int = 1,
+            dueCount: Int = 0,
+            totalWords: Int = 0,
+            featuredWord: String = "",
+            featuredMeaning: String = "",
+            greeting: String = "準備好一起背單字了嗎？",
+            lang: String = "zh-TW",
+            hasAvatar: Bool = false,
+            updatedAt: TimeInterval = Date().timeIntervalSince1970
+        ) {
+            self.characterId = characterId
+            self.companionName = companionName
+            self.mode = mode
+            self.affectionPoints = affectionPoints
+            self.affectionLevel = affectionLevel
+            self.isAngry = isAngry
+            self.todayReviews = todayReviews
+            self.targetReviews = targetReviews
+            self.streakDays = streakDays
+            self.dueCount = dueCount
+            self.totalWords = totalWords
+            self.featuredWord = featuredWord
+            self.featuredMeaning = featuredMeaning
+            self.greeting = greeting
+            self.lang = lang
+            self.hasAvatar = hasAvatar
+            self.updatedAt = updatedAt
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case characterId, companionName, mode, affectionPoints, affectionLevel
+            case isAngry, todayReviews, targetReviews, streakDays, dueCount
+            case totalWords, featuredWord, featuredMeaning, greeting, lang
+            case hasAvatar, updatedAt
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            self.characterId = try c.decodeIfPresent(String.self, forKey: .characterId) ?? "kohaku"
+            self.companionName = try c.decodeIfPresent(String.self, forKey: .companionName) ?? "小狐"
+            self.mode = try c.decodeIfPresent(String.self, forKey: .mode) ?? "partner"
+            let decodedPoints = try c.decodeIfPresent(Int.self, forKey: .affectionPoints) ?? 0
+            self.affectionPoints = decodedPoints
+            self.affectionLevel = try c.decodeIfPresent(Int.self, forKey: .affectionLevel) ?? max(1, (decodedPoints / 100) + 1)
+            self.isAngry = try c.decodeIfPresent(Bool.self, forKey: .isAngry) ?? false
+            self.todayReviews = try c.decodeIfPresent(Int.self, forKey: .todayReviews) ?? 0
+            self.targetReviews = try c.decodeIfPresent(Int.self, forKey: .targetReviews) ?? 20
+            self.streakDays = try c.decodeIfPresent(Int.self, forKey: .streakDays) ?? 1
+            self.dueCount = try c.decodeIfPresent(Int.self, forKey: .dueCount) ?? 0
+            self.totalWords = try c.decodeIfPresent(Int.self, forKey: .totalWords) ?? 0
+            self.featuredWord = try c.decodeIfPresent(String.self, forKey: .featuredWord) ?? ""
+            self.featuredMeaning = try c.decodeIfPresent(String.self, forKey: .featuredMeaning) ?? ""
+            self.greeting = try c.decodeIfPresent(String.self, forKey: .greeting) ?? "準備好一起背單字了嗎？"
+            self.lang = try c.decodeIfPresent(String.self, forKey: .lang) ?? "zh-TW"
+            self.hasAvatar = try c.decodeIfPresent(Bool.self, forKey: .hasAvatar) ?? false
+            self.updatedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? Date().timeIntervalSince1970
         }
     }
 
@@ -125,6 +216,27 @@ public enum LzhSharedEcosystemStore {
     private static func ecosystemSnapshotFileUrl() -> URL? {
         guard let dir = resolveSharedContainerCachesDirectory() else { return nil }
         return dir.appendingPathComponent("lzh_ecosystem_snapshot.json")
+    }
+
+    private static func companionSnapshotFileUrl() -> URL? {
+        guard let dir = resolveSharedContainerCachesDirectory() else { return nil }
+        return dir.appendingPathComponent("lzh_companion_snapshot.json")
+    }
+
+    public static func companionAvatarFileUrl() -> URL? {
+        guard let dir = resolveSharedContainerCachesDirectory() else { return nil }
+        return dir.appendingPathComponent("lzh_companion_avatar.png")
+    }
+
+    @discardableResult
+    public static func saveCompanionAvatarData(_ data: Data) -> Bool {
+        guard !data.isEmpty, let url = companionAvatarFileUrl() else { return false }
+        do {
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     public static func saveSnapshot(_ snapshot: StudySnapshot) {
@@ -275,48 +387,24 @@ public enum LzhSharedEcosystemStore {
         return result
     }
 
-    private static let kCompanionSnapshotKey = "lzh_v15_companion_snapshot_json"
-
-    public struct CompanionSnapshot: Codable, Equatable {
-        public var companionName: String
-        public var mode: String
-        public var isAngry: Bool
-        public var todayReviews: Int
-        public var targetReviews: Int
-        public var streakDays: Int
-        public var greeting: String
-        public var updatedAt: TimeInterval
-
-        public init(
-            companionName: String = "小狐",
-            mode: String = "partner",
-            isAngry: Bool = false,
-            todayReviews: Int = 0,
-            targetReviews: Int = 20,
-            streakDays: Int = 1,
-            greeting: String = "準備好一起背單字了嗎？",
-            updatedAt: TimeInterval = Date().timeIntervalSince1970
-        ) {
-            self.companionName = companionName
-            self.mode = mode
-            self.isAngry = isAngry
-            self.todayReviews = todayReviews
-            self.targetReviews = targetReviews
-            self.streakDays = streakDays
-            self.greeting = greeting
-            self.updatedAt = updatedAt
-        }
-    }
-
     public static func saveCompanionSnapshot(_ snapshot: CompanionSnapshot) {
         guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        if let fileUrl = companionSnapshotFileUrl() {
+            try? data.write(to: fileUrl, options: .atomic)
+        }
         for ud in resolveUserDefaultsTargets() {
             ud.set(data, forKey: kCompanionSnapshotKey)
             ud.synchronize()
         }
+        postDarwinNotification(darwinCompanionUpdated)
     }
 
     public static func loadCompanionSnapshot() -> CompanionSnapshot {
+        if let fileUrl = companionSnapshotFileUrl(),
+           let data = try? Data(contentsOf: fileUrl),
+           let decoded = try? JSONDecoder().decode(CompanionSnapshot.self, from: data) {
+            return decoded
+        }
         for ud in resolveUserDefaultsTargets() {
             if let data = ud.data(forKey: kCompanionSnapshotKey),
                let decoded = try? JSONDecoder().decode(CompanionSnapshot.self, from: data) {
@@ -324,6 +412,63 @@ public enum LzhSharedEcosystemStore {
             }
         }
         return CompanionSnapshot()
+    }
+
+    @discardableResult
+    public static func recordWidgetCompanionPoke() -> CompanionSnapshot {
+        var snap = loadCompanionSnapshot()
+        snap.affectionPoints = min(9999, snap.affectionPoints + 2)
+        snap.affectionLevel = max(1, (snap.affectionPoints / 100) + 1)
+        snap.updatedAt = Date().timeIntervalSince1970
+
+        let langLower = snap.lang.lowercased()
+        let replies: [String]
+        if langLower.hasPrefix("en") {
+            replies = [
+                "Hehe~ Don't just pat me, let's finish a few cards!",
+                "Yay! Affection +2 💕 Ready for a quick review?",
+                "Wait—did you study today before patting my head?"
+            ]
+        } else if langLower.hasPrefix("ja") {
+            replies = [
+                "えへへ〜撫でるだけじゃなくて単語もやろう？",
+                "好感度+2💕 さあ、少しだけ復習しよう！",
+                "こらっ、今日のノルマは終わったの〜？"
+            ]
+        } else {
+            replies = [
+                "嘿嘿～不要光摸頭啦，快跟我一起刷幾張單字卡！",
+                "好感度 +2 💕 今天也要保持連勝喔！",
+                "喂～今天的單字背完了嗎？還有心情偷戳我～"
+            ]
+        }
+        let idx = abs(Int(snap.updatedAt)) % replies.count
+        snap.greeting = replies[idx]
+        saveCompanionSnapshot(snap)
+
+        let prevPokes = primaryUserDefaults().integer(forKey: kPendingCompanionPokesKey)
+        let nextPokes = min(99, prevPokes + 1)
+        for ud in resolveUserDefaultsTargets() {
+            ud.set(nextPokes, forKey: kPendingCompanionPokesKey)
+            ud.synchronize()
+        }
+        postDarwinNotification(darwinCompanionPoked)
+        return snap
+    }
+
+    public static func drainPendingCompanionPokes() -> Int {
+        var total = 0
+        for ud in resolveUserDefaultsTargets() {
+            let n = ud.integer(forKey: kPendingCompanionPokesKey)
+            if n > total {
+                total = n
+            }
+            if n > 0 {
+                ud.removeObject(forKey: kPendingCompanionPokesKey)
+                ud.synchronize()
+            }
+        }
+        return total
     }
 
     public static func dispatchShortcutAction(_ action: String) {

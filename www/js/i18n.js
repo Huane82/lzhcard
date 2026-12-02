@@ -401,7 +401,11 @@ const I18N_DICTIONARY = {
         tosItem5Desc: "凡標示 ✨ AI 之功能（如單字解析、分析診斷、圖片批匯與自訂查字）皆經由加密雲端通道處理並依方案扣減對應額度；選用「自訂語言」時示範皆以英文為主，如需特定語種長期客製更新維護，請聯繫開發者（tomlin980415@gmail.com）支付固定月費。",
         tosCheckLabel: "我已閱讀並完全同意上述服務條款、班級資料與 AI 隱私聲明",
         btnGuestContinue: "以訪客身份繼續使用",
-        welcomeGuestWarning: "注意：訪客模式將封鎖「聊天室」與「商店下載/發布」功能",
+        welcomeGuestWarning: "提示：訪客模式可免費下載商店免費字庫（僅存本機，刪除軟體即遺失）；聊天室、發布與付費字庫需登入帳號",
+        storeGuestFreeBanner: "訪客模式可免費下載 0 金幣字庫至本機（僅存於此裝置，刪除軟體即遺失）；登入帳號可雲端備份、購買付費字庫與發布作品。",
+        btnLoginShort: "登入帳號",
+        toastStorePaidLoginRequired: "付費字庫需登入帳號才可購買並保存於雲端！",
+        toastStoreGuestImportSuccess: "成功下載免費字庫「{title}」（共 {count} 字）至本機！訪客資料僅存於此裝置，刪除軟體將遺失；登入帳號即可雲端備份。",
 
         // 聊天室與社群獨有 i18n
         chatDrawerTitle: "交流聊天室",
@@ -1585,7 +1589,11 @@ const I18N_DICTIONARY = {
         tosItem5Desc: "Features marked ✨ AI process data securely via our cloud relay and deduct plan quotas. Custom Language demos default to English; contact tomlin980415@gmail.com for dedicated monthly language maintenance.",
         tosCheckLabel: "I agree to the Terms of Service, Classroom Visibility & AI Privacy Policy",
         btnGuestContinue: "Continue as Guest",
-        welcomeGuestWarning: "Note: Guest mode restricts 'Community Chat' and 'Store Download/Publish' features",
+        welcomeGuestWarning: "Note: Guests can download free store decks locally (lost if uninstalled). Sign in for Chat, Publishing, and Paid Decks.",
+        storeGuestFreeBanner: "Guest mode lets you download free (0-coin) decks locally (lost if uninstalled). Sign in to sync to the cloud, publish, or buy paid decks.",
+        btnLoginShort: "Sign In",
+        toastStorePaidLoginRequired: "Please sign in to purchase paid decks and save them to the cloud.",
+        toastStoreGuestImportSuccess: "Downloaded free deck \"{title}\" ({count} words) locally! Guest data is kept only on this device and lost if uninstalled; sign in for cloud backup.",
 
         chatDrawerTitle: "Community Chat",
         badgeAdmin: "Admin",
@@ -2760,7 +2768,11 @@ const I18N_DICTIONARY = {
         tosItem5Desc: "✨ AI 表示機能は暗号化通信でクラウド処理され対応枠を消費します。カスタム言語のデモは英語基準となり、特定言語の継続メンテナンスは開発者（tomlin980415@gmail.com）へ月額契約をご相談ください。",
         tosCheckLabel: "上記の利用規約・クラス可視性・AI プライバシーポリシーに同意します",
         btnGuestContinue: "ゲストとして継続",
-        welcomeGuestWarning: "注意：ゲストモードでは「チャット」と「ストアのダウンロード/公開」機能が制限されます",
+        welcomeGuestWarning: "ご注意：ゲストでも無料単語帳を端末に保存できます（アプリ削除で消失）。チャット・公開・有料単語帳はログインが必要です",
+        storeGuestFreeBanner: "ゲストモードでは無料（0コイン）の単語帳を端末に保存できます（アプリ削除で消失）。ログインするとクラウド同期・公開・有料購入が可能です。",
+        btnLoginShort: "ログイン",
+        toastStorePaidLoginRequired: "有料単語帳の購入とクラウド保存にはログインが必要です。",
+        toastStoreGuestImportSuccess: "無料単語帳「{title}」（{count}語）を端末に保存しました！ゲストデータは削除で消えます。ログインするとクラウド保存できます。",
 
         chatDrawerTitle: "コミュニティチャット",
         badgeAdmin: "管理者",
@@ -3685,6 +3697,17 @@ function applyLanguageUI() {
         if (secProfile && !secProfile.classList.contains('hidden')) {
             renderProfileSection();
         }
+    }
+
+    // v15.2：語系切換後立即同步重繪商店（含訪客橫幅）與全域快捷翻譯條
+    if (typeof renderStore === 'function') {
+        try { renderStore({ skipFetch: true }); } catch (e) {}
+    }
+    if (typeof window !== 'undefined' && window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.refresh === 'function') {
+        try { window.LZHGlobalQuickBar.refresh(); } catch (e) {}
+    }
+    if (typeof window !== 'undefined') {
+        try { window.dispatchEvent(new CustomEvent('lzh:language-changed')); } catch (e) {}
     }
 
 }

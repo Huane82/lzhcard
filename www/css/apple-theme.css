@@ -124,6 +124,12 @@ nav.fixed.bottom-0 {
   border-radius: 12px;
 }
 
+.dark input[type="checkbox"],
+.dark input[type="radio"] {
+  color-scheme: dark;
+  accent-color: var(--apple-accent);
+}
+
 /* 亮色卡片清爽邊框與細陰影 */
 #sec-home > div button.rounded-2xl,
 #sec-home > div .rounded-2xl,
@@ -305,7 +311,7 @@ nav.fixed.bottom-0 {
 }
 
 /* ==========================================================================
-   5. 極簡全域翻譯＋快速拍照收入字庫控制條（#4 取代複雜的 App 內懸浮視窗）
+   5. 可拖曳、可貼邊收合之 App 內點詞翻譯極簡懸浮球 (v15.3 AssistiveTouch 風格)
    ========================================================================== */
 
 /* 在一般 App / 網頁模式隱藏舊版複雜懸浮球與頁內多頁籤懸浮視窗（電腦桌寵殼層例外） */
@@ -315,39 +321,120 @@ html:not([data-widget-mode="desktop"]) #floatingTranslatorBall {
 
 #lzhQuickGlobalBar {
   position: fixed;
-  right: 14px;
-  bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 78px);
-  z-index: 48;
+  z-index: 52;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px;
+  padding: 4px;
   border-radius: 999px;
   background-color: var(--apple-glass);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
   border: 0.5px solid var(--apple-border);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.10);
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
 }
 
-@media (min-width: 768px) {
-  #lzhQuickGlobalBar {
-    bottom: 16px;
-    right: 16px;
-  }
+#lzhQuickGlobalBar.lzh-qgb-dragging {
+  cursor: grabbing;
+  transform: scale(1.04);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+#lzhQuickGlobalBar .lzh-qgb-expanded-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-side-left .lzh-qgb-expanded-wrap {
+  flex-direction: row-reverse;
+}
+
+#lzhQuickGlobalBar .lzh-qgb-expand-tab {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 26px;
+  height: 46px;
+  border: none;
+  background: transparent;
+  color: var(--apple-text-2);
+  cursor: pointer;
+  padding: 0;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed {
+  padding: 0;
+  opacity: 0.78;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed:hover,
+#lzhQuickGlobalBar.lzh-qgb-collapsed:active {
+  opacity: 1;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed.lzh-qgb-side-right {
+  border-radius: 14px 0 0 14px;
+  border-right: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed.lzh-qgb-side-left {
+  border-radius: 0 14px 14px 0;
+  border-left: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed .lzh-qgb-expanded-wrap {
+  display: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed .lzh-qgb-expand-tab {
+  display: inline-flex;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-state-on .lzh-qgb-expand-tab .lzh-qgb-dot {
+  background-color: #34C759;
+  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.35);
+}
+
+#lzhQuickGlobalBar.lzh-qgb-state-off .lzh-qgb-expand-tab .lzh-qgb-dot {
+  background-color: #8E8E93;
+}
+
+.lzh-qgb-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(142, 142, 147, 0.14);
+  color: var(--apple-text-2);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.lzh-qgb-collapse-btn:hover {
+  background: rgba(142, 142, 147, 0.24);
+  color: var(--apple-text);
 }
 
 #sec-flashcard,
 #sec-quiz {
-  padding-bottom: 96px;
+  padding-bottom: 144px;
 }
 
 .dark #lzhQuickGlobalBar {
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
 }
 
-html[data-widget-mode="desktop"] #lzhQuickGlobalBar {
+html[data-widget-mode="desktop"] #lzhQuickGlobalBar,
+body.lzh-w3d-open #lzhQuickGlobalBar {
   display: none !important;
 }
 
@@ -355,12 +442,12 @@ html[data-widget-mode="desktop"] #lzhQuickGlobalBar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 36px;
+  height: 34px;
   padding: 0 12px;
   border-radius: 999px;
   border: none;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
   white-space: nowrap;

@@ -38,4 +38,54 @@ public struct LzhTranslateActivityAttributes: ActivityAttributes {
         self.sessionTitle = sessionTitle
     }
 }
+
+/// Companion Daily Goal Live Activity & Dynamic Island Attributes (v15.3)
+@available(iOS 16.1, *)
+public struct LzhCompanionActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        public var companionName: String
+        public var mode: String
+        public var isAngry: Bool
+        public var affectionLevel: Int
+        public var todayReviews: Int
+        public var targetReviews: Int
+        public var streakDays: Int
+        public var dueCount: Int
+        public var greeting: String
+        public var lang: String
+        public var updatedAt: TimeInterval
+
+        public init(
+            companionName: String = "小狐",
+            mode: String = "partner",
+            isAngry: Bool = false,
+            affectionLevel: Int = 1,
+            todayReviews: Int = 0,
+            targetReviews: Int = 20,
+            streakDays: Int = 1,
+            dueCount: Int = 0,
+            greeting: String = "準備好一起背單字了嗎？",
+            lang: String = "zh-TW",
+            updatedAt: TimeInterval = Date().timeIntervalSince1970
+        ) {
+            self.companionName = companionName
+            self.mode = mode
+            self.isAngry = isAngry
+            self.affectionLevel = affectionLevel
+            self.todayReviews = todayReviews
+            self.targetReviews = targetReviews
+            self.streakDays = streakDays
+            self.dueCount = dueCount
+            self.greeting = greeting
+            self.lang = lang
+            self.updatedAt = updatedAt
+        }
+    }
+
+    public var characterId: String
+
+    public init(characterId: String = "kohaku") {
+        self.characterId = characterId
+    }
+}
 #endif

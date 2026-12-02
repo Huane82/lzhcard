@@ -968,6 +968,7 @@ async function renderStore(options = {}) {
     const subView = window.currentStoreSubView || 'all';
     updateStoreDrawerUI();
     updateStoreSubViewBanner();
+    renderStoreGuestNoticeBanner();
 
     const baseDecks = getStoreSubViewDecks(subView, currentUid);
     const filtered = baseDecks.filter(deck =>
@@ -1522,14 +1523,50 @@ if (typeof window !== 'undefined') {
     window.copyDeckShareLink = copyDeckShareLink;
 }
 
-function importStoreDeck(deckId) {
-    if (isGuestUser()) {
-        if (typeof showToast === 'function') showToast(storeTr('toastStoreLoginRequired', '請先登入帳號才能使用商城功能！'), 'warning');
+function renderStoreGuestNoticeBanner() {
+    const storeContainer = document.getElementById('storeContainer');
+    if (!storeContainer || !storeContainer.parentNode) return;
+    let banner = document.getElementById('lzhStoreGuestNoticeBanner');
+    if (!isGuestUser()) {
+        if (banner) banner.remove();
         return;
     }
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'lzhStoreGuestNoticeBanner';
+        storeContainer.parentNode.insertBefore(banner, storeContainer);
+    }
+    const msg = storeTr(
+        'storeGuestFreeBanner',
+        '訪客模式可免費下載 0 金幣字庫至本機（僅存於此裝置，刪除軟體即遺失）；登入帳號可雲端備份、購買付費字庫與發布作品。'
+    );
+    const loginText = storeTr('btnLoginShort', '登入帳號');
+    banner.className = 'mb-3 p-3.5 rounded-2xl bg-[#007AFF]/8 dark:bg-[#0A84FF]/14 border border-[#007AFF]/25 flex items-center justify-between gap-3 flex-wrap';
+    banner.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0 flex-1 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+            <i class="fa-solid fa-circle-info text-[#007AFF] text-sm shrink-0"></i>
+            <span>${escapeStoreHTML(msg)}</span>
+        </div>
+        <button type="button" onclick="if(typeof loginWithGoogle==='function') loginWithGoogle();" class="px-3.5 py-1.5 rounded-xl bg-[#007AFF] hover:bg-[#0062CC] text-white text-xs font-bold shrink-0 cursor-pointer transition">
+            ${escapeStoreHTML(loginText)}
+        </button>
+    `;
+}
 
+function importStoreDeck(deckId) {
     const deck = resolveStoreDeckById(deckId);
     if (!deck) return;
+
+    const isPaid = Number(deck.price || 0) > 0;
+    const guest = isGuestUser();
+
+    // v15.2：訪客可免費下載 0 金幣字庫並僅存本機；付費字庫仍須登入購買
+    if (guest && isPaid) {
+        if (typeof showToast === 'function') {
+            showToast(storeTr('toastStorePaidLoginRequired', '付費字庫需登入帳號才可購買並保存於雲端！'), 'warning');
+        }
+        return;
+    }
 
     const now = Date.now();
     let addedCount = 0;
@@ -1573,22 +1610,37 @@ function importStoreDeck(deckId) {
         }
     });
 
+    if (guest && window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.markGuestDataTouched === 'function') {
+        window.LZHStarterAndHandover.markGuestDataTouched();
+    }
+
     if (typeof saveStorage === 'function') saveStorage();
     if (typeof updateCategorySelects === 'function') updateCategorySelects();
     if (typeof updateUI === 'function') updateUI();
     if (typeof showToast === 'function') {
-        showToast(storeTr('toastStoreImportSuccess', '成功匯入「{title}」（共 {count} 個單字）', { title: deck.title, count: addedCount }), 'success');
+        if (guest) {
+            showToast(
+                storeTr(
+                    'toastStoreGuestImportSuccess',
+                    '成功下載免費字庫「{title}」（共 {count} 字）至本機！訪客資料僅存於此裝置，刪除軟體將遺失；登入帳號即可雲端備份。',
+                    { title: deck.title, count: addedCount }
+                ),
+                'success'
+            );
+        } else {
+            showToast(storeTr('toastStoreImportSuccess', '成功匯入「{title}」（共 {count} 個單字）', { title: deck.title, count: addedCount }), 'success');
+        }
     }
 
-    // ⬇️ 觸發依 uid 去重與跨月重置之下載統計
-    if (!deck.isOfflineSnapshot) {
+    // ⬇️ 訪客不寫入雲端，僅登入使用者觸發下載統計
+    if (!guest && !deck.isOfflineSnapshot) {
         recordStoreDeckDownload(deckId);
     }
 }
 
 async function purchaseStoreDeck(deckId) {
     if (isGuestUser()) {
-        if (typeof showToast === 'function') showToast(storeTr('toastStoreLoginRequired', '請先登入帳號才能使用商城功能！'), 'warning');
+        if (typeof showToast === 'function') showToast(storeTr('toastStorePaidLoginRequired', '付費字庫需登入帳號才可購買並保存於雲端！'), 'warning');
         return;
     }
 

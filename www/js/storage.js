@@ -179,6 +179,9 @@ const LocalIDB = {
     });
   }
 };
+if (typeof window !== 'undefined') {
+  window.LocalIDB = LocalIDB;
+}
 
 /**
  * 🏆 比較兩張單字卡的學習進度（回傳 > 0 代表 a 進度高於 b）
@@ -1098,6 +1101,7 @@ const StorageEngine = {
         sentence: String(card.sentence || '').trim(),
         translation: String(card.translation || '').trim(),
         ...(rawLang ? { lang: rawLang } : {}),
+        ...(card.isStarterSeed === true ? { isStarterSeed: true } : {}),
         level: toFiniteNumber(card.level, 1),
         knowStreak: toFiniteNumber(card.knowStreak, 0),
         state: typeof card.state === 'string' && card.state ? card.state : 'new',
@@ -2670,10 +2674,20 @@ async function loadStorage() {
   if (typeof updateCategorySelects === 'function') updateCategorySelects();
   if (typeof updateUI === 'function') updateUI();
   if (typeof nextCard === 'function') nextCard();
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lzh:storage-saved', { detail: { source: 'load' } }));
+    }
+  } catch (e) {}
 }
 
 async function saveStorage(immediate = false) {
   await StorageEngine.saveData(wordList, immediate);
+  try {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lzh:storage-saved', { detail: { source: 'save', immediate } }));
+    }
+  } catch (e) {}
 }
 
 if (typeof window !== 'undefined') {

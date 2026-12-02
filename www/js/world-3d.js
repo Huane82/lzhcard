@@ -1,16 +1,13 @@
 /**
- * LZHCard v15.1 — 原神風格 3D 卡通渲染單字大世界冒險模式 (js/world-3d.js)
- * 全面重製亮點：
- *  1. 玩家主角系統（男主角「旅者・星」 / 女主角「旅者・月」，首次可選、隨時切換）
- *  2. 常駐漂浮伴飛小狐嚮導（像派蒙一樣飛在主角肩旁吐槽打氣，不再讓小狐當操作角色）
- *  3. 平板與手機雙手最佳化 HUD：
- *     - 左上角：派蒙風設定與系統選單（畫質、搖桿靈敏度、獨立語音音量、切換角色／武器、離開大世界）
- *     - 右上角：祈願抽卡介面（抽可操控 3D 新角色與 3D 武器，含常駐金幣池與限定星光晶石池、10 連保底）＋裝備庫
- *     - 左下角：真 360° 類比觸控虛擬搖桿（滑順拖曳）
- *     - 右下角：扇形普攻／元素互動／衝刺／深淵魔王按鈕
- *     - 右半螢幕拖曳自由旋轉 3D 視角（不與左搖桿衝突）
- *  4. 完整整合「深淵魔王懸賞」（自動鎖定使用者錯 3 次以上頑固單字作為大世界魔王副本，擊敗清除頑固紀錄！）
- *  5. 介面純淨無多餘「匯入 3D 角色」按鈕
+ * LZHCard v15.3 — 原神風格 3D 卡通渲染單字大世界冒險模式 (js/world-3d.js)
+ *
+ * v15.3 五大核心升級：
+ *  1. 橫向顯示鎖定與視角防偏移：進入大世界自動鎖定橫屏（含直向旋轉引導提示），徹底修復 resize / 轉向後鏡頭偏移。
+ *  2. 動態懸浮虛擬搖桿：左半螢幕任意位置按下即於指尖生成 360° 類比搖桿，放開淡出回歸角落，與右半螢幕視角拖曳零衝突。
+ *  3. 真實 3D 重力跳躍物理：新增跳躍鍵（Space / ⬆️ 跳躍）與地形／高台高低落差碰撞。
+ *  4. 原神風體力條攀爬系統：新增多座可攀爬遺跡岩壁與觀景石柱，貼壁攀爬、跳躍攀爬加速、登頂自動翻越與圓形體力環 HUD。
+ *  5. 開源骨骼人形 3D 模型：整合 Three.js 官方 MIT 授權骨骼人形 GLB（GLTFLoader + AnimationMixer 待機／走路／奔跑骨骼動畫），
+ *     離線或載入中無縫使用四肢可動人形模型退回方案，確保 0 錯誤流暢運行。
  */
 (function (global) {
     'use strict';
@@ -18,19 +15,25 @@
     const MODAL_ID = 'world3dModal';
     const SAVE_KEY = 'lzh_world3d_v15_1_save';
     const THREE_CDN = 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+    const GLTF_LOADER_SPEC = 'three/addons/loaders/GLTFLoader.js';
+    const GLTF_LOADER_CDN = 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/loaders/GLTFLoader.js';
+
+    const HUMANOID_GLB_URLS = {
+        female: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r169/examples/models/gltf/Michelle.glb',
+        male: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r169/examples/models/gltf/Xbot.glb'
+    };
 
     // 可操控 3D 角色資料庫（含男女主角與祈願可抽 4★ / 5★ 角色）
     const CHAR_POOL = [
-        { id: 'traveler_female', name: '旅者・月（女主角）', rarity: 4, element: '星光', starter: true, bodyHex: 0xF8FAFC, accentHex: 0x007AFF, hairHex: 0xF3D08B, haloHex: 0x60A5FA, atkBonus: 1.0, speedBonus: 1.0, skillName: '星辰斬擊' },
-        { id: 'traveler_male', name: '旅者・星（男主角）', rarity: 4, element: '蒼穹', starter: true, bodyHex: 0x1E293B, accentHex: 0x38BDF8, hairHex: 0x94A3B8, haloHex: 0x38BDF8, atkBonus: 1.0, speedBonus: 1.0, skillName: '蒼穹突刺' },
-        { id: 'aria_frost', name: '冰霜劍姬・艾莉雅', rarity: 5, element: '冰', starter: false, limited: true, bodyHex: 0xE0F2FE, accentHex: 0x0284C7, hairHex: 0xBAE6FD, haloHex: 0x7DD3FC, atkBonus: 1.35, speedBonus: 1.08, skillName: '極寒絕影' },
-        { id: 'ren_thunder', name: '雷鳴浪人・蓮', rarity: 5, element: '雷', starter: false, limited: true, bodyHex: 0x312E81, accentHex: 0xA855F7, hairHex: 0xC4B5FD, haloHex: 0xC084FC, atkBonus: 1.4, speedBonus: 1.15, skillName: '紫電一閃' },
-        { id: 'lumina_star', name: '星海聖女・露米娜', rarity: 5, element: '光', starter: false, limited: false, bodyHex: 0xFFFBEB, accentHex: 0xF59E0B, hairHex: 0xFDE68A, haloHex: 0xFBBF24, atkBonus: 1.3, speedBonus: 1.05, skillName: '天星裁決' },
-        { id: 'kaito_wind', name: '疾風遊俠・海斗', rarity: 4, element: '風', starter: false, limited: false, bodyHex: 0x064E3B, accentHex: 0x34D399, hairHex: 0x6EE7B7, haloHex: 0x34D399, atkBonus: 1.15, speedBonus: 1.25, skillName: '翠風連斬' },
-        { id: 'mika_flame', name: '熾焰魔導・美佳', rarity: 4, element: '火', starter: false, limited: false, bodyHex: 0x7F1D1D, accentHex: 0xF97316, hairHex: 0xFCA5A5, haloHex: 0xFB923C, atkBonus: 1.22, speedBonus: 1.05, skillName: '紅蓮爆焰' }
+        { id: 'traveler_female', name: '旅者・月（女主角）', gender: 'female', rarity: 4, element: '星光', starter: true, bodyHex: 0xF8FAFC, accentHex: 0x007AFF, hairHex: 0xF3D08B, haloHex: 0x60A5FA, atkBonus: 1.0, speedBonus: 1.0, skillName: '星辰斬擊' },
+        { id: 'traveler_male', name: '旅者・星（男主角）', gender: 'male', rarity: 4, element: '蒼穹', starter: true, bodyHex: 0x1E293B, accentHex: 0x38BDF8, hairHex: 0x94A3B8, haloHex: 0x38BDF8, atkBonus: 1.0, speedBonus: 1.0, skillName: '蒼穹突刺' },
+        { id: 'aria_frost', name: '冰霜劍姬・艾莉雅', gender: 'female', rarity: 5, element: '冰', starter: false, limited: true, bodyHex: 0xE0F2FE, accentHex: 0x0284C7, hairHex: 0xBAE6FD, haloHex: 0x7DD3FC, atkBonus: 1.35, speedBonus: 1.08, skillName: '極寒絕影' },
+        { id: 'ren_thunder', name: '雷鳴浪人・蓮', gender: 'male', rarity: 5, element: '雷', starter: false, limited: true, bodyHex: 0x312E81, accentHex: 0xA855F7, hairHex: 0xC4B5FD, haloHex: 0xC084FC, atkBonus: 1.4, speedBonus: 1.15, skillName: '紫電一閃' },
+        { id: 'lumina_star', name: '星海聖女・露米娜', gender: 'female', rarity: 5, element: '光', starter: false, limited: false, bodyHex: 0xFFFBEB, accentHex: 0xF59E0B, hairHex: 0xFDE68A, haloHex: 0xFBBF24, atkBonus: 1.3, speedBonus: 1.05, skillName: '天星裁決' },
+        { id: 'kaito_wind', name: '疾風遊俠・海斗', gender: 'male', rarity: 4, element: '風', starter: false, limited: false, bodyHex: 0x064E3B, accentHex: 0x34D399, hairHex: 0x6EE7B7, haloHex: 0x34D399, atkBonus: 1.15, speedBonus: 1.25, skillName: '翠風連斬' },
+        { id: 'mika_flame', name: '熾焰魔導・美佳', gender: 'female', rarity: 4, element: '火', starter: false, limited: false, bodyHex: 0x7F1D1D, accentHex: 0xF97316, hairHex: 0xFCA5A5, haloHex: 0xFB923C, atkBonus: 1.22, speedBonus: 1.05, skillName: '紅蓮爆焰' }
     ];
 
-    // 可裝備 3D 武器資料庫（實際呈現在 3D 主角手中並強化戰鬥數值）
     const WEAPON_POOL = [
         { id: 'starter_sword', name: '旅者鐵劍', rarity: 3, shape: 'sword', colorHex: 0xCBD5E1, atkAdd: 0, starter: true },
         { id: 'skyward_blade', name: '天空之刃', rarity: 5, shape: 'sword', colorHex: 0x38BDF8, atkAdd: 18, limited: true },
@@ -41,11 +44,11 @@
     ];
 
     const KOHAKU_BANTER = [
-        '小狐：「前面的史萊姆看起來比我還圓，快用單字扁牠！」',
-        '小狐：「跑這麼快是要去搶特價便當嗎？記得順手採集知識水晶喔！」',
+        '小狐：「試著跳上那座古老遺跡岩壁吧！頂端藏著稀有知識水晶喔！」',
+        '小狐：「左半邊任意處按下就能滑出動態搖桿，右半邊滑動自由轉視角～」',
         '小狐：「提醒你，北邊高台的深淵魔王正拿著你的錯題本在笑你耶！」',
-        '小狐：「右上角可以去祈願抽卡喔！萬一抽到五星神兵記得請我吃烤魚～」',
-        '小狐：「操作手感不錯吧？這套雙手搖桿可是為了平板特別調教的！」'
+        '小狐：「攀爬時按跳躍鍵可以加速往上蹬，但要注意右邊的體力條喔！」',
+        '小狐：「右上角可以去祈願抽卡！萬一抽到五星神兵記得請我吃烤魚～」'
     ];
 
     function defaultSave() {
@@ -58,25 +61,62 @@
             pity4: 0,
             pity5: 0,
             totalWishes: 0,
-            quality: 'high', // 'low' | 'mid' | 'high'
+            quality: 'high',
             camSensitivity: 1.0
         };
     }
 
     let save = loadSave();
     let THREE_MOD = null;
+    let GLTF_LOADER_CLASS = null;
+    const glbModelCache = new Map();
+
     let renderer = null, scene = null, camera = null;
     let playerGroup = null, kohakuFloatGroup = null;
+    let playerMixer = null;
+    let playerActions = { idle: null, walk: null, run: null, active: null };
+    let playerFallbackLimbs = null;
     let animFrameId = null;
     let entities = [];
+    let climbables = [];
     let keys = {};
     let joyVec = { x: 0, z: 0 };
     let yaw = 0, pitch = 0.28;
     let sprintUntil = 0;
     let combatState = null;
-    let subPanel = ''; // '' | 'settings' | 'wish' | 'armory'
+    let subPanel = '';
     let lastWishResults = null;
     let worldStats = { hp: 100, maxHp: 100, defeated: 0, crystals: 0, coinsEarned: 0 };
+    let portraitDismissed = false;
+
+    // 3D 跳躍與攀爬物理狀態
+    let playerVy = 0;
+    let isGrounded = true;
+    let isClimbing = false;
+    let climbBox = null;
+    let climbNormal = { x: 0, z: 1 }; // 從牆面指向玩家的法線
+    let stamina = 100;
+    const MAX_STAMINA = 100;
+    const GRAVITY = -26;
+    const JUMP_IMPULSE = 10.6;
+    const PLAYER_RADIUS = 0.48;
+
+    let toonFactory = null;
+    let activeCamPointerId = null;
+
+    function getUiLang() {
+        const raw = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
+        if (raw.startsWith('en')) return 'en';
+        if (raw.startsWith('ja')) return 'ja';
+        return 'zh-TW';
+    }
+
+    function tr(zh, en, ja) {
+        const l = getUiLang();
+        if (l === 'en') return en;
+        if (l === 'ja') return ja;
+        return zh;
+    }
 
     function loadSave() {
         try {
@@ -114,9 +154,45 @@
         }
     }
 
-    function canEnter3DWorld() {
-        // v15.1：電腦網頁版、Electron 電腦版、平板與手機 App 皆可直接暢玩 3D 大世界
-        return true;
+    function lockLandscapeIfSupported() {
+        try {
+            if (global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.ScreenOrientation && typeof global.Capacitor.Plugins.ScreenOrientation.lock === 'function') {
+                global.Capacitor.Plugins.ScreenOrientation.lock({ orientation: 'landscape' }).catch(() => {});
+            }
+        } catch (e) {}
+        try {
+            if (global.screen && global.screen.orientation && typeof global.screen.orientation.lock === 'function') {
+                global.screen.orientation.lock('landscape').catch(() => {});
+            }
+        } catch (e) {}
+    }
+
+    function unlockOrientationIfSupported() {
+        try {
+            if (global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.ScreenOrientation && typeof global.Capacitor.Plugins.ScreenOrientation.unlock === 'function') {
+                global.Capacitor.Plugins.ScreenOrientation.unlock().catch(() => {});
+            }
+        } catch (e) {}
+        try {
+            if (global.screen && global.screen.orientation && typeof global.screen.orientation.unlock === 'function') {
+                global.screen.orientation.unlock();
+            }
+        } catch (e) {}
+    }
+
+    function updatePortraitOverlayVisibility() {
+        const ov = document.getElementById('lzhW3dPortraitOverlay');
+        if (!ov) return;
+        const w = global.innerWidth || 0;
+        const h = global.innerHeight || 0;
+        const isMobilePortrait = h > w && Math.min(w, h) < 760;
+        if (isMobilePortrait && !portraitDismissed) {
+            ov.classList.remove('hidden');
+            ov.classList.add('flex');
+        } else {
+            ov.classList.add('hidden');
+            ov.classList.remove('flex');
+        }
     }
 
     function ensureModal() {
@@ -143,24 +219,24 @@
                 <div class="max-w-xl w-full space-y-6 text-center">
                     <div class="space-y-2">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#007AFF]/20 text-[#64D2FF] text-xs font-bold">
-                            🦊 小狐嚮導將全程漂浮在你身旁伴飛！
+                            🦊 ${tr('小狐嚮導將全程漂浮在你身旁伴飛！', 'Kohaku floats alongside you as your guide!', '小狐ガイドがずっとそばを飛んで応援してくれるよ！')}
                         </div>
-                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">選擇你的大世界主角形象</h2>
-                        <p class="text-xs text-slate-300">日後隨時都能在左上角設定選單切換男女主角，或透過右上角祈願抽取新 3D 角色與武器</p>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${tr('選擇你的大世界主角形象', 'Choose Your 3D Adventurer', '3Dワールドの主人公を選択')}</h2>
+                        <p class="text-xs text-slate-300">${tr('支援跳躍、攀爬、骨骼人形動畫與祈願抽卡，隨時可在左上角設定選單切換男女主角', 'Supports jumping, climbing, rigged humanoid models & wishes. Switch anytime in settings.', 'ジャンプ・壁登り・3Dボーンモデル・ガチャ対応。いつでも切替可能。')}</p>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <button type="button" data-pick-starter="traveler_female" class="p-6 rounded-3xl bg-white/8 hover:bg-[#007AFF]/20 border border-white/15 hover:border-[#007AFF] transition text-center space-y-3 cursor-pointer">
                             <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-sky-300 to-[#007AFF] flex items-center justify-center text-4xl shadow-lg">👧</div>
-                            <div class="text-lg font-bold">旅者・月（女主角）</div>
-                            <div class="text-xs text-slate-300">星光白金斗篷・雙馬尾旅者</div>
+                            <div class="text-lg font-bold">${tr('旅者・月（女主角）', 'Traveler Luna (Female)', '旅人・ルナ（女性）')}</div>
+                            <div class="text-xs text-slate-300">${tr('星光白金斗篷・骨骼人形旅者', 'Starlight Cloak · Rigged Adventurer', '星光マント・3D冒険者')}</div>
                         </button>
                         <button type="button" data-pick-starter="traveler_male" class="p-6 rounded-3xl bg-white/8 hover:bg-[#007AFF]/20 border border-white/15 hover:border-[#007AFF] transition text-center space-y-3 cursor-pointer">
                             <div class="w-20 h-20 mx-auto rounded-full bg-gradient-to-br from-slate-500 to-sky-500 flex items-center justify-center text-4xl shadow-lg">🧑</div>
-                            <div class="text-lg font-bold">旅者・星（男主角）</div>
-                            <div class="text-xs text-slate-300">蒼穹深藍披風・銀藍短髮旅者</div>
+                            <div class="text-lg font-bold">${tr('旅者・星（男主角）', 'Traveler Nova (Male)', '旅人・ノヴァ（男性）')}</div>
+                            <div class="text-xs text-slate-300">${tr('蒼穹深藍披風・骨骼人形旅者', 'Azure Cloak · Rigged Adventurer', '蒼穹マント・3D冒険者')}</div>
                         </button>
                     </div>
-                    <button type="button" onclick="LZHWorld3D.close()" class="text-xs text-slate-400 hover:text-white cursor-pointer">先返回專業刷卡</button>
+                    <button type="button" onclick="LZHWorld3D.close()" class="text-xs text-slate-400 hover:text-white cursor-pointer">${tr('先返回專業刷卡', 'Back to Study Mode', '学習モードに戻る')}</button>
                 </div>
             </div>
         `;
@@ -174,31 +250,18 @@
         });
     }
 
-    function renderGateOrDownload(reason) {
+    function renderGateOrDownload() {
         const host = document.getElementById('lzhWorld3dHost');
         if (!host) return;
-        if (reason === 'web_only') {
-            host.innerHTML = `
-                <div class="w-full h-full flex items-center justify-center p-6 bg-slate-950 text-white">
-                    <div class="max-w-md p-6 rounded-3xl bg-[#1C1C1E] border border-white/10 text-center space-y-4">
-                        <div class="text-4xl">🌍</div>
-                        <h3 class="text-lg font-bold">3D 冒險大世界為 App／電腦版限定</h3>
-                        <p class="text-xs text-slate-400 leading-relaxed">請於 iOS / Android App 或 Windows 電腦版開啟大世界模式，享受流暢 60fps 卡通渲染、平板雙手搖桿與祈願抽卡體驗。</p>
-                        <button type="button" onclick="LZHWorld3D.close()" class="px-5 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">返回首頁</button>
-                    </div>
-                </div>
-            `;
-            return;
-        }
         host.innerHTML = `
             <div class="w-full h-full flex items-center justify-center p-6 bg-slate-950 text-white">
                 <div class="max-w-md p-6 rounded-3xl bg-[#1C1C1E] border border-white/10 text-center space-y-4">
                     <div class="text-4xl">📦</div>
-                    <h3 class="text-lg font-bold">下載 3D 大世界擴充資源包</h3>
-                    <p class="text-xs text-slate-400 leading-relaxed">主程式保持極輕量，下載一次即可暢玩 3D 大世界，不玩時隨時可在設定頁刪除釋放空間。</p>
+                    <h3 class="text-lg font-bold">${tr('下載 3D 大世界擴充資源包', 'Download 3D World Pack', '3Dワールドパックをダウンロード')}</h3>
+                    <p class="text-xs text-slate-400 leading-relaxed">${tr('離線遊玩需先快取 3D 資源包，連線狀態下可直接進入。', 'Download once for offline play, or connect online to enter directly.', 'オフライン再生には初回キャッシュが必要です。')}</p>
                     <div class="flex gap-2 justify-center">
-                        <button type="button" onclick="LZHWorld3D.close()" class="px-4 py-2.5 rounded-xl bg-white/10 text-xs font-bold cursor-pointer">返回</button>
-                        <button type="button" id="lzhW3dDlNow" class="px-5 py-2.5 rounded-xl apple-btn-primary text-xs font-bold cursor-pointer">立即下載進入（約 28 MB）</button>
+                        <button type="button" onclick="LZHWorld3D.close()" class="px-4 py-2.5 rounded-xl bg-white/10 text-xs font-bold cursor-pointer">${tr('返回', 'Back', '戻る')}</button>
+                        <button type="button" id="lzhW3dDlNow" class="px-5 py-2.5 rounded-xl apple-btn-primary text-xs font-bold cursor-pointer">${tr('立即下載進入', 'Download & Enter', 'ダウンロードして開始')}</button>
                     </div>
                 </div>
             </div>
@@ -207,7 +270,7 @@
         if (btn) {
             btn.onclick = async () => {
                 btn.disabled = true;
-                btn.textContent = '資源包下載中...';
+                btn.textContent = tr('資源包下載中...', 'Downloading...', 'ダウンロード中...');
                 if (global.LZHOfflineResources) await global.LZHOfflineResources.downloadPack('world-3d-pack');
                 if (!save.pickedStarter) renderStarterPicker();
                 else bootWorldView();
@@ -226,9 +289,9 @@
             <div class="relative w-full h-full overflow-hidden bg-sky-300 select-none" style="touch-action:none;">
                 <div id="lzhW3dCanvasMount" class="w-full h-full"></div>
 
-                <!-- 左上角：原神派蒙風設定按鈕 + 主角血量條 -->
-                <div class="absolute top-3 left-3 flex items-center gap-2.5 z-10" style="padding-top:env(safe-area-inset-top,0px);">
-                    <button type="button" id="lzhW3dPaimonMenuBtn" title="系統設定與主角選單"
+                <!-- 左上角：派蒙風設定按鈕 + 主角血量條 -->
+                <div class="absolute top-3 left-3 flex items-center gap-2.5 z-10" style="padding-top:env(safe-area-inset-top,0px); padding-left:env(safe-area-inset-left,0px);">
+                    <button type="button" id="lzhW3dPaimonMenuBtn" title="${tr('系統設定與主角選單', 'System Settings & Menu', 'システム設定メニュー')}"
                         class="w-12 h-12 rounded-full bg-white/90 dark:bg-[#1C1C1E]/90 backdrop-blur-md border-2 border-[#007AFF] shadow-lg overflow-hidden flex items-center justify-center cursor-pointer active:scale-95">
                         <img src="images/companions/kohaku_happy.png" onerror="this.src='images/logo-fox.svg'" class="w-full h-full object-cover">
                     </button>
@@ -244,13 +307,13 @@
                     </div>
                 </div>
 
-                <!-- 右上角：原神風祈願抽卡 + 角色武器庫 + 離開 -->
-                <div class="absolute top-3 right-3 flex items-center gap-2 z-10" style="padding-top:env(safe-area-inset-top,0px);">
+                <!-- 右上角：祈願抽卡 + 角色武器庫 -->
+                <div class="absolute top-3 right-3 flex items-center gap-2 z-10" style="padding-top:env(safe-area-inset-top,0px); padding-right:env(safe-area-inset-right,0px);">
                     <button type="button" id="lzhW3dWishBtn" class="px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs font-extrabold shadow-lg border border-amber-200/50 flex items-center gap-1.5 cursor-pointer">
-                        <span>✨</span><span>祈願抽卡</span>
+                        <span>✨</span><span>${tr('祈願抽卡', 'Wish', '祈願')}</span>
                     </button>
                     <button type="button" id="lzhW3dArmoryBtn" class="px-3 py-2.5 rounded-2xl bg-black/55 backdrop-blur-md text-white text-xs font-bold border border-white/20 flex items-center gap-1.5 cursor-pointer">
-                        <span>🎒</span><span class="hidden sm:inline">角色武器</span>
+                        <span>🎒</span><span class="hidden sm:inline">${tr('角色武器', 'Armory', '装備')}</span>
                     </button>
                 </div>
 
@@ -259,50 +322,92 @@
                     ${KOHAKU_BANTER[0]}
                 </div>
 
+                <!-- 原神風圓形體力環（攀爬／衝刺時顯示，滿體力自動淡出） -->
+                <div id="lzhW3dStaminaWrap" class="hidden absolute top-1/2 left-[58%] -translate-y-1/2 z-10 pointer-events-none flex items-center gap-1.5 bg-black/40 backdrop-blur-md px-2 py-1.5 rounded-full border border-white/20">
+                    <svg class="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+                        <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" />
+                        <circle id="lzhW3dStaminaArc" cx="18" cy="18" r="14" fill="none" stroke="#34C759" stroke-width="4" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="0" />
+                    </svg>
+                    <span id="lzhW3dClimbBadge" class="hidden text-[10px] font-extrabold text-white pr-1">🧗 ${tr('攀爬中', 'Climbing', '登攀中')}</span>
+                </div>
+
                 <!-- 靠近怪物／水晶互動提示 -->
                 <div id="lzhW3dPrompt" class="hidden absolute bottom-28 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-[#007AFF] text-white text-xs font-bold shadow-xl cursor-pointer z-10">
-                    靠近目標—點擊互動！
+                    ${tr('靠近目標—點擊互動！', 'Tap to interact!', 'タップでアクション！')}
                 </div>
 
-                <!-- 左下角：真 360° 類比觸控虛擬搖桿（平板雙手握持超順手！） -->
-                <div id="lzhW3dJoyBase" class="absolute bottom-6 left-6 w-32 h-32 rounded-full bg-black/30 backdrop-blur-sm border-2 border-white/30 flex items-center justify-center z-10" style="touch-action:none;">
-                    <div id="lzhW3dJoyKnob" class="w-14 h-14 rounded-full bg-white/85 shadow-lg border-2 border-[#007AFF] pointer-events-none transition-transform duration-75"></div>
-                </div>
-
-                <!-- 右下角：原神風扇形技能／普攻／衝刺／深淵魔王群 -->
-                <div class="absolute bottom-6 right-6 flex items-end gap-3 z-10">
-                    <div class="flex flex-col gap-2.5">
-                        <button type="button" id="lzhW3dAbyssBtn" class="px-3 py-2 rounded-2xl bg-rose-600/90 backdrop-blur-md text-white text-[11px] font-extrabold shadow-lg border border-rose-300/40 flex items-center gap-1.5 cursor-pointer">
-                            <span>🐉</span><span>深淵魔王 (${abyssCount})</span>
-                        </button>
-                        <button type="button" id="lzhW3dSprintBtn" class="w-14 h-14 ml-auto rounded-full bg-black/50 backdrop-blur-md text-white border-2 border-sky-300/60 shadow-lg flex flex-col items-center justify-center text-[10px] font-bold cursor-pointer">
-                            <span class="text-base">💨</span><span>衝刺</span>
-                        </button>
+                <!-- 左半螢幕：動態懸浮虛擬搖桿觸控區（任意處按下指尖生成！） -->
+                <div id="lzhW3dJoyZone" class="absolute left-0 top-20 bottom-0 w-[48%] z-[8]" style="touch-action:none;">
+                    <div id="lzhW3dJoyBase" class="absolute w-32 h-32 rounded-full bg-black/28 backdrop-blur-sm border-2 border-white/35 flex items-center justify-center pointer-events-none transition-opacity duration-150" style="left:28px; bottom:24px; opacity:0.48;">
+                        <div id="lzhW3dJoyKnob" class="w-14 h-14 rounded-full bg-white/88 shadow-lg border-2 border-[#007AFF] pointer-events-none"></div>
                     </div>
-                    <button type="button" id="lzhW3dAttackBtn" class="w-20 h-20 rounded-full bg-[#007AFF]/90 backdrop-blur-md text-white border-4 border-white/60 shadow-2xl flex flex-col items-center justify-center font-extrabold text-xs cursor-pointer">
-                        <span class="text-2xl">⚔️</span><span>戰鬥/互動</span>
+                </div>
+
+                <!-- 右下角：原神風扇形操作群（跳躍 + 衝刺 + 普攻互動 + 深淵魔王） -->
+                <div class="absolute bottom-5 right-5 flex items-end gap-2.5 z-10" style="padding-bottom:env(safe-area-inset-bottom,0px); padding-right:env(safe-area-inset-right,0px);">
+                    <div class="flex flex-col items-end gap-2">
+                        <button type="button" id="lzhW3dAbyssBtn" class="px-3 py-1.5 rounded-2xl bg-rose-600/90 backdrop-blur-md text-white text-[11px] font-extrabold shadow-lg border border-rose-300/40 flex items-center gap-1.5 cursor-pointer">
+                            <span>🐉</span><span>${tr('深淵魔王', 'Abyss Boss', '深淵ボス')} (${abyssCount})</span>
+                        </button>
+                        <div class="flex items-center gap-2.5">
+                            <button type="button" id="lzhW3dSprintBtn" class="w-14 h-14 rounded-full bg-black/50 backdrop-blur-md text-white border-2 border-sky-300/60 shadow-lg flex flex-col items-center justify-center text-[10px] font-bold cursor-pointer active:scale-95">
+                                <span class="text-base leading-none">💨</span><span>${tr('衝刺', 'Dash', 'ダッシュ')}</span>
+                            </button>
+                            <button type="button" id="lzhW3dJumpBtn" class="w-14 h-14 rounded-full bg-emerald-600/85 backdrop-blur-md text-white border-2 border-emerald-200/70 shadow-lg flex flex-col items-center justify-center text-[10px] font-bold cursor-pointer active:scale-95">
+                                <span class="text-base leading-none">⬆️</span><span>${tr('跳躍', 'Jump', 'ジャンプ')}</span>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" id="lzhW3dAttackBtn" class="w-20 h-20 rounded-full bg-[#007AFF]/90 backdrop-blur-md text-white border-4 border-white/60 shadow-2xl flex flex-col items-center justify-center font-extrabold text-xs cursor-pointer active:scale-95">
+                        <span class="text-2xl leading-none">⚔️</span><span class="mt-0.5">${tr('戰鬥/互動', 'Action', '攻撃')}</span>
                     </button>
                 </div>
 
-                <!-- 子面板（左上設定選單 / 右上祈願抽卡 / 角色武器裝備庫） -->
+                <!-- 直向旋轉建議覆蓋層（橫放後自動消失，也可手動略過） -->
+                <div id="lzhW3dPortraitOverlay" class="hidden absolute inset-0 z-25 bg-slate-950/85 backdrop-blur-md items-center justify-center p-6 text-white text-center">
+                    <div class="max-w-xs space-y-4">
+                        <div class="text-5xl animate-bounce">📱🔄</div>
+                        <div class="text-lg font-extrabold">${tr('建議將裝置橫放遊玩', 'Rotate to Landscape', '横画面でのプレイがおすすめです')}</div>
+                        <p class="text-xs text-slate-300 leading-relaxed">${tr('橫向視野更開闊，動態搖桿與跳躍／攀爬按鈕雙手操作最流暢！', 'Wider 3D view with comfortable two-thumb controls.', '広い視野でジョイスティックやジャンプ操作が快適になります。')}</p>
+                        <button type="button" id="lzhW3dContinuePortraitBtn" class="px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer">${tr('仍以直向繼續', 'Continue in Portrait', 'このまま縦画面で続ける')}</button>
+                    </div>
+                </div>
+
+                <!-- 子面板 -->
                 <div id="lzhW3dSubOverlay" class="hidden absolute inset-0 z-30 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"></div>
                 <!-- 戰鬥答題覆蓋層 -->
                 <div id="lzhW3dCombatOverlay" class="hidden absolute inset-0 z-20 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"></div>
             </div>
         `;
 
-        bindAnalogJoystick();
+        bindDynamicJoystick();
         document.getElementById('lzhW3dPaimonMenuBtn').onclick = () => openSubPanel('settings');
         document.getElementById('lzhW3dWishBtn').onclick = () => openSubPanel('wish');
         document.getElementById('lzhW3dArmoryBtn').onclick = () => openSubPanel('armory');
         document.getElementById('lzhW3dAttackBtn').onclick = tryInteractNearest;
         document.getElementById('lzhW3dPrompt').onclick = tryInteractNearest;
+        document.getElementById('lzhW3dJumpBtn').onclick = triggerPlayerJump;
         document.getElementById('lzhW3dSprintBtn').onclick = () => {
+            if (isClimbing) {
+                isClimbing = false;
+                climbBox = null;
+                showKohakuLine('小狐：「鬆手跳下來囉！小心落地～」');
+                return;
+            }
+            if (stamina < 12) return;
             sprintUntil = Date.now() + 2600;
             showKohakuLine('小狐：「衝刺加速！小心別撞到史萊姆臉上喔～」');
         };
         document.getElementById('lzhW3dAbyssBtn').onclick = teleportAndChallengeAbyssBoss;
+        const contPortraitBtn = document.getElementById('lzhW3dContinuePortraitBtn');
+        if (contPortraitBtn) {
+            contPortraitBtn.onclick = () => {
+                portraitDismissed = true;
+                updatePortraitOverlayVisibility();
+            };
+        }
 
+        updatePortraitOverlayVisibility();
         await initThreeScene();
         if (initialFocus === 'abyss') {
             setTimeout(teleportAndChallengeAbyssBoss, 350);
@@ -316,19 +421,62 @@
         el.style.opacity = '1';
     }
 
-    function bindAnalogJoystick() {
+    function triggerPlayerJump() {
+        if (!playerGroup || combatState || subPanel) return;
+        if (isClimbing && climbBox) {
+            if (stamina >= 18) {
+                stamina = Math.max(0, stamina - 18);
+                playerGroup.position.y = Math.min(climbBox.maxY, playerGroup.position.y + 1.35);
+                if (playerGroup.position.y >= climbBox.maxY - 0.35) {
+                    completeClimbMantle();
+                }
+            }
+            return;
+        }
+        if (isGrounded) {
+            playerVy = JUMP_IMPULSE;
+            isGrounded = false;
+        }
+    }
+
+    function completeClimbMantle() {
+        if (!playerGroup || !climbBox) return;
+        playerGroup.position.y = climbBox.maxY;
+        // 往平台內側推入半步，穩穩站上頂端
+        playerGroup.position.x -= climbNormal.x * 0.72;
+        playerGroup.position.z -= climbNormal.z * 0.72;
+        isClimbing = false;
+        climbBox = null;
+        playerVy = 0;
+        isGrounded = true;
+        showKohakuLine('小狐：「漂亮翻越登頂！站高高看風景真爽～」');
+    }
+
+    /**
+     * 左半螢幕動態懸浮虛擬搖桿（指尖落點即圓心，放開平滑回歸角落）
+     */
+    function bindDynamicJoystick() {
+        const zone = document.getElementById('lzhW3dJoyZone');
         const base = document.getElementById('lzhW3dJoyBase');
         const knob = document.getElementById('lzhW3dJoyKnob');
-        if (!base || !knob) return;
+        if (!zone || !base || !knob) return;
+
         let activeId = null;
-        const maxR = 42;
+        let originX = 0;
+        let originY = 0;
+        const maxR = 46;
+
+        const resetVisualToCorner = () => {
+            base.style.left = '28px';
+            base.style.top = 'auto';
+            base.style.bottom = '24px';
+            base.style.opacity = '0.48';
+            knob.style.transform = 'translate(0px, 0px)';
+        };
 
         const updateFromPointer = (clientX, clientY) => {
-            const rect = base.getBoundingClientRect();
-            const cx = rect.left + rect.width / 2;
-            const cy = rect.top + rect.height / 2;
-            let dx = clientX - cx;
-            let dy = clientY - cy;
+            let dx = clientX - originX;
+            let dy = clientY - originY;
             const dist = Math.hypot(dx, dy);
             if (dist > maxR) {
                 dx = (dx / dist) * maxR;
@@ -339,30 +487,45 @@
             joyVec.z = dy / maxR;
         };
 
-        base.addEventListener('pointerdown', (e) => {
+        zone.addEventListener('pointerdown', (e) => {
+            if (activeId !== null || combatState || subPanel) return;
             e.stopPropagation();
             activeId = e.pointerId;
-            base.setPointerCapture(e.pointerId);
+            try { zone.setPointerCapture(e.pointerId); } catch (err) {}
+
+            const zRect = zone.getBoundingClientRect();
+            const halfW = 64;
+            const localX = Math.min(Math.max(halfW, e.clientX - zRect.left), Math.max(halfW, zRect.width - halfW));
+            const localY = Math.min(Math.max(halfW, e.clientY - zRect.top), Math.max(halfW, zRect.height - halfW));
+            originX = zRect.left + localX;
+            originY = zRect.top + localY;
+
+            base.style.left = `${Math.round(localX - halfW)}px`;
+            base.style.top = `${Math.round(localY - halfW)}px`;
+            base.style.bottom = 'auto';
+            base.style.opacity = '0.96';
             updateFromPointer(e.clientX, e.clientY);
         });
-        base.addEventListener('pointermove', (e) => {
+
+        zone.addEventListener('pointermove', (e) => {
             if (e.pointerId !== activeId) return;
             e.stopPropagation();
             updateFromPointer(e.clientX, e.clientY);
         });
+
         const endStick = (e) => {
             if (e.pointerId !== activeId) return;
             activeId = null;
-            knob.style.transform = 'translate(0px, 0px)';
             joyVec.x = 0;
             joyVec.z = 0;
+            resetVisualToCorner();
         };
-        base.addEventListener('pointerup', endStick);
-        base.addEventListener('pointercancel', endStick);
+        zone.addEventListener('pointerup', endStick);
+        zone.addEventListener('pointercancel', endStick);
     }
 
     /* =========================================================================
-       ✨ 3D 角色與武器祈願抽卡系統（常駐金幣池 + 限定星光晶石 UP 池）
+       ✨ 3D 角色與武器祈願抽卡系統
        ========================================================================= */
     function rollSingleWish(poolType) {
         save.pity4 += 1;
@@ -404,7 +567,6 @@
             }
             return { ...picked, rarity, isNew };
         }
-        // 3★ 保底獎勵武器鍛造礦（轉成金幣返還）
         if (global.LZHGamification) global.LZHGamification.addCoins(30, '');
         return { kind: 'ore', item: { name: '星光鍛造原石（轉化 🪙+30）' }, rarity: 3, isNew: false };
     }
@@ -452,30 +614,33 @@
         if (subPanel === 'settings') {
             const volHtml = global.LZHAchievements ? global.LZHAchievements.buildVolumeSliderMarkup() : '';
             box.innerHTML = `
-                <div class="w-full max-w-md p-5 rounded-3xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white space-y-4 shadow-2xl">
+                <div class="w-full max-w-md p-5 rounded-3xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
                     <div class="flex items-center justify-between">
-                        <div class="text-base font-extrabold flex items-center gap-2">⚙️ 大世界系統選單</div>
-                        <button type="button" id="lzhW3dSubClose" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold cursor-pointer">繼續冒險</button>
+                        <div class="text-base font-extrabold flex items-center gap-2">⚙️ ${tr('大世界系統選單', 'World Settings', 'ワールド設定')}</div>
+                        <button type="button" id="lzhW3dSubClose" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold cursor-pointer">${tr('繼續冒險', 'Resume', '冒険を再開')}</button>
                     </div>
                     <div class="space-y-2">
-                        <div class="text-xs font-bold text-slate-500">快速切換主角性別</div>
+                        <div class="text-xs font-bold text-slate-500">${tr('快速切換主角性別（骨骼人形模型）', 'Switch Protagonist', '主人公の切替')}</div>
                         <div class="grid grid-cols-2 gap-2">
                             <button type="button" data-quick-char="traveler_female" class="py-2 rounded-xl border text-xs font-bold cursor-pointer ${save.equippedCharId === 'traveler_female' ? 'border-[#007AFF] bg-[#007AFF]/10 text-[#007AFF]' : 'border-slate-200 dark:border-slate-700'}">👧 女主角・月</button>
                             <button type="button" data-quick-char="traveler_male" class="py-2 rounded-xl border text-xs font-bold cursor-pointer ${save.equippedCharId === 'traveler_male' ? 'border-[#007AFF] bg-[#007AFF]/10 text-[#007AFF]' : 'border-slate-200 dark:border-slate-700'}">🧑 男主角・星</button>
                         </div>
                     </div>
                     <div class="space-y-2">
-                        <div class="text-xs font-bold text-slate-500">畫面品質（平板推薦「標準」最省電）</div>
+                        <div class="text-xs font-bold text-slate-500">${tr('畫面品質', 'Graphics Quality', '画質設定')}</div>
                         <div class="apple-segmented w-full grid grid-cols-3">
-                            <button type="button" data-w3d-q="low" class="${save.quality === 'low' ? 'active' : ''} cursor-pointer">流暢</button>
-                            <button type="button" data-w3d-q="mid" class="${save.quality === 'mid' ? 'active' : ''} cursor-pointer">標準</button>
-                            <button type="button" data-w3d-q="high" class="${save.quality === 'high' ? 'active' : ''} cursor-pointer">高畫質</button>
+                            <button type="button" data-w3d-q="low" class="${save.quality === 'low' ? 'active' : ''} cursor-pointer">${tr('流暢', 'Smooth', '軽量')}</button>
+                            <button type="button" data-w3d-q="mid" class="${save.quality === 'mid' ? 'active' : ''} cursor-pointer">${tr('標準', 'Balanced', '標準')}</button>
+                            <button type="button" data-w3d-q="high" class="${save.quality === 'high' ? 'active' : ''} cursor-pointer">${tr('高畫質', 'High', '高画質')}</button>
                         </div>
                     </div>
                     ${volHtml}
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 p-2.5 rounded-xl bg-slate-50 dark:bg-[#2C2C2E]">
+                        💡 操作提示：WASD / 左半螢幕動態搖桿移動 · Space / ⬆️ 跳躍 · 貼近岩壁自動攀爬 · E / ⚔️ 互動戰鬥
+                    </div>
                     <div class="grid grid-cols-2 gap-2 pt-1">
-                        <button type="button" id="lzhW3dSubGoArmory" class="py-2.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold cursor-pointer">🎒 角色與武器</button>
-                        <button type="button" onclick="LZHWorld3D.close()" class="py-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer">離開大世界</button>
+                        <button type="button" id="lzhW3dSubGoArmory" class="py-2.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold cursor-pointer">🎒 ${tr('角色與武器', 'Armory', '装備')}</button>
+                        <button type="button" onclick="LZHWorld3D.close()" class="py-2.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer">${tr('離開大世界', 'Exit World', 'ワールドを終了')}</button>
                     </div>
                 </div>
             `;
@@ -495,7 +660,7 @@
             document.getElementById('lzhW3dSubClose').onclick = closeSubPanel;
         } else if (subPanel === 'wish') {
             box.innerHTML = `
-                <div class="w-full max-w-xl p-5 rounded-3xl bg-[#111827] text-white border border-amber-400/30 space-y-4 shadow-2xl">
+                <div class="w-full max-w-xl p-5 rounded-3xl bg-[#111827] text-white border border-amber-400/30 space-y-4 shadow-2xl max-h-[88vh] overflow-y-auto">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <div class="text-base font-extrabold text-amber-300">✨ 星海祈願（3D 新角色＆武器池）</div>
@@ -628,59 +793,222 @@
     }
 
     /* =========================================================================
-       Three.js 卡通渲染場景（主角 + 武器 + 漂浮伴飛小狐 + 怪物 + 深淵魔王）
+       Three.js 3D 武器、四肢可動人形退回模型、以及開源骨骼 GLB 人形載入器
        ========================================================================= */
-    let toonFactory = null;
-
-    function buildPlayableCharacterMesh(THREE, toon, ch, wp) {
-        const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.85, 6, 12), toon(ch.bodyHex));
-        body.position.y = 1.05;
-        const cape = new THREE.Mesh(new THREE.ConeGeometry(0.58, 1.05, 8, 1, true), toon(ch.accentHex));
-        cape.position.set(0, 0.92, -0.14);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 14), toon(0xFFE7D1));
-        head.position.y = 1.96;
-        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.65), toon(ch.hairHex));
-        hair.position.y = 2.02;
-        g.add(body, cape, head, hair);
-
-        // 5★ 專屬元素背環光環
-        if (ch.rarity >= 5) {
-            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.045, 8, 24), toon(ch.haloHex));
-            halo.position.set(0, 1.55, -0.42);
-            g.add(halo);
-        }
-
-        // 右手 3D 武器
+    function buildWeaponMesh(THREE, toon, wp) {
         const wpGroup = new THREE.Group();
         const wpMat = toon(wp.colorHex);
         if (wp.shape === 'claymore') {
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.8, 0.08), wpMat);
-            blade.position.y = 0.9;
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.65, 0.07), wpMat);
+            blade.position.y = 0.82;
             wpGroup.add(blade);
         } else if (wp.shape === 'staff') {
-            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 8), wpMat);
-            rod.position.y = 0.9;
-            const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), toon(0xFDE047));
-            orb.position.y = 1.95;
+            const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.85, 8), wpMat);
+            rod.position.y = 0.85;
+            const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), toon(0xFDE047));
+            orb.position.y = 1.85;
             wpGroup.add(rod, orb);
         } else if (wp.shape === 'spear') {
-            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 8), wpMat);
-            shaft.position.y = 1.0;
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6), toon(0xFFFFFF));
-            tip.position.y = 2.25;
+            const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 2.05, 8), wpMat);
+            shaft.position.y = 0.95;
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.38, 6), toon(0xFFFFFF));
+            tip.position.y = 2.1;
             wpGroup.add(shaft, tip);
         } else {
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.45, 0.05), wpMat);
-            blade.position.y = 0.72;
-            const guard = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.12), toon(0xF59E0B));
-            guard.position.y = 0.05;
+            const blade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.35, 0.045), wpMat);
+            blade.position.y = 0.68;
+            const guard = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.07, 0.10), toon(0xF59E0B));
+            guard.position.y = 0.04;
             wpGroup.add(blade, guard);
         }
-        wpGroup.position.set(0.58, 0.95, 0.28);
-        wpGroup.rotation.x = 0.55;
-        g.add(wpGroup);
-        return g;
+        return wpGroup;
+    }
+
+    /**
+     * 四肢可動人形退回模型（載入 GLB 期間或離線環境顯示，具備手腳擺動與武器）
+     */
+    function buildArticulatedHumanoidFallback(THREE, toon, ch, wp) {
+        const g = new THREE.Group();
+        const skinMat = toon(0xFFE7D1);
+        const bodyMat = toon(ch.bodyHex);
+        const accentMat = toon(ch.accentHex);
+        const hairMat = toon(ch.hairHex);
+
+        // 軀幹與裙擺/披風
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.22, 0.68, 10), bodyMat);
+        torso.position.y = 1.18;
+        const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.56, 10, 1, true), accentMat);
+        skirt.position.set(0, 0.82, -0.02);
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.06, 6, 14), accentMat);
+        scarf.rotation.x = Math.PI / 2;
+        scarf.position.y = 1.48;
+
+        // 頭與動漫瀏海髮型
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.30, 16, 14), skinMat);
+        head.position.y = 1.78;
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.33, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.66), hairMat);
+        hair.position.y = 1.82;
+        const eyeGeo = new THREE.SphereGeometry(0.036, 8, 8);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1E293B });
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat); eyeL.position.set(-0.10, 1.77, 0.27);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat); eyeR.position.set(0.10, 1.77, 0.27);
+
+        // 四肢樞紐（走路／跑步／攀爬自然擺動）
+        const legGeo = new THREE.CapsuleGeometry(0.10, 0.56, 6, 8);
+        const armGeo = new THREE.CapsuleGeometry(0.08, 0.46, 6, 8);
+
+        const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.14, 0.82, 0);
+        const leftLegMesh = new THREE.Mesh(legGeo, bodyMat); leftLegMesh.position.y = -0.38;
+        leftLegPivot.add(leftLegMesh);
+
+        const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.14, 0.82, 0);
+        const rightLegMesh = new THREE.Mesh(legGeo, bodyMat); rightLegMesh.position.y = -0.38;
+        rightLegPivot.add(rightLegMesh);
+
+        const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.34, 1.42, 0);
+        const leftArmMesh = new THREE.Mesh(armGeo, skinMat); leftArmMesh.position.y = -0.28;
+        leftArmPivot.add(leftArmMesh);
+
+        const rightArmPivot = new THREE.Group(); rightArmPivot.position.set(0.34, 1.42, 0);
+        const rightArmMesh = new THREE.Mesh(armGeo, skinMat); rightArmMesh.position.y = -0.28;
+        const wpGroup = buildWeaponMesh(THREE, toon, wp);
+        wpGroup.position.set(0.04, -0.52, 0.14);
+        wpGroup.rotation.x = 0.85;
+        rightArmPivot.add(rightArmMesh, wpGroup);
+
+        g.add(torso, skirt, scarf, head, hair, eyeL, eyeR, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot);
+
+        if (ch.rarity >= 5) {
+            const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 8, 24), toon(ch.haloHex));
+            halo.position.set(0, 1.45, -0.38);
+            g.add(halo);
+        }
+
+        return {
+            group: g,
+            limbs: { leftLeg: leftLegPivot, rightLeg: rightLegPivot, leftArm: leftArmPivot, rightArm: rightArmPivot }
+        };
+    }
+
+    async function loadGltfLoaderClass() {
+        if (GLTF_LOADER_CLASS) return GLTF_LOADER_CLASS;
+        try {
+            const mod = await import(GLTF_LOADER_SPEC);
+            GLTF_LOADER_CLASS = mod.GLTFLoader || null;
+            return GLTF_LOADER_CLASS;
+        } catch (e1) {
+            try {
+                const mod2 = await import(GLTF_LOADER_CDN);
+                GLTF_LOADER_CLASS = mod2.GLTFLoader || null;
+                return GLTF_LOADER_CLASS;
+            } catch (e2) {
+                return null;
+            }
+        }
+    }
+
+    function playSkeletalAction(kind) {
+        if (!playerMixer) return;
+        const nextAction = playerActions[kind] || playerActions.walk || playerActions.idle;
+        if (!nextAction || playerActions.active === nextAction) return;
+        if (playerActions.active) {
+            playerActions.active.fadeOut(0.18);
+        }
+        nextAction.reset().fadeIn(0.18).play();
+        playerActions.active = nextAction;
+    }
+
+    async function upgradePlayerToRiggedHumanoid(THREE, toon, ch, wp, targetGroup) {
+        if (navigator.onLine === false) return;
+        const LoaderCls = await loadGltfLoaderClass();
+        if (!LoaderCls) return;
+
+        const genderKey = ch.gender === 'male' ? 'male' : 'female';
+        const url = HUMANOID_GLB_URLS[genderKey];
+
+        const applyGltfToGroup = (gltf) => {
+            if (!targetGroup || targetGroup !== playerGroup || !scene) return;
+            const modelRoot = gltf.scene;
+            // 自動測量包圍盒並統一縮放為 1.88m 身高、腳底對齊 y = 0
+            modelRoot.scale.set(1, 1, 1);
+            modelRoot.position.set(0, 0, 0);
+            modelRoot.updateMatrixWorld(true);
+            const box = new THREE.Box3().setFromObject(modelRoot);
+            const sizeY = Math.max(0.1, box.max.y - box.min.y);
+            const scaleFactor = 1.88 / sizeY;
+            modelRoot.scale.setScalar(scaleFactor);
+            modelRoot.updateMatrixWorld(true);
+            const scaledBox = new THREE.Box3().setFromObject(modelRoot);
+            modelRoot.position.y = -scaledBox.min.y;
+
+            // 清空退回模型並掛入骨骼人形模型 + 武器 + 五星光環
+            while (targetGroup.children.length > 0) {
+                targetGroup.remove(targetGroup.children[0]);
+            }
+            playerFallbackLimbs = null;
+            targetGroup.add(modelRoot);
+
+            // 掛載 3D 武器於右手骨架或手側錨點
+            let rightHandBone = null;
+            modelRoot.traverse((obj) => {
+                if (obj.isMesh && obj.material) {
+                    obj.castShadow = false;
+                    obj.receiveShadow = false;
+                }
+                if (!rightHandBone && obj.isBone && /righthand|hand_r|r_hand/i.test(obj.name || '')) {
+                    rightHandBone = obj;
+                }
+            });
+
+            const wpMesh = buildWeaponMesh(THREE, toon, wp);
+            if (rightHandBone) {
+                wpMesh.scale.setScalar(1 / scaleFactor * 0.72);
+                wpMesh.rotation.set(Math.PI / 2, 0, 0);
+                rightHandBone.add(wpMesh);
+            } else {
+                wpMesh.position.set(0.46, 0.95, 0.22);
+                wpMesh.rotation.x = 0.6;
+                targetGroup.add(wpMesh);
+            }
+
+            if (ch.rarity >= 5) {
+                const halo = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.042, 8, 24), toon(ch.haloHex));
+                halo.position.set(0, 1.48, -0.40);
+                targetGroup.add(halo);
+            }
+
+            // 建立骨骼動畫播放器（Idle / Walk / Run）
+            if (Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+                playerMixer = new THREE.AnimationMixer(modelRoot);
+                const clips = gltf.animations;
+                const findClip = (re) => clips.find((c) => re.test(c.name || ''));
+                const idleClip = findClip(/idle|stand/i) || clips[0];
+                const walkClip = findClip(/walk/i) || clips[Math.min(1, clips.length - 1)] || idleClip;
+                const runClip = findClip(/run|sprint|samba|jog/i) || walkClip;
+                playerActions = {
+                    idle: playerMixer.clipAction(idleClip),
+                    walk: playerMixer.clipAction(walkClip),
+                    run: playerMixer.clipAction(runClip),
+                    active: null
+                };
+                playSkeletalAction('idle');
+            }
+        };
+
+        try {
+            const loader = new LoaderCls();
+            loader.load(
+                url,
+                (gltf) => {
+                    glbModelCache.set(genderKey, true);
+                    applyGltfToGroup(gltf);
+                },
+                undefined,
+                () => {
+                    // 網路受限時靜默維持四肢可動人形模型
+                }
+            );
+        } catch (e) {}
     }
 
     function buildFloatingKohakuGuide(THREE, toon) {
@@ -701,15 +1029,58 @@
         return g;
     }
 
+    function spawnPlayerRig(THREE, toon, pos, rotY) {
+        if (playerGroup && scene) {
+            scene.remove(playerGroup);
+        }
+        playerMixer = null;
+        playerActions = { idle: null, walk: null, run: null, active: null };
+
+        const ch = getEquippedChar();
+        const wp = getEquippedWeapon();
+        const fb = buildArticulatedHumanoidFallback(THREE, toon, ch, wp);
+        playerGroup = fb.group;
+        playerFallbackLimbs = fb.limbs;
+        playerGroup.position.copy(pos);
+        playerGroup.rotation.y = rotY;
+        scene.add(playerGroup);
+
+        // 非同步無縫升級成 Three.js MIT 開源骨骼人形 GLB 模型
+        upgradePlayerToRiggedHumanoid(THREE, toon, ch, wp, playerGroup);
+    }
+
     function rebuildPlayer3DMesh() {
         if (!THREE_MOD || !scene || !toonFactory || !playerGroup) return;
         const pos = playerGroup.position.clone();
         const rotY = playerGroup.rotation.y;
-        scene.remove(playerGroup);
-        playerGroup = buildPlayableCharacterMesh(THREE_MOD, toonFactory, getEquippedChar(), getEquippedWeapon());
-        playerGroup.position.copy(pos);
-        playerGroup.rotation.y = rotY;
-        scene.add(playerGroup);
+        spawnPlayerRig(THREE_MOD, toonFactory, pos, rotY);
+    }
+
+    function updateStaminaHud() {
+        const wrap = document.getElementById('lzhW3dStaminaWrap');
+        const arc = document.getElementById('lzhW3dStaminaArc');
+        const badge = document.getElementById('lzhW3dClimbBadge');
+        if (!wrap || !arc) return;
+        const show = isClimbing || stamina < MAX_STAMINA - 0.5;
+        wrap.classList.toggle('hidden', !show);
+        if (badge) badge.classList.toggle('hidden', !isClimbing);
+        if (!show) return;
+        const pct = Math.max(0, Math.min(1, stamina / MAX_STAMINA));
+        const circ = 87.96;
+        arc.setAttribute('stroke-dashoffset', String((circ * (1 - pct)).toFixed(2)));
+        arc.setAttribute('stroke', pct < 0.25 ? '#FF3B30' : pct < 0.55 ? '#FF9500' : '#34C759');
+    }
+
+    function getSurfaceHeightAt(x, z, curY) {
+        let h = 0;
+        for (const box of climbables) {
+            if (x >= box.minX - 0.25 && x <= box.maxX + 0.25 && z >= box.minZ - 0.25 && z <= box.maxZ + 0.25) {
+                if (curY >= box.maxY - 0.55) {
+                    h = Math.max(h, box.maxY);
+                }
+            }
+        }
+        return h;
     }
 
     async function initThreeScene() {
@@ -717,29 +1088,33 @@
         if (!mount) return;
         disposeThree();
         try {
-            THREE_MOD = THREE_MOD || await import(THREE_CDN);
+            THREE_MOD = THREE_MOD || await import('three').catch(() => import(THREE_CDN));
         } catch (err) {
             mount.innerHTML = `<div class="p-8 text-center text-sm text-white">首次載入 3D 引擎需網路連線，載入一次後會快取於本機。</div>`;
             return;
         }
 
         const THREE = THREE_MOD;
-        const w = mount.clientWidth || window.innerWidth;
-        const h = mount.clientHeight || window.innerHeight;
+        const rect0 = mount.getBoundingClientRect();
+        const w = Math.max(320, Math.round(rect0.width || window.innerWidth));
+        const h = Math.max(240, Math.round(rect0.height || window.innerHeight));
 
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0x88D0FF);
-        scene.fog = new THREE.Fog(0xC2EAFF, 32, 95);
-        camera = new THREE.PerspectiveCamera(56, w / h, 0.1, 160);
+        scene.fog = new THREE.Fog(0xC2EAFF, 36, 105);
+        camera = new THREE.PerspectiveCamera(56, w / h, 0.1, 180);
 
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
         applyQualityToRenderer();
-        renderer.setSize(w, h);
+        renderer.setSize(w, h, true);
+        renderer.domElement.style.display = 'block';
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
         mount.innerHTML = '';
         mount.appendChild(renderer.domElement);
 
-        scene.add(new THREE.HemisphereLight(0xFFFDF5, 0x5FB86B, 1.2));
-        const sun = new THREE.DirectionalLight(0xFFF3D4, 1.3);
+        scene.add(new THREE.HemisphereLight(0xFFFDF5, 0x5FB86B, 1.25));
+        const sun = new THREE.DirectionalLight(0xFFF3D4, 1.35);
         sun.position.set(24, 38, 18);
         scene.add(sun);
 
@@ -759,32 +1134,54 @@
         plaza.position.y = 0.06;
         scene.add(plaza);
 
-        // 卡通林木與古遺跡石柱
+        // 卡通林木
         const trunkGeo = new THREE.CylinderGeometry(0.28, 0.42, 2.3, 8);
         const crownGeo = new THREE.ConeGeometry(1.75, 3.6, 8);
         const trunkMat = toon(0x8B5A3C);
         const leafMat = toon(0x36B36B);
         for (let i = 0; i < 26; i++) {
             const ang = (i / 26) * Math.PI * 2;
-            const r = 19 + (i % 4) * 5.8;
+            const r = 22 + (i % 4) * 5.6;
             const g = new THREE.Group();
-            const tr = new THREE.Mesh(trunkGeo, trunkMat); tr.position.y = 1.15;
-            const lf = new THREE.Mesh(crownGeo, leafMat); lf.position.y = 3.3;
-            g.add(tr, lf);
+            const trMesh = new THREE.Mesh(trunkGeo, trunkMat); trMesh.position.y = 1.15;
+            const lfMesh = new THREE.Mesh(crownGeo, leafMat); lfMesh.position.y = 3.3;
+            g.add(trMesh, lfMesh);
             g.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
             scene.add(g);
         }
 
+        // 可攀爬的遺跡高台與岩壁（頂端配置草地層與稀有知識水晶！）
+        climbables = [];
+        const addClimbableCliff = (cx, cz, width, depth, height, rockHex, capHex) => {
+            const rock = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), toon(rockHex));
+            rock.position.set(cx, height / 2, cz);
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(width + 0.18, 0.28, depth + 0.18), toon(capHex));
+            cap.position.set(cx, height + 0.06, cz);
+            scene.add(rock, cap);
+            climbables.push({
+                cx, cz, width, depth, maxY: height + 0.2,
+                minX: cx - width / 2, maxX: cx + width / 2,
+                minZ: cz - depth / 2, maxZ: cz + depth / 2
+            });
+        };
+        addClimbableCliff(-14, -12, 6.2, 5.2, 4.6, 0x94A3B8, 0x5AC868);
+        addClimbableCliff(14, -10, 5.4, 5.4, 5.8, 0x8D7B68, 0x6FD277);
+        addClimbableCliff(-15, 13, 4.8, 4.8, 3.8, 0x78716C, 0x34C759);
+        addClimbableCliff(15, 13, 5.6, 4.4, 4.4, 0x94A3B8, 0x5AC868);
+
         // 主角 + 漂浮伴飛小狐
-        playerGroup = buildPlayableCharacterMesh(THREE, toon, getEquippedChar(), getEquippedWeapon());
-        playerGroup.position.set(0, 0, 5);
-        scene.add(playerGroup);
+        playerVy = 0;
+        isGrounded = true;
+        isClimbing = false;
+        climbBox = null;
+        stamina = MAX_STAMINA;
+        spawnPlayerRig(THREE, toon, new THREE.Vector3(0, 0, 5), 0);
 
         kohakuFloatGroup = buildFloatingKohakuGuide(THREE, toon);
         kohakuFloatGroup.position.set(1.2, 2.4, 4.4);
         scene.add(kohakuFloatGroup);
 
-        // 生成單字史萊姆、深淵魔王（整合頑固單字！）、知識水晶
+        // 生成單字史萊姆、深淵魔王、地面與高台知識水晶
         entities = [];
         const spawnSlime = (x, z, name, color) => {
             const mesh = new THREE.Group();
@@ -798,10 +1195,10 @@
             scene.add(mesh);
             entities.push({ type: 'slime', name, mesh, hp: 70, maxHp: 70, alive: true, phase: Math.random() * 6 });
         };
-        spawnSlime(-9, -5, '草元素單字史萊姆', 0x34C759);
-        spawnSlime(10, -4, '水元素單字史萊姆', 0x007AFF);
-        spawnSlime(-12, 9, '雷元素單字史萊姆', 0xAF52DE);
-        spawnSlime(12, 10, '火元素單字史萊姆', 0xFF9500);
+        spawnSlime(-9, -4, '草元素單字史萊姆', 0x34C759);
+        spawnSlime(9, -3, '水元素單字史萊姆', 0x007AFF);
+        spawnSlime(-9, 9, '雷元素單字史萊姆', 0xAF52DE);
+        spawnSlime(10, 9, '火元素單字史萊姆', 0xFF9500);
 
         const bossGroup = new THREE.Group();
         const bBody = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2, 0), toon(0xE11D48));
@@ -813,51 +1210,104 @@
         scene.add(bossGroup);
         entities.push({ type: 'boss', name: '深淵魔王・遺忘巨龍（討伐頑固錯字）', mesh: bossGroup, hp: 150, maxHp: 150, alive: true, phase: 0 });
 
-        [[-6, 13], [7, 14], [0, -11]].forEach(([x, z], idx) => {
-            const cMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), toon(0x38BDF8));
-            cMesh.position.set(x, 1.4, z);
+        // 地面＋岩壁頂端寶藏水晶（鼓勵攀爬探索！）
+        [
+            [-6, 1.4, 13, '知識水晶 #1（草原）'],
+            [7, 1.4, 14, '知識水晶 #2（草原）'],
+            [-14, 6.0, -12, '高台秘寶水晶（攀爬獎勵）'],
+            [14, 7.2, -10, '遺跡之巔水晶（攀爬獎勵）']
+        ].forEach(([x, baseY, z, cname], idx) => {
+            const cMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), toon(idx >= 2 ? 0xFACC15 : 0x38BDF8));
+            cMesh.position.set(x, baseY, z);
             scene.add(cMesh);
-            entities.push({ type: 'crystal', name: `知識水晶 #${idx + 1}（採集新單字）`, mesh: cMesh, alive: true, phase: idx });
+            entities.push({ type: 'crystal', name: cname, mesh: cMesh, baseY, alive: true, phase: idx });
         });
 
-        // 獨立右半螢幕觸控旋轉視角（支援平板多點觸控與滑鼠拖曳！）
-        let camPointerId = null, prevX = 0, prevY = 0;
-        renderer.domElement.addEventListener('pointerdown', (e) => {
-            if (camPointerId !== null) return;
-            camPointerId = e.pointerId;
-            prevX = e.clientX; prevY = e.clientY;
-        });
-        window.addEventListener('pointermove', (e) => {
-            if (e.pointerId !== camPointerId) return;
+        // 立即計算並鎖定第三人稱攝影機位置（徹底杜絕轉向偏移！）
+        const snapCameraToPlayer = () => {
+            if (!camera || !playerGroup) return;
+            const camDist = 9.4;
+            const tx = playerGroup.position.x + Math.sin(yaw) * Math.cos(pitch) * camDist;
+            const tz = playerGroup.position.z + Math.cos(yaw) * Math.cos(pitch) * camDist;
+            const ty = playerGroup.position.y + 1.85 + Math.sin(pitch) * camDist;
+            camera.position.set(tx, ty, tz);
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.45, playerGroup.position.z);
+        };
+        snapCameraToPlayer();
+
+        // 獨立右半螢幕觸控旋轉視角（嚴格排除左搖桿區與按鈕）
+        activeCamPointerId = null;
+        let prevX = 0, prevY = 0;
+        const onCanvasPointerDown = (e) => {
+            if (activeCamPointerId !== null || combatState || subPanel) return;
+            if (e.target && e.target.closest && e.target.closest('button, #lzhW3dJoyZone')) return;
+            activeCamPointerId = e.pointerId;
+            prevX = e.clientX;
+            prevY = e.clientY;
+        };
+        const onWinPointerMove = (e) => {
+            if (e.pointerId !== activeCamPointerId) return;
             yaw -= (e.clientX - prevX) * 0.0065 * (save.camSensitivity || 1);
-            pitch = Math.max(0.12, Math.min(0.68, pitch + (e.clientY - prevY) * 0.004));
-            prevX = e.clientX; prevY = e.clientY;
-        });
-        const endCam = (e) => { if (e.pointerId === camPointerId) camPointerId = null; };
-        window.addEventListener('pointerup', endCam);
-        window.addEventListener('pointercancel', endCam);
+            pitch = Math.max(0.12, Math.min(0.72, pitch + (e.clientY - prevY) * 0.0042));
+            prevX = e.clientX;
+            prevY = e.clientY;
+        };
+        const onWinPointerEnd = (e) => {
+            if (e.pointerId === activeCamPointerId) activeCamPointerId = null;
+        };
+        renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown);
+        window.addEventListener('pointermove', onWinPointerMove);
+        window.addEventListener('pointerup', onWinPointerEnd);
+        window.addEventListener('pointercancel', onWinPointerEnd);
 
-        const onResize = () => {
+        // 徹底修復旋轉螢幕／縮放視窗導致的鏡頭偏移
+        const syncCanvasAndCameraImmediate = () => {
             if (!renderer || !camera || !mount) return;
-            const nw = mount.clientWidth || window.innerWidth;
-            const nh = mount.clientHeight || window.innerHeight;
+            activeCamPointerId = null;
+            const r = mount.getBoundingClientRect();
+            const nw = Math.max(240, Math.round(r.width || window.innerWidth));
+            const nh = Math.max(200, Math.round(r.height || window.innerHeight));
             camera.aspect = nw / nh;
             camera.updateProjectionMatrix();
-            renderer.setSize(nw, nh);
+            renderer.setSize(nw, nh, true);
+            snapCameraToPlayer();
+            updatePortraitOverlayVisibility();
         };
-        window.addEventListener('resize', onResize);
+        const onOrientationChange = () => {
+            syncCanvasAndCameraImmediate();
+            setTimeout(syncCanvasAndCameraImmediate, 120);
+            setTimeout(syncCanvasAndCameraImmediate, 320);
+        };
+        window.addEventListener('resize', syncCanvasAndCameraImmediate);
+        window.addEventListener('orientationchange', onOrientationChange);
+
+        let resizeObs = null;
+        if (typeof ResizeObserver !== 'undefined') {
+            resizeObs = new ResizeObserver(() => syncCanvasAndCameraImmediate());
+            resizeObs.observe(mount);
+        }
 
         const onKeyDown = (e) => {
             keys[e.code] = true;
             if (e.code === 'KeyE' && !combatState && !subPanel) tryInteractNearest();
+            if (e.code === 'Space' && !combatState && !subPanel) {
+                e.preventDefault();
+                triggerPlayerJump();
+            }
         };
         const onKeyUp = (e) => { keys[e.code] = false; };
         window.addEventListener('keydown', onKeyDown);
         window.addEventListener('keyup', onKeyUp);
+
         renderer._cleanupListeners = () => {
-            window.removeEventListener('resize', onResize);
+            window.removeEventListener('pointermove', onWinPointerMove);
+            window.removeEventListener('pointerup', onWinPointerEnd);
+            window.removeEventListener('pointercancel', onWinPointerEnd);
+            window.removeEventListener('resize', syncCanvasAndCameraImmediate);
+            window.removeEventListener('orientationchange', onOrientationChange);
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp);
+            if (resizeObs) resizeObs.disconnect();
         };
 
         let lastTime = performance.now();
@@ -866,6 +1316,11 @@
             animFrameId = requestAnimationFrame(tick);
             const dt = Math.min(0.05, (now - lastTime) / 1000);
             lastTime = now;
+
+            if (playerMixer) {
+                playerMixer.update(dt);
+            }
+
             banterTimer += dt;
             if (banterTimer > 16 && !combatState && !subPanel) {
                 banterTimer = 0;
@@ -879,40 +1334,169 @@
                 if (keys.KeyA || keys.ArrowLeft) ix -= 1;
                 if (keys.KeyD || keys.ArrowRight) ix += 1;
                 const len = Math.hypot(ix, iz);
-                if (len > 0.06) {
-                    const clampLen = Math.min(1, len);
-                    ix = (ix / len) * clampLen;
-                    iz = (iz / len) * clampLen;
-                    const ch = getEquippedChar();
-                    const sprinting = Date.now() < sprintUntil ? 1.55 : 1.0;
-                    const speed = 9.2 * (ch.speedBonus || 1) * sprinting;
-                    const sin = Math.sin(yaw), cos = Math.cos(yaw);
-                    const mx = ix * cos + iz * sin;
-                    const mz = -ix * sin + iz * cos;
-                    playerGroup.position.x = Math.max(-44, Math.min(44, playerGroup.position.x + mx * speed * dt));
-                    playerGroup.position.z = Math.max(-44, Math.min(44, playerGroup.position.z + mz * speed * dt));
-                    playerGroup.rotation.y = Math.atan2(mx, mz);
-                    playerGroup.position.y = Math.abs(Math.sin(now * 0.013)) * 0.22;
+                const isMoving = len > 0.06;
+                const isSprinting = isMoving && !isClimbing && Date.now() < sprintUntil && stamina > 2;
+
+                if (isClimbing && climbBox) {
+                    // 攀爬狀態物理：上下攀爬與沿牆橫移
+                    const climbSpeed = 3.8;
+                    const upInput = isMoving ? (-iz / len) * Math.min(1, len) : 0;
+                    const sideInput = isMoving ? (ix / len) * Math.min(1, len) : 0;
+
+                    playerGroup.position.y += upInput * climbSpeed * dt;
+                    // 沿牆切線橫移（垂直於 climbNormal）
+                    const tanX = -climbNormal.z;
+                    const tanZ = climbNormal.x;
+                    playerGroup.position.x += tanX * sideInput * (climbSpeed * 0.7) * dt;
+                    playerGroup.position.z += tanZ * sideInput * (climbSpeed * 0.7) * dt;
+                    playerGroup.rotation.y = Math.atan2(-climbNormal.x, -climbNormal.z);
+
+                    // 消耗體力
+                    const drain = isMoving ? 15 * dt : 3.2 * dt;
+                    stamina = Math.max(0, stamina - drain);
+
+                    // 檢查是否登頂翻越、觸地鬆手、滑出牆緣或體力耗盡
+                    if (playerGroup.position.y >= climbBox.maxY - 0.35 && upInput > 0.1) {
+                        completeClimbMantle();
+                    } else if (playerGroup.position.y <= 0.08 && upInput < -0.1) {
+                        playerGroup.position.y = 0;
+                        isClimbing = false;
+                        climbBox = null;
+                        isGrounded = true;
+                    } else {
+                        const outX = playerGroup.position.x < climbBox.minX - PLAYER_RADIUS - 0.2 || playerGroup.position.x > climbBox.maxX + PLAYER_RADIUS + 0.2;
+                        const outZ = playerGroup.position.z < climbBox.minZ - PLAYER_RADIUS - 0.2 || playerGroup.position.z > climbBox.maxZ + PLAYER_RADIUS + 0.2;
+                        if (outX || outZ || stamina <= 0.1) {
+                            if (stamina <= 0.1) showKohakuLine('小狐：「哎呀沒體力滑下來了！先歇口氣回滿再爬～」');
+                            isClimbing = false;
+                            climbBox = null;
+                            isGrounded = false;
+                            playerVy = 0;
+                        }
+                    }
+
+                    if (playerMixer) playSkeletalAction(isMoving ? 'walk' : 'idle');
+                    if (playerFallbackLimbs) {
+                        const t = isMoving ? now * 0.012 : 0;
+                        playerFallbackLimbs.leftArm.rotation.x = -2.2 + Math.sin(t) * 0.35;
+                        playerFallbackLimbs.rightArm.rotation.x = -2.2 - Math.sin(t) * 0.35;
+                        playerFallbackLimbs.leftLeg.rotation.x = Math.sin(t) * 0.3;
+                        playerFallbackLimbs.rightLeg.rotation.x = -Math.sin(t) * 0.3;
+                    }
                 } else {
-                    playerGroup.position.y *= 0.85;
+                    // 正常行走／衝刺／跳躍物理
+                    if (isSprinting) {
+                        stamina = Math.max(0, stamina - 18 * dt);
+                    } else if (isGrounded) {
+                        stamina = Math.min(MAX_STAMINA, stamina + 24 * dt);
+                    }
+
+                    if (isMoving) {
+                        const clampLen = Math.min(1, len);
+                        const nx = (ix / len) * clampLen;
+                        const nz = (iz / len) * clampLen;
+                        const ch = getEquippedChar();
+                        const speed = 9.0 * (ch.speedBonus || 1) * (isSprinting ? 1.52 : 1.0);
+                        const sin = Math.sin(yaw), cos = Math.cos(yaw);
+                        const mx = nx * cos + nz * sin;
+                        const mz = -nx * sin + nz * cos;
+
+                        let nextX = Math.max(-44, Math.min(44, playerGroup.position.x + mx * speed * dt));
+                        let nextZ = Math.max(-44, Math.min(44, playerGroup.position.z + mz * speed * dt));
+
+                        // 檢測是否撞到可攀爬岩壁側面
+                        for (const box of climbables) {
+                            if (playerGroup.position.y < box.maxY - 0.4) {
+                                const insideX = nextX > box.minX - PLAYER_RADIUS && nextX < box.maxX + PLAYER_RADIUS;
+                                const insideZ = nextZ > box.minZ - PLAYER_RADIUS && nextZ < box.maxZ + PLAYER_RADIUS;
+                                if (insideX && insideZ) {
+                                    // 計算最接近哪一面牆
+                                    const dLeft = Math.abs(playerGroup.position.x - (box.minX - PLAYER_RADIUS));
+                                    const dRight = Math.abs(playerGroup.position.x - (box.maxX + PLAYER_RADIUS));
+                                    const dFront = Math.abs(playerGroup.position.z - (box.maxZ + PLAYER_RADIUS));
+                                    const dBack = Math.abs(playerGroup.position.z - (box.minZ - PLAYER_RADIUS));
+                                    const minD = Math.min(dLeft, dRight, dFront, dBack);
+
+                                    if (minD === dLeft) { nextX = box.minX - PLAYER_RADIUS; climbNormal = { x: -1, z: 0 }; }
+                                    else if (minD === dRight) { nextX = box.maxX + PLAYER_RADIUS; climbNormal = { x: 1, z: 0 }; }
+                                    else if (minD === dFront) { nextZ = box.maxZ + PLAYER_RADIUS; climbNormal = { x: 0, z: 1 }; }
+                                    else { nextZ = box.minZ - PLAYER_RADIUS; climbNormal = { x: 0, z: -1 }; }
+
+                                    if (stamina > 10 && nz < -0.15) {
+                                        isClimbing = true;
+                                        climbBox = box;
+                                        isGrounded = false;
+                                        playerVy = 0;
+                                        playerGroup.position.y = Math.max(0.35, playerGroup.position.y);
+                                        showKohakuLine('小狐：「貼上岩壁開始攀爬啦！向上推直達山頂～」');
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+
+                        playerGroup.position.x = nextX;
+                        playerGroup.position.z = nextZ;
+                        playerGroup.rotation.y = Math.atan2(mx, mz);
+
+                        if (playerMixer) playSkeletalAction(isSprinting ? 'run' : 'walk');
+                        if (playerFallbackLimbs) {
+                            const freq = isSprinting ? 0.017 : 0.012;
+                            const swing = isGrounded ? Math.sin(now * freq) * (isSprinting ? 0.8 : 0.55) : 0.35;
+                            playerFallbackLimbs.leftLeg.rotation.x = swing;
+                            playerFallbackLimbs.rightLeg.rotation.x = -swing;
+                            playerFallbackLimbs.leftArm.rotation.x = -swing * 0.85;
+                            playerFallbackLimbs.rightArm.rotation.x = swing * 0.65;
+                        }
+                    } else {
+                        if (playerMixer) playSkeletalAction('idle');
+                        if (playerFallbackLimbs) {
+                            playerFallbackLimbs.leftLeg.rotation.x *= 0.82;
+                            playerFallbackLimbs.rightLeg.rotation.x *= 0.82;
+                            playerFallbackLimbs.leftArm.rotation.x *= 0.82;
+                            playerFallbackLimbs.rightArm.rotation.x *= 0.82;
+                        }
+                    }
+
+                    // 垂直重力與地面／高台落差碰撞
+                    const surfaceY = getSurfaceHeightAt(playerGroup.position.x, playerGroup.position.z, playerGroup.position.y);
+                    if (!isClimbing) {
+                        if (!isGrounded || playerGroup.position.y > surfaceY + 0.02) {
+                            playerVy += GRAVITY * dt;
+                            playerGroup.position.y += playerVy * dt;
+                            if (playerGroup.position.y <= surfaceY) {
+                                playerGroup.position.y = surfaceY;
+                                playerVy = 0;
+                                isGrounded = true;
+                            } else {
+                                isGrounded = false;
+                            }
+                        } else {
+                            playerGroup.position.y = surfaceY;
+                            playerVy = 0;
+                            isGrounded = true;
+                        }
+                    }
                 }
 
-                // 漂浮伴飛小狐平滑跟隨在主角右後方肩膀上空！
+                updateStaminaHud();
+
+                // 漂浮伴飛小狐平滑跟隨在主角右後方肩膀上空
                 if (kohakuFloatGroup) {
                     const ang = playerGroup.rotation.y;
                     const targetKx = playerGroup.position.x + Math.cos(ang) * 1.15 - Math.sin(ang) * 0.85;
                     const targetKz = playerGroup.position.z - Math.sin(ang) * 1.15 - Math.cos(ang) * 0.85;
                     const targetKy = playerGroup.position.y + 2.25 + Math.sin(now * 0.004) * 0.24;
-                    kohakuFloatGroup.position.lerp(new THREE.Vector3(targetKx, targetKy, targetKz), 0.1);
+                    kohakuFloatGroup.position.lerp(new THREE.Vector3(targetKx, targetKy, targetKz), 0.12);
                     kohakuFloatGroup.rotation.y = playerGroup.rotation.y;
                 }
 
-                const camDist = 9.6;
+                const camDist = 9.4;
                 const targetX = playerGroup.position.x + Math.sin(yaw) * Math.cos(pitch) * camDist;
                 const targetZ = playerGroup.position.z + Math.cos(yaw) * Math.cos(pitch) * camDist;
-                const targetY = playerGroup.position.y + 1.8 + Math.sin(pitch) * camDist;
-                camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.14);
-                camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.5, playerGroup.position.z);
+                const targetY = playerGroup.position.y + 1.85 + Math.sin(pitch) * camDist;
+                camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.18);
+                camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.45, playerGroup.position.z);
             }
 
             let nearest = null, nearestDist = 5.2;
@@ -920,8 +1504,13 @@
                 if (!ent.alive) continue;
                 ent.phase += dt * 2.4;
                 if (ent.type === 'slime') ent.mesh.position.y = Math.abs(Math.sin(ent.phase)) * 0.45;
-                else if (ent.type === 'crystal') { ent.mesh.rotation.y += dt * 1.8; ent.mesh.position.y = 1.4 + Math.sin(ent.phase) * 0.25; }
-                else if (ent.type === 'boss') { ent.mesh.rotation.y += dt * 0.55; ent.mesh.position.y = Math.sin(ent.phase * 0.7) * 0.35; }
+                else if (ent.type === 'crystal') {
+                    ent.mesh.rotation.y += dt * 1.8;
+                    ent.mesh.position.y = (ent.baseY || 1.4) + Math.sin(ent.phase) * 0.25;
+                } else if (ent.type === 'boss') {
+                    ent.mesh.rotation.y += dt * 0.55;
+                    ent.mesh.position.y = Math.sin(ent.phase * 0.7) * 0.35;
+                }
                 if (playerGroup) {
                     const d = playerGroup.position.distanceTo(ent.mesh.position);
                     if (d < nearestDist) { nearestDist = d; nearest = ent; }
@@ -948,8 +1537,12 @@
         boss.alive = true;
         boss.hp = boss.maxHp;
         boss.mesh.visible = true;
+        isClimbing = false;
+        climbBox = null;
         if (playerGroup) {
             playerGroup.position.set(0, 0, -19);
+            playerVy = 0;
+            isGrounded = true;
         }
         startCombat(boss);
     }
@@ -1011,10 +1604,11 @@
             nearest.alive = false;
             nearest.mesh.visible = false;
             worldStats.crystals += 1;
-            worldStats.coinsEarned += 40;
+            const bonus = (nearest.baseY || 1.4) > 3 ? 80 : 40;
+            worldStats.coinsEarned += bonus;
             const q = pickVocabQuestion(false);
-            if (global.LZHGamification) global.LZHGamification.addCoins(40, `採集知識水晶：${q.word}`);
-            showKohakuLine(`小狐：「讚喔！採集到「${q.word}（${q.answer}）」＋ 🪙 40 金幣！」`);
+            if (global.LZHGamification) global.LZHGamification.addCoins(bonus, `採集${nearest.name}：${q.word}`);
+            showKohakuLine(`小狐：「讚喔！採集到「${q.word}（${q.answer}）」＋ 🪙 ${bonus} 金幣！」`);
             updateWorldHud();
             return;
         }
@@ -1033,7 +1627,7 @@
         if (hl) hl.textContent = `HP ${worldStats.hp}`;
         if (hb) hb.style.width = `${Math.max(0, Math.round((worldStats.hp / worldStats.maxHp) * 100))}%`;
         if (wl) wl.textContent = `⚔️ ${wp.name} · 🪙 +${worldStats.coinsEarned}`;
-        if (ab) ab.innerHTML = `<span>🐉</span><span>深淵魔王 (${getRealAbyssBossWords().length})</span>`;
+        if (ab) ab.innerHTML = `<span>🐉</span><span>${tr('深淵魔王', 'Abyss Boss', '深淵ボス')} (${getRealAbyssBossWords().length})</span>`;
     }
 
     function renderCombatOverlay() {
@@ -1132,19 +1726,24 @@
             renderer = null;
         }
         scene = null; camera = null; playerGroup = null; kohakuFloatGroup = null;
-        entities = []; combatState = null; subPanel = ''; keys = {}; joyVec = { x: 0, z: 0 };
+        playerMixer = null; playerActions = { idle: null, walk: null, run: null, active: null };
+        playerFallbackLimbs = null; activeCamPointerId = null;
+        entities = []; climbables = []; combatState = null; subPanel = '';
+        keys = {}; joyVec = { x: 0, z: 0 };
+        isClimbing = false; climbBox = null; playerVy = 0; isGrounded = true;
     }
 
     function open(initialFocus = '') {
+        portraitDismissed = false;
         const el = ensureModal();
         el.classList.remove('hidden');
         el.classList.add('flex');
+        if (document.body) document.body.classList.add('lzh-w3d-open');
+        lockLandscapeIfSupported();
         if (global.LZHTelemetry) global.LZHTelemetry.track('world3d_enter', { focus: initialFocus || 'explore' });
-        if (!canEnter3DWorld()) { renderGateOrDownload('web_only'); return; }
-        // 若處於離線且尚未下載資源包，才提示下載；連線時直接無縫進入大世界
         const installed = !global.LZHOfflineResources || global.LZHOfflineResources.isPackInstalled('world-3d-pack');
         if (!installed && typeof navigator !== 'undefined' && navigator.onLine === false) {
-            renderGateOrDownload('need_pack');
+            renderGateOrDownload();
             return;
         }
         if (!save.pickedStarter) { renderStarterPicker(); return; }
@@ -1153,9 +1752,22 @@
 
     function close() {
         disposeThree();
+        unlockOrientationIfSupported();
+        if (document.body) document.body.classList.remove('lzh-w3d-open');
         const el = document.getElementById(MODAL_ID);
         if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
 
-    global.LZHWorld3D = { open, close };
+    global.LZHWorld3D = {
+        open,
+        close,
+        jump: triggerPlayerJump,
+        getPhysicsDebug: () => ({
+            isGrounded,
+            isClimbing,
+            stamina: Math.round(stamina),
+            climbablesCount: climbables.length,
+            hasRiggedMixer: Boolean(playerMixer)
+        })
+    };
 })(typeof window !== 'undefined' ? window : globalThis);

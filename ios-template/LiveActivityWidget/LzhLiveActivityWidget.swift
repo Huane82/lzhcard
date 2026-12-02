@@ -1,5 +1,8 @@
 import WidgetKit
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -7,14 +10,87 @@ import ActivityKit
 import AppIntents
 #endif
 
-// MARK: - Live Activity + Interactive Dynamic Island
+// MARK: - Helper: Companion Avatar Loader & Trilingual Widget Strings
+
+#if canImport(UIKit)
+private func lzhLoadCompanionUIImage() -> UIImage? {
+    guard let url = LzhSharedEcosystemStore.companionAvatarFileUrl(),
+          FileManager.default.fileExists(atPath: url.path) else {
+        return nil
+    }
+    return UIImage(contentsOfFile: url.path)
+}
+#endif
+
+private struct LzhCompanionAvatarView: View {
+    let isAngry: Bool
+    let isGoalDone: Bool
+    let size: CGFloat
+
+    var body: some View {
+        let ringColor: Color = isAngry ? .pink : (isGoalDone ? .yellow : .mint)
+        ZStack {
+            Circle()
+                .fill(ringColor.opacity(0.22))
+                .frame(width: size + 6, height: size + 6)
+            #if canImport(UIKit)
+            if let img = lzhLoadCompanionUIImage() {
+                Image(uiImage: img)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+                    .overlay(Circle().stroke(ringColor, lineWidth: 2))
+            } else {
+                fallbackEmblem(ringColor: ringColor)
+            }
+            #else
+            fallbackEmblem(ringColor: ringColor)
+            #endif
+        }
+    }
+
+    private func fallbackEmblem(ringColor: Color) -> some View {
+        ZStack {
+            Circle()
+                .fill(
+                    LinearGradient(
+                        colors: isAngry ? [.pink, .orange] : [.blue, .mint],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+            Image(systemName: isAngry ? "flame.fill" : "sparkles")
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundColor(.white)
+        }
+        .frame(width: size, height: size)
+        .overlay(Circle().stroke(ringColor, lineWidth: 2))
+    }
+}
+
+private struct LzhWidgetText {
+    let lang: String
+    var isEn: Bool { lang.lowercased().hasPrefix("en") }
+    var isJa: Bool { lang.lowercased().hasPrefix("ja") }
+
+    var todayGoal: String { isEn ? "Today" : (isJa ? "今日" : "今日目標") }
+    var dueLabel: String { isEn ? "Due" : (isJa ? "復習" : "待複習") }
+    var patBtn: String { isEn ? "Pat" : (isJa ? "なでる" : "摸頭") }
+    var reviewBtn: String { isEn ? "Review" : (isJa ? "復習" : "開始複習") }
+    var chatBtn: String { isEn ? "Chat" : (isJa ? "会話" : "情境對話") }
+    var angryBadge: String { isEn ? "Pouting" : (isJa ? "ぷんぷん" : "生氣中") }
+    var doneBadge: String { isEn ? "Done!" : (isJa ? "達成!" : "已達標") }
+    var companionModeLabel: String { isEn ? "Companion" : (isJa ? "パートナー" : "專屬伴侶") }
+}
+
+// MARK: - Live Activity 1: Realtime Bilingual Subtitle + Dynamic Island
 
 #if canImport(ActivityKit)
 @available(iOS 16.1, *)
 struct LzhTranslateLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: LzhTranslateActivityAttributes.self) { context in
-            // Lock Screen / Notification Banner Live Activity View
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Circle()
@@ -142,21 +218,15 @@ struct LzhTranslateLiveActivityWidget: Widget {
                                 Spacer()
                             }
                             .padding(.top, 2)
-                        } else {
-                            Text("即時雙語字幕識別中")
-                                .font(.caption2)
-                                .foregroundColor(.white.opacity(0.55))
                         }
                         #endif
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                HStack(spacing: 3) {
-                    Image(systemName: context.state.isPaused ? "pause.circle.fill" : (context.state.isActive ? "captions.bubble.fill" : "captions.bubble"))
-                        .font(.caption2)
-                        .foregroundColor(context.state.isPaused ? .orange : (context.state.isActive ? .mint : .secondary))
-                }
+                Image(systemName: context.state.isPaused ? "pause.circle.fill" : (context.state.isActive ? "captions.bubble.fill" : "captions.bubble"))
+                    .font(.caption2)
+                    .foregroundColor(context.state.isPaused ? .orange : (context.state.isActive ? .mint : .secondary))
             } compactTrailing: {
                 Text(context.state.isPaused ? "已暫停" : (context.state.translatedText.isEmpty ? "譯" : String(context.state.translatedText.prefix(8))))
                     .font(.caption2.weight(.semibold))
@@ -171,7 +241,510 @@ struct LzhTranslateLiveActivityWidget: Widget {
         }
     }
 }
+
+// MARK: - Live Activity 2: Companion Daily Goal + Dynamic Island (v15.3)
+
+@available(iOS 16.1, *)
+struct LzhCompanionLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: LzhCompanionActivityAttributes.self) { context in
+            let txt = LzhWidgetText(lang: context.state.lang)
+            let target = max(1, context.state.targetReviews)
+            let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
+            let goalDone = context.state.todayReviews >= target
+
+            HStack(spacing: 12) {
+                LzhCompanionAvatarView(isAngry: context.state.isAngry, isGoalDone: goalDone, size: 46)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        Text(context.state.companionName)
+                            .font(.subheadline.weight(.black))
+                            .foregroundColor(.white)
+                        Text(context.state.isAngry ? "💢 \(txt.angryBadge)" : "❤️ Lv.\(context.state.affectionLevel)")
+                            .font(.caption2.weight(.bold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background((context.state.isAngry ? Color.pink : Color.mint).opacity(0.24), in: Capsule())
+                            .foregroundColor(context.state.isAngry ? .pink : .mint)
+                        Spacer()
+                        Text("\(context.state.todayReviews)/\(target)")
+                            .font(.caption.weight(.black))
+                            .foregroundColor(goalDone ? .yellow : .mint)
+                    }
+
+                    ProgressView(value: progress)
+                        .tint(context.state.isAngry ? .pink : (goalDone ? .yellow : .mint))
+
+                    Text(context.state.greeting)
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.84))
+                        .lineLimit(2)
+
+                    #if canImport(AppIntents)
+                    if #available(iOS 17.0, *) {
+                        HStack(spacing: 8) {
+                            Button(intent: PokeCompanionIntent()) {
+                                Label(txt.patBtn, systemImage: "hand.wave.fill")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(Color.pink.opacity(0.24), in: Capsule())
+                                    .foregroundColor(.pink)
+                            }
+                            .buttonStyle(.plain)
+
+                            Link(destination: URL(string: "lzhcard://review")!) {
+                                Label(txt.reviewBtn, systemImage: "rectangle.stack.fill")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(Color.mint, in: Capsule())
+                                    .foregroundColor(.black)
+                            }
+                            Spacer()
+                            Text("🔥 \(context.state.streakDays)d")
+                                .font(.caption2.weight(.bold))
+                                .foregroundColor(.orange)
+                        }
+                    }
+                    #endif
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .activityBackgroundTint(Color(red: 0.08, green: 0.09, blue: 0.14).opacity(0.95))
+            .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { context in
+            let txt = LzhWidgetText(lang: context.state.lang)
+            let target = max(1, context.state.targetReviews)
+            let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
+            let goalDone = context.state.todayReviews >= target
+
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(spacing: 6) {
+                        LzhCompanionAvatarView(isAngry: context.state.isAngry, isGoalDone: goalDone, size: 30)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(context.state.companionName)
+                                .font(.caption.weight(.bold))
+                                .foregroundColor(.white)
+                            Text("❤️ Lv.\(context.state.affectionLevel)")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundColor(.pink)
+                        }
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text("\(context.state.todayReviews)/\(target)")
+                            .font(.caption.weight(.black))
+                            .foregroundColor(goalDone ? .yellow : .mint)
+                        Text("🔥 \(context.state.streakDays)d")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.orange)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ProgressView(value: progress)
+                            .tint(context.state.isAngry ? .pink : (goalDone ? .yellow : .mint))
+                        Text(context.state.greeting)
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.88))
+                            .lineLimit(2)
+
+                        #if canImport(AppIntents)
+                        if #available(iOS 17.0, *) {
+                            HStack(spacing: 8) {
+                                Button(intent: PokeCompanionIntent()) {
+                                    Label(txt.patBtn, systemImage: "heart.fill")
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(Color.pink.opacity(0.24), in: Capsule())
+                                        .foregroundColor(.pink)
+                                }
+                                .buttonStyle(.plain)
+
+                                Link(destination: URL(string: "lzhcard://review")!) {
+                                    Text(txt.reviewBtn)
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(Color.mint, in: Capsule())
+                                        .foregroundColor(.black)
+                                }
+
+                                Link(destination: URL(string: "lzhcard://dialogue")!) {
+                                    Text(txt.chatBtn)
+                                        .font(.caption2.weight(.bold))
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(Color.white.opacity(0.16), in: Capsule())
+                                        .foregroundColor(.white)
+                                }
+                                Spacer()
+                            }
+                        }
+                        #endif
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: context.state.isAngry ? "flame.fill" : (goalDone ? "checkmark.seal.fill" : "heart.fill"))
+                    .font(.caption2)
+                    .foregroundColor(context.state.isAngry ? .pink : (goalDone ? .yellow : .mint))
+            } compactTrailing: {
+                Text("\(context.state.todayReviews)/\(target)")
+                    .font(.caption2.weight(.bold))
+                    .foregroundColor(goalDone ? .yellow : .white)
+            } minimal: {
+                Image(systemName: context.state.isAngry ? "flame.fill" : "heart.fill")
+                    .font(.caption2)
+                    .foregroundColor(context.state.isAngry ? .pink : .mint)
+            }
+            .keylineTint(context.state.isAngry ? .pink : .mint)
+        }
+    }
+}
 #endif
+
+// MARK: - Home & Lock Screen Interactive Companion Widget (v15.3)
+
+struct LzhCompanionEntry: TimelineEntry {
+    let date: Date
+    let snapshot: LzhSharedEcosystemStore.CompanionSnapshot
+}
+
+struct LzhCompanionTimelineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> LzhCompanionEntry {
+        LzhCompanionEntry(
+            date: Date(),
+            snapshot: LzhSharedEcosystemStore.CompanionSnapshot(
+                characterId: "kohaku",
+                companionName: "小狐",
+                mode: "partner",
+                affectionPoints: 180,
+                affectionLevel: 2,
+                isAngry: false,
+                todayReviews: 12,
+                targetReviews: 20,
+                streakDays: 7,
+                dueCount: 8,
+                totalWords: 260,
+                featuredWord: "resilient",
+                featuredMeaning: "有韌性的",
+                greeting: "今天再刷 8 張就能達標囉！加油～",
+                lang: "zh-TW"
+            )
+        )
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (LzhCompanionEntry) -> Void) {
+        completion(LzhCompanionEntry(date: Date(), snapshot: LzhSharedEcosystemStore.loadCompanionSnapshot()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<LzhCompanionEntry>) -> Void) {
+        let entry = LzhCompanionEntry(date: Date(), snapshot: LzhSharedEcosystemStore.loadCompanionSnapshot())
+        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
+        completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func lzhCompanionWidgetBackground(isAngry: Bool) -> some View {
+        let bgGradient = LinearGradient(
+            colors: isAngry
+                ? [Color(red: 0.20, green: 0.07, blue: 0.13), Color(red: 0.11, green: 0.06, blue: 0.14)]
+                : [Color(red: 0.08, green: 0.11, blue: 0.21), Color(red: 0.06, green: 0.08, blue: 0.15)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        if #available(iOS 17.0, *) {
+            self.containerBackground(for: .widget) {
+                bgGradient
+            }
+        } else {
+            self.background(bgGradient)
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+struct LzhCompanionWidgetEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: LzhCompanionEntry
+
+    var body: some View {
+        let s = entry.snapshot
+        let txt = LzhWidgetText(lang: s.lang)
+        let target = max(1, s.targetReviews)
+        let progress = min(1.0, Double(s.todayReviews) / Double(target))
+        let goalDone = s.todayReviews >= target
+
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 1) {
+                    Image(systemName: s.isAngry ? "flame.fill" : "heart.fill")
+                        .font(.system(size: 11, weight: .bold))
+                    Text("\(s.todayReviews)/\(target)")
+                        .font(.system(size: 11, weight: .black, design: .rounded))
+                }
+            }
+            .widgetURL(URL(string: "lzhcard://companion"))
+
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    Text(s.companionName)
+                        .font(.caption.weight(.black))
+                    Text("❤️Lv.\(s.affectionLevel)")
+                        .font(.caption2.weight(.bold))
+                    Spacer()
+                    Text("\(s.todayReviews)/\(target)")
+                        .font(.caption2.weight(.bold))
+                }
+                ProgressView(value: progress)
+                Text(s.greeting)
+                    .font(.caption2)
+                    .lineLimit(1)
+            }
+            .widgetURL(URL(string: "lzhcard://companion"))
+
+        case .systemLarge:
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 78)
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            Text(s.companionName)
+                                .font(.title3.weight(.black))
+                                .foregroundColor(.white)
+                            Text(s.isAngry ? "💢 \(txt.angryBadge)" : (goalDone ? "✨ \(txt.doneBadge)" : "❤️ Lv.\(s.affectionLevel)"))
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background((s.isAngry ? Color.pink : Color.mint).opacity(0.24), in: Capsule())
+                                .foregroundColor(s.isAngry ? .pink : .mint)
+                        }
+                        Text("\(txt.todayGoal) \(s.todayReviews) / \(target)  ·  🔥 \(s.streakDays)d")
+                            .font(.caption.weight(.bold))
+                            .foregroundColor(.white.opacity(0.82))
+                        ProgressView(value: progress)
+                            .tint(s.isAngry ? .pink : (goalDone ? .yellow : .mint))
+                        Text("\(txt.dueLabel) \(s.dueCount) · \(s.totalWords) 詞")
+                            .font(.caption2)
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                }
+
+                Text("「\(s.greeting)」")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.white.opacity(0.92))
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                    .lineLimit(3)
+
+                if !s.featuredWord.isEmpty {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.featuredWord)
+                                .font(.headline.weight(.black))
+                                .foregroundColor(.mint)
+                            if !s.featuredMeaning.isEmpty {
+                                Text(s.featuredMeaning)
+                                    .font(.caption)
+                                    .foregroundColor(.white.opacity(0.76))
+                                    .lineLimit(1)
+                            }
+                        }
+                        Spacer()
+                        Link(destination: URL(string: "lzhcard://review")!) {
+                            Image(systemName: "arrow.right.circle.fill")
+                                .font(.title3)
+                                .foregroundColor(.mint)
+                        }
+                    }
+                    .padding(10)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                }
+
+                Spacer(minLength: 0)
+
+                HStack(spacing: 8) {
+                    #if canImport(AppIntents)
+                    if #available(iOS 17.0, *) {
+                        Button(intent: PokeCompanionIntent()) {
+                            Label(txt.patBtn, systemImage: "heart.fill")
+                                .font(.caption.weight(.bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 8)
+                                .background(Color.pink.opacity(0.24), in: Capsule())
+                                .foregroundColor(.pink)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    #endif
+                    Link(destination: URL(string: "lzhcard://review")!) {
+                        Label(txt.reviewBtn, systemImage: "rectangle.stack.fill")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(Color.mint, in: Capsule())
+                            .foregroundColor(.black)
+                    }
+                    Link(destination: URL(string: "lzhcard://dialogue")!) {
+                        Label(txt.chatBtn, systemImage: "bubble.left.and.bubble.right.fill")
+                            .font(.caption.weight(.bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .background(Color.white.opacity(0.16), in: Capsule())
+                            .foregroundColor(.white)
+                    }
+                }
+            }
+            .padding(14)
+            .lzhCompanionWidgetBackground(isAngry: s.isAngry)
+            .widgetURL(URL(string: "lzhcard://companion"))
+
+        case .systemMedium:
+            HStack(spacing: 12) {
+                VStack(spacing: 6) {
+                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 64)
+                    Text(s.companionName)
+                        .font(.caption.weight(.black))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    Text(s.isAngry ? "💢 \(txt.angryBadge)" : "❤️ Lv.\(s.affectionLevel)")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background((s.isAngry ? Color.pink : Color.mint).opacity(0.22), in: Capsule())
+                        .foregroundColor(s.isAngry ? .pink : .mint)
+                }
+                .frame(width: 86)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("\(txt.todayGoal) \(s.todayReviews)/\(target)")
+                            .font(.caption.weight(.black))
+                            .foregroundColor(goalDone ? .yellow : .mint)
+                        Spacer()
+                        Text("🔥 \(s.streakDays)d")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.orange)
+                    }
+
+                    ProgressView(value: progress)
+                        .tint(s.isAngry ? .pink : (goalDone ? .yellow : .mint))
+
+                    Text("「\(s.greeting)」")
+                        .font(.caption)
+                        .foregroundColor(.white.opacity(0.88))
+                        .lineLimit(2)
+
+                    Spacer(minLength: 0)
+
+                    HStack(spacing: 6) {
+                        #if canImport(AppIntents)
+                        if #available(iOS 17.0, *) {
+                            Button(intent: PokeCompanionIntent()) {
+                                Label(txt.patBtn, systemImage: "heart.fill")
+                                    .font(.caption2.weight(.bold))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(Color.pink.opacity(0.25), in: Capsule())
+                                    .foregroundColor(.pink)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        #endif
+
+                        Link(destination: URL(string: "lzhcard://review")!) {
+                            Text(txt.reviewBtn)
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 5)
+                                .background(Color.mint, in: Capsule())
+                                .foregroundColor(.black)
+                        }
+
+                        Link(destination: URL(string: "lzhcard://dialogue")!) {
+                            Text(txt.chatBtn)
+                                .font(.caption2.weight(.bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 5)
+                                .background(Color.white.opacity(0.16), in: Capsule())
+                                .foregroundColor(.white)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .lzhCompanionWidgetBackground(isAngry: s.isAngry)
+            .widgetURL(URL(string: "lzhcard://companion"))
+
+        default:
+            // .systemSmall
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 42)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.companionName)
+                            .font(.caption.weight(.black))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        Text(s.isAngry ? "💢 \(txt.angryBadge)" : "❤️ Lv.\(s.affectionLevel)")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(s.isAngry ? .pink : .mint)
+                    }
+                }
+
+                Text(s.greeting)
+                    .font(.caption2)
+                    .foregroundColor(.white.opacity(0.84))
+                    .lineLimit(2)
+
+                Spacer(minLength: 0)
+
+                HStack {
+                    Text("\(s.todayReviews)/\(target)")
+                        .font(.caption2.weight(.black))
+                        .foregroundColor(goalDone ? .yellow : .mint)
+                    Spacer()
+                    Text("🔥 \(s.streakDays)d")
+                        .font(.caption2.weight(.bold))
+                        .foregroundColor(.orange)
+                }
+                ProgressView(value: progress)
+                    .tint(s.isAngry ? .pink : (goalDone ? .yellow : .mint))
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .lzhCompanionWidgetBackground(isAngry: s.isAngry)
+            .widgetURL(URL(string: "lzhcard://companion"))
+        }
+    }
+}
+
+@available(iOS 16.0, *)
+struct LzhCompanionWidget: Widget {
+    let kind: String = "LzhCompanionWidget"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: LzhCompanionTimelineProvider()) { entry in
+            LzhCompanionWidgetEntryView(entry: entry)
+        }
+        .configurationDisplayName("LZHCard 專屬伴侶小工具")
+        .description("在主畫面與鎖定畫面養你的伴侶，即時查看今日目標、互動摸頭增加好感度。")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular])
+    }
+}
 
 // MARK: - Home & Lock Screen Study Progress Widget
 
@@ -346,8 +919,8 @@ struct LzhStudyProgressWidgetEntryView: View {
                                 .background(Color.mint, in: Capsule())
                                 .foregroundColor(.black)
                         }
-                        Link(destination: URL(string: "lzhcard://subtitle-start")!) {
-                            Text("字幕")
+                        Link(destination: URL(string: "lzhcard://companion")!) {
+                            Text("伴侶")
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
@@ -365,7 +938,6 @@ struct LzhStudyProgressWidgetEntryView: View {
             .widgetURL(URL(string: "lzhcard://review"))
 
         default:
-            // .systemSmall
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
                     Image(systemName: "rectangle.stack.fill")
@@ -419,12 +991,52 @@ struct LzhStudyProgressWidget: Widget {
     }
 }
 
+// MARK: - iOS 18+ Control Center Quick Controls (v15.3)
+
+#if compiler(>=6.0) && canImport(AppIntents)
+@available(iOS 18.0, *)
+struct LzhQuickReviewControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "LzhQuickReviewControl") {
+            ControlWidgetButton(action: StartReviewSessionIntent()) {
+                Label("LZHCard 複習", systemImage: "rectangle.stack.fill")
+            }
+        }
+        .displayName("LZHCard 開始複習")
+        .description("從控制中心或動作按鈕一鍵進入單字複習。")
+    }
+}
+
+@available(iOS 18.0, *)
+struct LzhCompanionDialogueControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "LzhCompanionDialogueControl") {
+            ControlWidgetButton(action: StartCompanionDialogueIntent()) {
+                Label("伴侶對話", systemImage: "bubble.left.and.bubble.right.fill")
+            }
+        }
+        .displayName("LZHCard 伴侶對話")
+        .description("從控制中心一鍵開啟與伴侶的情境口說練習。")
+    }
+}
+#endif
+
 @main
 struct LzhLiveActivityWidgetBundle: WidgetBundle {
     var body: some Widget {
         #if canImport(ActivityKit)
         LzhTranslateLiveActivityWidget()
+        LzhCompanionLiveActivityWidget()
         #endif
+        LzhCompanionWidget()
         LzhStudyProgressWidget()
+        #if compiler(>=6.0) && canImport(AppIntents)
+        if #available(iOS 18.0, *) {
+            LzhQuickReviewControl()
+        }
+        if #available(iOS 18.0, *) {
+            LzhCompanionDialogueControl()
+        }
+        #endif
     }
 }

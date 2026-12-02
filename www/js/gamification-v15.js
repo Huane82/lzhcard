@@ -109,6 +109,15 @@
             }).catch(() => {});
         }
         updateHomePortalSnippet();
+        try {
+            global.dispatchEvent(new CustomEvent('lzh:gamification-updated', {
+                detail: {
+                    todayReviews: state.today.reviews,
+                    targetReviews: state.goals.targetReviews,
+                    streakDays: state.streakDays
+                }
+            }));
+        } catch (e) {}
     }
 
     function addCoins(delta, reason = '') {

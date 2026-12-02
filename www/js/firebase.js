@@ -224,7 +224,7 @@ let _activeAuthSignInPromise = null;
 
 function setAuthTriggerBusy(isBusy, providerLabel = '') {
   if (typeof document === 'undefined') return;
-  const ids = ['welcomeGoogleBtn', 'welcomeAppleBtn', 'welcomeGuestBtn', 'settingsAppleLoginBtn'];
+  const ids = ['welcomeGoogleBtn', 'welcomeAppleBtn', 'welcomeGuestBtn', 'settingsGoogleLoginBtn', 'settingsAppleLoginBtn'];
   ids.forEach((id) => {
     const btn = document.getElementById(id);
     if (!btn) return;
@@ -292,6 +292,10 @@ async function loginWithGoogle() {
 
     setAuthTriggerBusy(true, 'google');
     try {
+      // v15.2：在觸發登入前先安全快照本機訪客資料，避免 onAuthStateChanged 搶跑覆蓋
+      if (typeof window !== 'undefined' && window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.capturePreLoginGuestSnapshot === 'function') {
+        await window.LZHStarterAndHandover.capturePreLoginGuestSnapshot().catch(() => {});
+      }
       let result = null;
       let nativeProfileHint = null;
 
@@ -350,8 +354,11 @@ async function loginWithGoogle() {
       localStorage.removeItem('lzhcard_guest_mode');
       console.log("Google 登入成功:", result.user);
       dismissWelcomeModalOnAuthSuccess();
+      if (typeof closeSettingsDrawer === 'function') {
+        try { closeSettingsDrawer(); } catch (e) {}
+      }
 
-      await triggerPostLoginStorageSyncNonBlocking(result.user.uid);
+      // v15.2：交由單一 onAuthStateChanged 管線執行載入與訪客資料繼承／合併，杜絕雙重競態
       if (typeof showToast === 'function') {
         showToast(`歡迎回來，${result.user.displayName || '使用者'}！`, "success");
       }
@@ -391,6 +398,9 @@ async function loginWithApple() {
     }
     setAuthTriggerBusy(true, 'apple');
     try {
+      if (typeof window !== 'undefined' && window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.capturePreLoginGuestSnapshot === 'function') {
+        await window.LZHStarterAndHandover.capturePreLoginGuestSnapshot().catch(() => {});
+      }
       let result = null;
       let nativeProfileHint = null;
 
@@ -430,7 +440,9 @@ async function loginWithApple() {
 
       localStorage.removeItem('lzhcard_guest_mode');
       dismissWelcomeModalOnAuthSuccess();
-      await triggerPostLoginStorageSyncNonBlocking(result.user.uid);
+      if (typeof closeSettingsDrawer === 'function') {
+        try { closeSettingsDrawer(); } catch (e) {}
+      }
       if (typeof showToast === 'function') {
         showToast(`歡迎回來，${result.user.displayName || '使用者'}！`, "success");
       }
@@ -470,14 +482,14 @@ if (typeof window !== 'undefined') {
 // 2. Email 登入與註冊
 async function loginWithEmail(email, password) {
   try {
+    if (typeof window !== 'undefined' && window.LZHStarterAndHandover && typeof window.LZHStarterAndHandover.capturePreLoginGuestSnapshot === 'function') {
+      await window.LZHStarterAndHandover.capturePreLoginGuestSnapshot().catch(() => {});
+    }
     const result = await auth.signInWithEmailAndPassword(email, password);
     localStorage.removeItem('lzhcard_guest_mode');
-    if (typeof loadStorage === 'function') {
-      if (typeof StorageEngine !== 'undefined' && StorageEngine._inFlightLoad && StorageEngine._inFlightLoad.key === result.user.uid) {
-        await StorageEngine._inFlightLoad.promise;
-      } else {
-        await loadStorage();
-      }
+    dismissWelcomeModalOnAuthSuccess();
+    if (typeof closeSettingsDrawer === 'function') {
+      try { closeSettingsDrawer(); } catch (e) {}
     }
     return result.user;
   } catch (error) {
@@ -485,14 +497,11 @@ async function loginWithEmail(email, password) {
       try {
         const newResult = await auth.createUserWithEmailAndPassword(email, password);
         localStorage.removeItem('lzhcard_guest_mode');
-        if (typeof showToast === 'function') showToast("已自動為您註冊新帳號並登入！", "success");
-        if (typeof loadStorage === 'function') {
-          if (typeof StorageEngine !== 'undefined' && StorageEngine._inFlightLoad && StorageEngine._inFlightLoad.key === newResult.user.uid) {
-            await StorageEngine._inFlightLoad.promise;
-          } else {
-            await loadStorage();
-          }
+        dismissWelcomeModalOnAuthSuccess();
+        if (typeof closeSettingsDrawer === 'function') {
+          try { closeSettingsDrawer(); } catch (e) {}
         }
+        if (typeof showToast === 'function') showToast("已自動為您註冊新帳號並登入！", "success");
         return newResult.user;
       } catch (regError) {
         if (typeof showToast === 'function') showToast("註冊失敗：" + regError.message, "error");
@@ -990,11 +999,9 @@ async function logoutUser() {
     } else if (typeof setUserOfflineNow === 'function') {
       await setUserOfflineNow({ force: true });
     }
+    localStorage.removeItem('lzhcard_guest_mode');
     await auth.signOut();
     console.log("已成功登出");
-    if (typeof loadStorage === 'function') {
-      await loadStorage();
-    }
     if (typeof showToast === 'function') showToast("已成功登出帳號！", "info");
   } catch (error) {
     console.error("登出失敗:", error);
@@ -1341,9 +1348,15 @@ auth.onAuthStateChanged(async (user) => {
   const loggedOutEl = document.getElementById('settings-logged-out');
   const loggedInEl = document.getElementById('settings-logged-in');
 
+  let wasBrandNewAccount = false;
+
   if (user) {
-    // 登入後立即清除訪客模式標記，解除商城與聊天室限制
+    // 登入後立即清除訪客模式標記，解除商城與聊天室限制，並收合登入／設定彈窗
     localStorage.removeItem('lzhcard_guest_mode');
+    dismissWelcomeModalOnAuthSuccess();
+    if (typeof closeSettingsDrawer === 'function') {
+      try { closeSettingsDrawer(); } catch (e) {}
+    }
 
     const prevSameUidAdmin = Boolean(
       window.userData &&
@@ -1420,6 +1433,28 @@ auth.onAuthStateChanged(async (user) => {
     }
 
     isListedInAdminsCollection = await adminPromise;
+
+    // v15.2：在 userRef.set 寫入文件之前精準判定是否為「全新未註冊過帳號」，防止後續誤判為舊帳號
+    try {
+      const docExistedBeforeLogin = Boolean(fetchedUserDoc && fetchedUserDoc.exists);
+      const existingData = docExistedBeforeLogin ? (fetchedUserDoc.data() || {}) : null;
+      const hasRemoteContent = Boolean(
+        existingData && (
+          (existingData.deckManifest && Object.keys(existingData.deckManifest).length > 0) ||
+          (typeof existingData.deckChunkCount === 'number' && existingData.deckChunkCount > 0) ||
+          (Array.isArray(existingData.decks) && existingData.decks.length > 0) ||
+          (Array.isArray(existingData.wordList) && existingData.wordList.length > 0) ||
+          existingData.starter100Seeded === true ||
+          existingData.hasCompletedInitialProvision === true
+        )
+      );
+      const creationMs = user.metadata?.creationTime ? Date.parse(user.metadata.creationTime) : 0;
+      const lastSignInMs = user.metadata?.lastSignInTime ? Date.parse(user.metadata.lastSignInTime) : 0;
+      const isFirstEverAuth = creationMs > 0 && lastSignInMs > 0 && Math.abs(lastSignInMs - creationMs) < 20000;
+      wasBrandNewAccount = !userDocFetchError && (!docExistedBeforeLogin || (isFirstEverAuth && !hasRemoteContent));
+    } catch (e) {
+      wasBrandNewAccount = false;
+    }
 
     try {
       if (fetchedUserDoc && fetchedUserDoc.exists) {
@@ -1748,6 +1783,38 @@ auth.onAuthStateChanged(async (user) => {
       await withAuthTimeout(loadStorage(), 10000, 'authInitialLoadStorage').catch(() => {});
     }
 
+    // v15.2：登入完成後執行訪客資料繼承／獨立合併或新手 100 單字自動發放
+    if (typeof window !== 'undefined' && window.LZHStarterAndHandover) {
+      if (user) {
+        await window.LZHStarterAndHandover.handlePostLoginHandover(user, { wasBrandNewAccount }).catch((e) => {
+          console.warn('[LZHStarterAndHandover] 登入交接失敗:', e);
+        });
+      } else {
+        const liveTos = localStorage.getItem('lzhcard_tos_accepted') === 'true';
+        const liveGuest = localStorage.getItem('lzhcard_guest_mode') === 'true';
+        if (liveTos && liveGuest) {
+          await window.LZHStarterAndHandover.ensureStarter100ForCurrentScope({ isBrandNewAccount: false, silent: true }).catch(() => {});
+        }
+      }
+    }
+
+    // 統一更新歡迎彈窗顯示狀態（使用最新即時狀態，杜絕舊閉包錯亂）
+    const isDesktopShellNow = (typeof window !== 'undefined' && typeof window.isDesktopWidgetClient === 'function')
+      ? window.isDesktopWidgetClient()
+      : (new URLSearchParams(window?.location?.search || '').get('widget') === 'desktop');
+    if (!isDesktopShellNow) {
+      if (typeof applyLanguageUI === 'function') applyLanguageUI();
+      if (typeof updatePlatformComplianceUI === 'function') updatePlatformComplianceUI();
+      const liveTosNow = localStorage.getItem('lzhcard_tos_accepted') === 'true';
+      const liveGuestNow = localStorage.getItem('lzhcard_guest_mode') === 'true';
+      if (user || (liveGuestNow && liveTosNow)) {
+        dismissWelcomeModalOnAuthSuccess();
+        if (user && typeof syncSettingsUI === 'function') syncSettingsUI();
+      } else if (typeof openWelcomeModal === 'function') {
+        openWelcomeModal();
+      }
+    }
+
     if (typeof setAppLoaderProgress === 'function') setAppLoaderProgress(85, '載入畫面與權限中...');
     if (typeof updateUI === 'function') updateUI();
     if (typeof renderStore === 'function') renderStore();
@@ -1849,59 +1916,7 @@ function toggleAuthButtons() {
   }
 }
 
-async function handleWelcomeGoogleLogin() {
-  localStorage.setItem('lzhcard_tos_accepted', 'true');
-  localStorage.removeItem('lzhcard_guest_mode');
-
-  const user = await loginWithGoogle();
-  if (user) {
-    if (typeof closeModal === 'function') closeModal('welcomeModal');
-  }
-}
-
-async function handleWelcomeAppleLogin() {
-  localStorage.setItem('lzhcard_tos_accepted', 'true');
-  localStorage.removeItem('lzhcard_guest_mode');
-
-  const user = await loginWithApple();
-  if (user) {
-    if (typeof closeModal === 'function') closeModal('welcomeModal');
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.handleWelcomeAppleLogin = handleWelcomeAppleLogin;
-}
-
-function handleWelcomeGuestLogin() {
-  localStorage.setItem('lzhcard_tos_accepted', 'true');
-  
-  if (typeof closeModal === 'function') {
-    closeModal('welcomeModal');
-  }
-
-  setTimeout(() => {
-    if (typeof startOnboardingFlow === 'function') {
-      startOnboardingFlow();
-    }
-  }, 150);
-}
-
-function checkWelcomeModalState() {
-  const isDesktopWidget = (typeof window !== 'undefined' && typeof window.isDesktopWidgetClient === 'function')
-    ? window.isDesktopWidgetClient()
-    : (Boolean(window?.LZHDesktopWidget?.isElectron) || new URLSearchParams(window?.location?.search || '').get('widget') === 'desktop');
-  if (isDesktopWidget) return;
-
-  const isAccepted = localStorage.getItem('lzhcard_tos_accepted') === 'true';
-  const welcomeModal = document.getElementById('welcomeModal');
-  
-  if (!isAccepted && welcomeModal) {
-    welcomeModal.classList.remove('hidden');
-  }
-}
-
-document.addEventListener('DOMContentLoaded', checkWelcomeModalState);
+// 條款登入按鈕與歡迎彈窗流程統一由 js/settings.js 管理，此處不再重複宣告避免覆寫競態。
 
 // ==========================================
 // 🗑️ 永久註銷帳號與高安全性防呆機制

@@ -1,16 +1,19 @@
 /**
- * LZHCard v15 — 常駐狐耳嚮導「小狐」與伴侶／寵物／自訂／Live2D 角色系統 (js/companion-system.js)
- * 需求 #15, #16, #17 + Q4, Q5, Q6, Q13, Q14：
- *  - 常駐統一嚮導「小狐（Kohaku）」（類派蒙、人類成分居多狐耳獸娘、中／日／英三套不同聲線、幽默活潑）
- *  - 寵物模式（Q 版狐狸吉祥物）⇄ 伴侶模式（小狐 / 美少女櫻奈 / 美少男蒼真 / 自訂角色）
- *  - 自訂形象：支援上傳多表情圖片（開心 / 生氣）存進 IndexedDB，或匯入 Live2D (.model3.json)
- *  - 雙貨幣造型衣櫥：金幣解鎖日常造型、儲值限定星光晶石解鎖限定造型
- *  - 輕量呼吸浮動＋點擊互動動畫＋未達標生氣模式＋iOS 動態島／捷徑橋接
+ * LZHCard v15.3 — 常駐狐耳嚮導「小狐」與伴侶／寵物／自訂／Live2D／iOS 完整生態／管理員私人角色槽 (js/companion-system.js)
+ *
+ * 核心能力：
+ *  1. 常駐統一嚮導「小狐（Kohaku）」、美少女「櫻奈（Sakura）」、美少男「蒼真（Soma）」、寵物模式「小藍圍巾狐狸」、自訂角色與 Live2D
+ *  2. 多角色情感神經網路語音（依角色個性與性別自動配音），並支援自架開源 GPT-SoVITS / Fish Speech 引擎無縫串接
+ *  3. 完整 iOS 生態連動：即時同步角色頭像與進度至主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島（Live Activity）、原生鎖屏通知排程與小工具摸頭回傳
+ *  4. 管理員專屬隱藏「私人角色槽」（僅 userData.isAdmin === true 可見）：無上限本機私人自訂角色、雙表情立繪、自訂台詞與專屬語音參數
+ *  5. 完整繁體中文（zh-TW）、英文（en）、日文（ja）三語介面支援
  */
 (function (global) {
     'use strict';
 
     const STATE_KEY = 'lzh_companion_v15_state';
+    const ADMIN_PRIVATE_CHARS_KEY = 'lzh_admin_private_chars_v1';
+    const IOS_LA_PREF_KEY = 'lzh_ios_companion_la_enabled';
     const MODAL_ID = 'companionModal';
     const IDB_NAME = 'LzhCompanionMediaDB';
     const IDB_STORE = 'media';
@@ -22,6 +25,7 @@
             shortName: '小狐',
             role: '常駐狐耳嚮導',
             gender: 'female',
+            voiceProfile: 'kohaku',
             personality: 'energetic',
             personalityLabel: '元氣活潑 · 幽默吐槽',
             desc: '人類成分居多的狐耳獸娘，像貼身小嚮導一樣陪你背單字、打怪與吐槽偷懶行為。支援中／日／英三語聲線！',
@@ -52,6 +56,7 @@
             shortName: '櫻奈',
             role: '伴侶 · 美少女',
             gender: 'female',
+            voiceProfile: 'sakura',
             personality: 'gentle',
             personalityLabel: '溫柔可愛 · 暖心陪伴',
             desc: '現代日系動漫風美少女，語氣溫柔甜美，總會在你累的時候輕聲打氣，未達標時也會鼓著臉頰關心你。',
@@ -81,6 +86,7 @@
             shortName: '蒼真',
             role: '伴侶 · 美少男',
             gender: 'male',
+            voiceProfile: 'soma',
             personality: 'gentle',
             personalityLabel: '溫柔開朗 · 清爽可靠',
             desc: '現代日系美型少年，專為喜歡男伴侶的玩家打造。清爽可靠的語氣陪你攻克每場考試。',
@@ -109,7 +115,8 @@
             name: '小藍圍巾狐狸',
             shortName: '小狐狸',
             role: '寵物模式 · 吉祥物',
-            gender: 'pet',
+            gender: 'female',
+            voiceProfile: 'kohaku',
             personality: 'energetic',
             personalityLabel: '萌寵互動 · 桌寵同步',
             desc: '圓滾滾的 Q 版小狐狸，繫著標誌性蘋果藍圍巾，與電腦版桌面寵物形象同步！',
@@ -147,9 +154,9 @@
 
     function defaultState() {
         return {
-            mode: 'partner', // 'partner' | 'pet'
-            activeCharacterId: 'kohaku', // 'kohaku' | 'sakura' | 'soma' | 'custom'
-            guideVoiceLang: 'zh', // 'zh' | 'ja' | 'en'
+            mode: 'partner',
+            activeCharacterId: 'kohaku',
+            guideVoiceLang: 'zh',
             affectionPoints: 120,
             isAngry: false,
             angryReason: '',
@@ -163,7 +170,7 @@
                 enabled: false,
                 name: '我的專屬伴侶',
                 callUser: '你',
-                personality: 'gentle', // 'gentle' | 'energetic'
+                personality: 'gentle',
                 happyImageKey: '',
                 angryImageKey: '',
                 live2dModelUrl: ''
@@ -172,8 +179,41 @@
     }
 
     let state = loadState();
-    let activeTab = 'select'; // 'select' | 'wardrobe' | 'custom' | 'ios'
+    let adminPrivateChars = loadAdminPrivateChars();
+    let activeTab = 'select'; // 'select' | 'wardrobe' | 'custom' | 'ios' | 'admin_private'
+    let editingPrivateCharId = null;
     const mediaCache = new Map();
+    const avatarBase64Cache = new Map();
+
+    function getUiLang() {
+        const raw = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
+        if (raw.startsWith('en')) return 'en';
+        if (raw.startsWith('ja')) return 'ja';
+        return 'zh-TW';
+    }
+
+    function tr(zh, en, ja) {
+        const lang = getUiLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function isAdminUser() {
+        try {
+            return Boolean(global.userData && global.userData.isAdmin);
+        } catch (e) {
+            return false;
+        }
+    }
 
     function loadState() {
         try {
@@ -192,20 +232,43 @@
         }
     }
 
+    function loadAdminPrivateChars() {
+        try {
+            const raw = localStorage.getItem(ADMIN_PRIVATE_CHARS_KEY);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed.filter((x) => x && x.id) : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveAdminPrivateChars() {
+        try {
+            localStorage.setItem(ADMIN_PRIVATE_CHARS_KEY, JSON.stringify(adminPrivateChars));
+        } catch (e) {}
+    }
+
     function saveState() {
         try {
             localStorage.setItem(STATE_KEY, JSON.stringify(state));
         } catch (e) {}
         syncToIosEcosystem();
+        try {
+            global.dispatchEvent(new CustomEvent('lzh:companion-updated', {
+                detail: { characterId: state.activeCharacterId, mode: state.mode, isAngry: state.isAngry }
+            }));
+        } catch (e) {}
         if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
             global.LZHGamification.updateHomePortalSnippet();
         }
         if (global.LzhApi && typeof global.LzhApi.request === 'function') {
+            const isPrivateSlot = String(state.activeCharacterId || '').startsWith('priv_');
             global.LzhApi.request('/v1/v15/companion', {
                 method: 'PATCH',
                 body: {
                     mode: state.mode,
-                    activeCharacterId: state.activeCharacterId,
+                    activeCharacterId: isPrivateSlot ? 'custom' : state.activeCharacterId,
                     guideVoiceLang: state.guideVoiceLang,
                     isAngry: state.isAngry,
                     angryReason: state.angryReason,
@@ -220,7 +283,7 @@
         }
     }
 
-    /* IndexedDB 儲存自訂立繪（支援大圖與 GIF/WebP，不受 version.js 清除） */
+    /* IndexedDB 儲存自訂與管理員私人立繪（更新不會清除） */
     function openMediaDb() {
         return new Promise((resolve, reject) => {
             if (!('indexedDB' in global)) return reject(new Error('no idb'));
@@ -238,6 +301,7 @@
 
     async function saveMediaBlob(key, dataUrl) {
         mediaCache.set(key, dataUrl);
+        avatarBase64Cache.clear();
         try {
             const db = await openMediaDb();
             await new Promise((resolve, reject) => {
@@ -268,21 +332,69 @@
     }
 
     async function warmCustomMedia() {
-        if (state.custom.happyImageKey) await loadMediaBlob(state.custom.happyImageKey);
-        if (state.custom.angryImageKey) await loadMediaBlob(state.custom.angryImageKey);
+        const keys = [];
+        if (state.custom.happyImageKey) keys.push(state.custom.happyImageKey);
+        if (state.custom.angryImageKey) keys.push(state.custom.angryImageKey);
+        for (const p of adminPrivateChars) {
+            if (p.happyImageKey) keys.push(p.happyImageKey);
+            if (p.angryImageKey) keys.push(p.angryImageKey);
+        }
+        for (const k of keys) {
+            await loadMediaBlob(k);
+        }
         if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
             global.LZHGamification.updateHomePortalSnippet();
         }
+        if (isIosPlatform()) {
+            syncToIosEcosystem();
+        }
+    }
+
+    function findPrivateCharById(cid) {
+        if (!cid || !String(cid).startsWith('priv_')) return null;
+        return adminPrivateChars.find((x) => x.id === cid) || null;
     }
 
     function getEffectiveChar() {
         if (state.mode === 'pet') return CHARACTERS.fox_pet;
+
+        // 管理員本機私人角色槽（僅管理員且存在於本機）
+        if (String(state.activeCharacterId || '').startsWith('priv_') && isAdminUser()) {
+            const slot = findPrivateCharById(state.activeCharacterId);
+            if (slot) {
+                const greetLines = Array.isArray(slot.greetLines) && slot.greetLines.length ? slot.greetLines : CHARACTERS.sakura.lines.greet;
+                const angryLines = Array.isArray(slot.angryLines) && slot.angryLines.length ? slot.angryLines : CHARACTERS.sakura.lines.angry;
+                const pokeLines = Array.isArray(slot.pokeLines) && slot.pokeLines.length ? slot.pokeLines : CHARACTERS.kohaku.lines.poke;
+                const voicePreset = slot.voiceProfile || 'sakura';
+                return {
+                    id: slot.id,
+                    name: slot.name || '私人自訂角色',
+                    shortName: (slot.name || '伴侶').slice(0, 8),
+                    role: slot.role || '🔐 私人角色槽',
+                    gender: voicePreset === 'soma' ? 'male' : 'female',
+                    voiceProfile: voicePreset,
+                    voiceId: slot.voiceId || '',
+                    refAudio: slot.refAudio || '',
+                    promptText: slot.promptText || '',
+                    promptLang: slot.promptLang || 'zh',
+                    personality: voicePreset === 'kohaku' ? 'energetic' : 'gentle',
+                    avatars: {
+                        happy: mediaCache.get(slot.happyImageKey) || 'images/companions/sakura_happy.png',
+                        angry: mediaCache.get(slot.angryImageKey) || mediaCache.get(slot.happyImageKey) || 'images/companions/sakura_angry.png'
+                    },
+                    lines: { greet: greetLines, angry: angryLines, poke: pokeLines }
+                };
+            }
+        }
+
         if (state.activeCharacterId === 'custom') {
             return {
                 id: 'custom',
                 name: state.custom.name || '我的專屬伴侶',
                 shortName: (state.custom.name || '伴侶').slice(0, 6),
                 role: '自訂專屬角色',
+                gender: 'female',
+                voiceProfile: state.custom.personality === 'energetic' ? 'kohaku' : 'sakura',
                 personality: state.custom.personality || 'gentle',
                 avatars: {
                     happy: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png',
@@ -320,17 +432,25 @@
             return ch.lines.angry[0];
         }
         if (reviews >= target) {
-            return `${ch.shortName}：今天目標達成啦！你超棒的～`;
+            return tr(
+                `${ch.shortName}：今天目標達成啦！你超棒的～`,
+                `${ch.shortName}: Daily goal complete! Amazing job~`,
+                `${ch.shortName}：今日の目標達成だよ！すごいね〜`
+            );
         }
         if (dueCount > 0) {
-            return `${ch.shortName}：還有 ${dueCount} 張到期單字等著我們消滅喔！`;
+            return tr(
+                `${ch.shortName}：還有 ${dueCount} 張到期單字等著我們消滅喔！`,
+                `${ch.shortName}: ${dueCount} due cards waiting for us!`,
+                `${ch.shortName}：あと ${dueCount} 枚の復習カードが待ってるよ！`
+            );
         }
         return ch.lines.greet[0];
     }
 
     function triggerAngryPenalty(reason) {
         state.isAngry = true;
-        state.angryReason = reason || '昨天沒有完成每日學習目標！';
+        state.angryReason = reason || tr('昨天沒有完成每日學習目標！', 'Missed yesterday’s daily study goal!', '昨日の学習目標が未達成でした！');
         state.affectionPoints = Math.max(0, (Number(state.affectionPoints) || 0) - 15);
         saveState();
         speakCue('angry_miss_01');
@@ -342,7 +462,14 @@
         state.angryReason = '';
         saveState();
         if (typeof global.showToast === 'function') {
-            global.showToast(`💕 ${getActiveCharacterName()} 看到你認真複習，氣已經消了喔！`, 'success');
+            global.showToast(
+                tr(
+                    `💕 ${getActiveCharacterName()} 看到你認真複習，氣已經消了喔！`,
+                    `💕 ${getActiveCharacterName()} cheered up seeing you study hard!`,
+                    `💕 ${getActiveCharacterName()}はあなたが頑張る姿を見て機嫌が直ったよ！`
+                ),
+                'success'
+            );
         }
     }
 
@@ -350,7 +477,7 @@
         state.affectionPoints = Math.max(0, Math.min(9999, (Number(state.affectionPoints) || 0) + (Number(delta) || 0)));
         saveState();
         if (!silent && delta > 0 && typeof global.showToast === 'function') {
-            global.showToast(`❤️ ${getActiveCharacterName()} 好感度 +${delta}`, 'success');
+            global.showToast(`❤️ ${getActiveCharacterName()} ${tr('好感度', 'Affection', '好感度')} +${delta}`, 'success');
         }
     }
 
@@ -362,40 +489,223 @@
         return { level: lv, points: pts, nextReq, pct };
     }
 
-    function speakCue(cueId) {
+    function speakCue(cueId, overrideText = '') {
         if (!global.LZHAudioEngine) return;
-        // 自訂角色統一使用美式女聲；小狐嚮導依使用者選擇的中／日／英聲線播放
-        const lang = state.activeCharacterId === 'custom' ? 'en' : (state.guideVoiceLang || 'zh');
+        const ch = getEffectiveChar();
+        const lang = state.activeCharacterId === 'custom' ? (state.guideVoiceLang || 'zh') : (state.guideVoiceLang || 'zh');
         const fallbackMap = {
-            welcome_01: '嗨！我是你的專屬嚮導小狐！準備好一起背單字了嗎？',
-            goal_done: '恭喜完成今日目標！獎勵我都幫你準備好囉！',
-            angry_miss_01: '喂喂喂！昨天跑去哪裡摸魚了？快點回來補進度！',
-            combo_10: '十連擊！這速度太離譜啦！',
-            poke: getEffectiveChar().lines.poke[0]
+            welcome_01: ch.lines.greet[0],
+            goal_done: tr('恭喜完成今日目標！獎勵我都幫你準備好囉！', 'Daily goal complete! Your rewards are ready!', '今日の目標達成おめでとう！ご褒美を用意したよ！'),
+            angry_miss_01: ch.lines.angry[0],
+            combo_10: tr('十連擊！這速度太離譜啦！', '10 combo! You are unstoppable!', '10コンボ！すごいスピードだね！'),
+            poke: ch.lines.poke[0]
         };
-        const text = fallbackMap[cueId] || getEffectiveChar().lines.greet[0];
-        global.LZHAudioEngine.speakGuideCue(cueId, text, lang);
+        const text = String(overrideText || fallbackMap[cueId] || ch.lines.greet[0]);
+        const style = cueId === 'angry_miss_01' ? 'angry' : (cueId === 'poke' ? 'tease' : 'guide');
+        global.LZHAudioEngine.speakGuideCue(cueId, text, lang, style, {
+            voiceProfile: ch.voiceProfile || ch.id,
+            gender: ch.gender || 'female',
+            voiceId: ch.voiceId || '',
+            refAudio: ch.refAudio || '',
+            promptText: ch.promptText || '',
+            promptLang: ch.promptLang || lang
+        });
+    }
+
+    function isIosPlatform() {
+        try {
+            const cap = global.Capacitor;
+            if (cap && typeof cap.getPlatform === 'function') {
+                return String(cap.getPlatform()).toLowerCase() === 'ios';
+            }
+            return /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function getIosPlugin() {
+        try {
+            return (global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.IosScreenTranslate) || null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function avatarToBase64Cached(url) {
+        return new Promise((resolve) => {
+            const cleanUrl = String(url || '').trim();
+            if (!cleanUrl) return resolve('');
+            if (avatarBase64Cache.has(cleanUrl)) {
+                return resolve(avatarBase64Cache.get(cleanUrl));
+            }
+            try {
+                const img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = () => {
+                    try {
+                        const size = 192;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = size;
+                        canvas.height = size;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return resolve('');
+                        const minSide = Math.min(img.naturalWidth || size, img.naturalHeight || size);
+                        const sx = Math.max(0, ((img.naturalWidth || size) - minSide) / 2);
+                        const sy = Math.max(0, ((img.naturalHeight || size) - minSide) / 4);
+                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+                        avatarBase64Cache.set(cleanUrl, dataUrl);
+                        resolve(dataUrl);
+                    } catch (err) {
+                        resolve('');
+                    }
+                };
+                img.onerror = () => resolve('');
+                img.src = cleanUrl;
+            } catch (e) {
+                resolve('');
+            }
+        });
     }
 
     /**
-     * 橋接 iOS 動態島 (Live Activity) 與捷徑 (App Intents)
+     * 完整橋接 iOS 主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島與原生排程通知 (v15.3)
      */
-    function syncToIosEcosystem() {
+    async function syncToIosEcosystem(extraStudyInfo = null) {
+        if (!isIosPlatform()) return;
         try {
-            const plugin = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.IosScreenTranslate;
+            const plugin = getIosPlugin();
+            if (!plugin || typeof plugin.syncCompanionProgress !== 'function') return;
+
             const gami = global.LZHGamification && global.LZHGamification.getState ? global.LZHGamification.getState() : null;
-            if (plugin && typeof plugin.syncCompanionProgress === 'function') {
-                plugin.syncCompanionProgress({
-                    companionName: getActiveCharacterName(),
-                    mode: state.mode,
-                    isAngry: state.isAngry,
-                    todayReviews: gami ? gami.today.reviews : 0,
-                    targetReviews: gami ? gami.goals.targetReviews : 20,
-                    streakDays: gami ? gami.streakDays : 0,
-                    greeting: getHomeGreeting(gami ? gami.today.reviews : 0, gami ? gami.goals.targetReviews : 20, 0)
+            const aff = getAffectionLevel();
+            const list = Array.isArray(global.wordList) ? global.wordList : [];
+            const now = Date.now();
+            const dueCards = list.filter((w) => w && (!w.state || w.state === 'new' || (Number(w.nextReview) || 0) <= now));
+            const dueCount = extraStudyInfo && Number.isFinite(extraStudyInfo.dueCount) ? extraStudyInfo.dueCount : dueCards.length;
+            const totalWords = extraStudyInfo && Number.isFinite(extraStudyInfo.totalWords) ? extraStudyInfo.totalWords : list.length;
+            const todayReviews = gami ? gami.today.reviews : 0;
+            const targetReviews = gami ? Math.max(1, gami.goals.targetReviews || 20) : 20;
+            const streakDays = extraStudyInfo && Number.isFinite(extraStudyInfo.streakDays)
+                ? extraStudyInfo.streakDays
+                : Math.max(Number(gami?.streakDays) || 0, Number(global.userData?.progression?.streakDays) || 0);
+            const featured = dueCards[0] || list[0] || null;
+            const featuredWord = extraStudyInfo && extraStudyInfo.featuredWord !== undefined
+                ? extraStudyInfo.featuredWord
+                : (featured ? String(featured.word || '').trim() : '');
+            const featuredMeaning = extraStudyInfo && extraStudyInfo.featuredMeaning !== undefined
+                ? extraStudyInfo.featuredMeaning
+                : (featured ? String(featured.meaning || '').trim() : '');
+
+            const avatarUrl = getActiveAvatarUrl();
+            const avatarBase64 = await avatarToBase64Cached(avatarUrl);
+
+            const payload = {
+                characterId: state.mode === 'pet' ? 'fox_pet' : state.activeCharacterId,
+                companionName: getActiveCharacterName(),
+                mode: state.mode,
+                affectionPoints: aff.points,
+                affectionLevel: aff.level,
+                isAngry: Boolean(state.isAngry),
+                todayReviews,
+                targetReviews,
+                streakDays,
+                dueCount,
+                totalWords,
+                featuredWord,
+                featuredMeaning,
+                greeting: getHomeGreeting(todayReviews, targetReviews, dueCount),
+                lang: getUiLang(),
+                avatarBase64
+            };
+
+            await plugin.syncCompanionProgress(payload).catch(() => {});
+
+            if (localStorage.getItem(IOS_LA_PREF_KEY) === 'true' && typeof plugin.startCompanionLiveActivity === 'function') {
+                plugin.startCompanionLiveActivity(payload).catch(() => {});
+            }
+
+            if (gami && typeof plugin.scheduleCompanionNotifications === 'function') {
+                const name = getActiveCharacterName();
+                plugin.scheduleCompanionNotifications({
+                    enabled: gami.goals.reminderEnabled !== false,
+                    hour: Number(gami.goals.reminderHour) || 20,
+                    minute: 0,
+                    companionName: name,
+                    goalDone: todayReviews >= targetReviews,
+                    title: tr(`${name}提醒你背單字囉！`, `${name} reminds you to study!`, `${name}からの単語リマインダー！`),
+                    body: tr(
+                        `今天已完成 ${todayReviews}/${targetReviews} 張，回來維持連勝吧！`,
+                        `Progress ${todayReviews}/${targetReviews} today. Keep your streak alive!`,
+                        `今日は ${todayReviews}/${targetReviews} 枚達成。連続記録を守ろう！`
+                    ),
+                    lateTitle: tr(`${name}快生氣囉 💢`, `${name} is about to pout 💢`, `${name}がぷんぷんしてるよ 💢`),
+                    lateBody: tr(
+                        '快過午夜了！趕快補完今日單字目標保護連勝吧～',
+                        'Almost midnight! Finish today’s goal to save your streak!',
+                        'もうすぐ日付が変わるよ！今のうちに目標を達成しよう！'
+                    )
                 }).catch(() => {});
             }
         } catch (e) {}
+    }
+
+    async function toggleIosLiveActivity(forceEnable) {
+        const plugin = getIosPlugin();
+        const cur = localStorage.getItem(IOS_LA_PREF_KEY) === 'true';
+        const next = forceEnable !== undefined ? Boolean(forceEnable) : !cur;
+        try {
+            localStorage.setItem(IOS_LA_PREF_KEY, next ? 'true' : 'false');
+        } catch (e) {}
+
+        if (plugin) {
+            if (next && typeof plugin.startCompanionLiveActivity === 'function') {
+                await syncToIosEcosystem();
+                if (typeof global.showToast === 'function') {
+                    global.showToast(tr('🏝️ 已啟動伴侶動態島常駐進度條！', '🏝️ Companion Dynamic Island enabled!', '🏝️ パートナーのDynamic Islandを開始しました！'), 'success');
+                }
+            } else if (!next && typeof plugin.stopCompanionLiveActivity === 'function') {
+                await plugin.stopCompanionLiveActivity().catch(() => {});
+                if (typeof global.showToast === 'function') {
+                    global.showToast(tr('已關閉伴侶動態島常駐顯示', 'Companion Dynamic Island stopped', 'パートナーのDynamic Islandを停止しました'), 'info');
+                }
+            }
+        }
+        renderModal();
+        return next;
+    }
+
+    function applyExternalWidgetPokes(pokes) {
+        const count = Math.max(1, Number(pokes) || 1);
+        const gain = count * 2;
+        addAffection(gain, true);
+        if (typeof global.showToast === 'function') {
+            global.showToast(
+                tr(
+                    `💕 收到你在 iOS 桌面小工具摸了 ${getActiveCharacterName()} ${count} 次！好感度 +${gain}`,
+                    `💕 Synced ${count} home-screen widget pat(s) for ${getActiveCharacterName()}! Affection +${gain}`,
+                    `💕 iOSウィジェットで${getActiveCharacterName()}を${count}回なでました！好感度 +${gain}`
+                ),
+                'success'
+            );
+        }
+    }
+
+    async function drainIosWidgetPokes() {
+        if (!isIosPlatform()) return 0;
+        try {
+            const plugin = getIosPlugin();
+            if (!plugin || typeof plugin.drainPendingCompanionPokes !== 'function') return 0;
+            const res = await plugin.drainPendingCompanionPokes();
+            const pokes = Number(res && res.pokes) || 0;
+            if (pokes > 0) {
+                applyExternalWidgetPokes(pokes);
+            }
+            return pokes;
+        } catch (e) {
+            return 0;
+        }
     }
 
     function buyOrEquipOutfit(outfitId) {
@@ -439,23 +749,147 @@
         return el;
     }
 
-    function isIosPlatform() {
-        try {
-            const cap = global.Capacitor;
-            if (cap && typeof cap.getPlatform === 'function') {
-                return String(cap.getPlatform()).toLowerCase() === 'ios';
-            }
-            return /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-        } catch (e) {
-            return false;
-        }
+    function renderAdminPrivateTab() {
+        const ttsCfg = global.LZHAudioEngine && typeof global.LZHAudioEngine.getCustomTtsConfig === 'function'
+            ? global.LZHAudioEngine.getCustomTtsConfig()
+            : { enabled: false, engine: 'gptsovits', baseUrl: '', apiKey: '', defaultVoiceId: '', defaultRefAudio: '', defaultPromptText: '', defaultPromptLang: 'zh' };
+
+        const editing = editingPrivateCharId
+            ? adminPrivateChars.find((x) => x.id === editingPrivateCharId)
+            : null;
+
+        const slotCards = adminPrivateChars.length
+            ? adminPrivateChars.map((slot) => {
+                const isEquipped = state.mode === 'partner' && state.activeCharacterId === slot.id;
+                const thumb = mediaCache.get(slot.happyImageKey) || 'images/companions/sakura_happy.png';
+                return `
+                    <div class="p-3.5 rounded-2xl border ${isEquipped ? 'border-[#007AFF] bg-[#007AFF]/5' : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#2C2C2E]'} flex items-center gap-3">
+                        <img src="${thumb}" onerror="this.src='images/logo-fox.svg'" class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-white dark:bg-[#1C1C1E]">
+                        <div class="flex-1 min-w-0">
+                            <div class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(slot.name)}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${escapeHtml(slot.role || '私人角色槽')} · 聲線: ${escapeHtml(slot.voiceProfile || 'sakura')}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" data-priv-equip="${escapeHtml(slot.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${isEquipped ? 'bg-[#007AFF] text-white' : 'bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200'}">
+                                ${isEquipped ? '使用中' : '套用'}
+                            </button>
+                            <button type="button" data-priv-edit="${escapeHtml(slot.id)}" class="px-2 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-700 text-xs font-semibold cursor-pointer">編輯</button>
+                            <button type="button" data-priv-del="${escapeHtml(slot.id)}" class="px-2 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 text-xs font-semibold cursor-pointer">刪</button>
+                        </div>
+                    </div>
+                `;
+            }).join('')
+            : `<div class="p-5 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
+                   尚未建立私人自訂角色槽。點擊下方表單即可建立無上限本機私人角色（僅儲存於管理員此裝置本機，同步顯示於首頁與 iOS 伴侶小工具）。
+               </div>`;
+
+        return `
+            <div class="space-y-4">
+                <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">🔐 管理員專屬私人角色槽（無上限）</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">僅管理員帳號可見；角色立繪、名稱、台詞與自訂語音參數皆儲存於本機裝置，不公開至商店或伺服器。</div>
+                        </div>
+                        <button type="button" id="lzhPrivNewSlotBtn" class="px-3 py-1.5 rounded-xl bg-[#007AFF]/10 text-[#007AFF] text-xs font-bold shrink-0 cursor-pointer">＋ 新槽位</button>
+                    </div>
+                    <div class="space-y-2">${slotCards}</div>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                    <div class="text-sm font-bold text-slate-900 dark:text-white">
+                        ${editing ? `✏️ 編輯角色槽：${escapeHtml(editing.name)}` : '✨ 建立新私人角色槽'}
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>角色名稱</span>
+                            <input id="lzhPrivName" type="text" maxlength="24" value="${escapeHtml(editing ? editing.name : '')}" placeholder="輸入自訂角色名稱" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
+                        </label>
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>稱號／角色定位</span>
+                            <input id="lzhPrivRole" type="text" maxlength="24" value="${escapeHtml(editing ? editing.role : '')}" placeholder="例：專屬學習秘書" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>預設情感神經聲線</span>
+                            <select id="lzhPrivVoiceProfile" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
+                                <option value="kohaku" ${(!editing || editing.voiceProfile === 'kohaku') ? 'selected' : ''}>活潑元氣女聲（HsiaoChen / Nanami）</option>
+                                <option value="sakura" ${(editing && editing.voiceProfile === 'sakura') ? 'selected' : ''}>溫柔甜美女聲（HsiaoYu / Nanami）</option>
+                                <option value="soma" ${(editing && editing.voiceProfile === 'soma') ? 'selected' : ''}>清爽溫潤男聲（YunJhe / Keita）</option>
+                            </select>
+                        </label>
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>選配：GPT-SoVITS / Fish Speech 聲線 ID</span>
+                            <input id="lzhPrivVoiceId" type="text" value="${escapeHtml(editing ? (editing.voiceId || editing.refAudio || '') : '')}" placeholder="reference_id 或 ref_audio 路徑" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs font-mono">
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center cursor-pointer hover:border-[#007AFF] transition space-y-0.5">
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">😊 上傳開心／平常立繪</div>
+                            <div id="lzhPrivHappyHint" class="text-[11px] text-slate-400">${editing && editing.happyImageKey ? '已上傳（可重新覆蓋）' : '支援 PNG / JPG / WebP / GIF'}</div>
+                            <input id="lzhPrivHappyFile" type="file" accept="image/*" class="hidden">
+                        </label>
+                        <label class="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center cursor-pointer hover:border-rose-400 transition space-y-0.5">
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">😠 上傳生氣表情立繪</div>
+                            <div id="lzhPrivAngryHint" class="text-[11px] text-slate-400">${editing && editing.angryImageKey ? '已上傳（可重新覆蓋）' : '未達目標時切換顯示'}</div>
+                            <input id="lzhPrivAngryFile" type="file" accept="image/*" class="hidden">
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>日常招呼台詞（一行一句）</span>
+                            <textarea id="lzhPrivGreetLines" rows="2" placeholder="嗨，準備好一起背單字了嗎？" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs">${escapeHtml(editing && editing.greetLines ? editing.greetLines.join('\n') : '')}</textarea>
+                        </label>
+                        <label class="space-y-1 text-xs font-semibold">
+                            <span>點擊互動／生氣台詞（一行一句）</span>
+                            <textarea id="lzhPrivPokeLines" rows="2" placeholder="喂，今天的單字背完了嗎？" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs">${escapeHtml(editing && editing.pokeLines ? editing.pokeLines.join('\n') : '')}</textarea>
+                        </label>
+                    </div>
+                    <button type="button" id="lzhPrivSaveBtn" class="w-full py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">
+                        ${editing ? '儲存變更並套用' : '建立並立即套用為目前伴侶'}
+                    </button>
+                </div>
+
+                <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">🎙️ 開源高擬真語音引擎（GPT-SoVITS / Fish Speech）</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">若有 GPU 電腦自架 API，填寫網址即可啟用近乎真人之情感語音；斷線時自動回退免費神經聲線。</div>
+                        </div>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-bold cursor-pointer shrink-0">
+                            <input id="lzhCustomTtsEnabled" type="checkbox" ${ttsCfg.enabled ? 'checked' : ''} class="w-4 h-4 accent-[#007AFF]">
+                            <span>啟用</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <select id="lzhCustomTtsEngine" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                            <option value="gptsovits" ${ttsCfg.engine === 'gptsovits' ? 'selected' : ''}>GPT-SoVITS API v2</option>
+                            <option value="fishspeech" ${ttsCfg.engine === 'fishspeech' ? 'selected' : ''}>Fish Speech (OpenAudio)</option>
+                        </select>
+                        <input id="lzhCustomTtsUrl" type="url" value="${escapeHtml(ttsCfg.baseUrl)}" placeholder="https://your-gpu-pc.ts.net 或 http://192.168.0.x:9880" class="sm:col-span-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs font-mono">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input id="lzhCustomTtsRef" type="text" value="${escapeHtml(ttsCfg.engine === 'fishspeech' ? ttsCfg.defaultVoiceId : ttsCfg.defaultRefAudio)}" placeholder="預設 ref_audio_path 或 reference_id" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs font-mono">
+                        <input id="lzhCustomTtsPrompt" type="text" value="${escapeHtml(ttsCfg.defaultPromptText)}" placeholder="GPT-SoVITS 參考音檔對應台詞（選填）" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-xs">
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="lzhSaveCustomTtsBtn" class="flex-1 py-2 rounded-xl bg-[#007AFF] text-white text-xs font-bold cursor-pointer">儲存語音端點設定</button>
+                        <button type="button" id="lzhTestCustomTtsBtn" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold cursor-pointer">🔊 測試發聲</button>
+                    </div>
+                </div>
+            </div>
+        `;
     }
 
     function renderModal() {
         const host = document.getElementById('lzhCompanionHost');
         if (!host) return;
         const onIos = isIosPlatform();
+        const admin = isAdminUser();
         if (!onIos && activeTab === 'ios') activeTab = 'select';
+        if (!admin && activeTab === 'admin_private') activeTab = 'select';
+
         const ch = getEffectiveChar();
         const aff = getAffectionLevel();
         const filterCss = getActiveOutfitFilterCss();
@@ -467,22 +901,22 @@
                 const isCustom = cid === 'custom';
                 const item = isCustom ? {
                     id: 'custom',
-                    name: state.custom.name || '自訂專屬角色',
-                    role: '自訂上傳 / Live2D',
-                    personalityLabel: state.custom.personality === 'energetic' ? '元氣活潑 · 美式女聲' : '溫柔可愛 · 美式女聲',
-                    avatar: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png'
-                } : {
-                    ...CHARACTERS[cid],
-                    avatar: CHARACTERS[cid].avatars.happy
-                };
-                const selected = state.mode === 'partner' && state.activeCharacterId === cid;
+                    name: state.custom.name || tr('自訂專屬角色', 'Custom Companion', 'カスタムキャラ'),
+                    role: tr('自訂立繪 / Live2D', 'Custom Art / Live2D', 'カスタム画像 / Live2D'),
+                    desc: tr('上傳圖片或 Live2D 打造專屬桌寵與伴侶。', 'Upload images or Live2D for your own companion.', '画像やLive2Dで自分だけの相棒を作成。'),
+                    avatars: { happy: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png' }
+                } : CHARACTERS[cid];
+                const isActive = state.mode === 'partner' && state.activeCharacterId === cid;
                 return `
-                    <button type="button" data-pick-char="${cid}" class="p-3.5 rounded-2xl border text-left transition flex items-center gap-3 cursor-pointer ${selected ? 'border-[#007AFF] bg-[#007AFF]/8' : 'border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-[#1C1C1E]'}">
-                        <img src="${item.avatar}" onerror="this.src='images/logo-fox.svg'" class="w-14 h-14 rounded-2xl object-cover bg-slate-100 shrink-0">
-                        <div class="min-w-0">
-                            <div class="text-sm font-bold text-slate-900 dark:text-white truncate">${item.name}</div>
-                            <div class="text-[11px] font-semibold text-[#007AFF]">${item.role}</div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${item.personalityLabel}</div>
+                    <button type="button" data-pick-char="${cid}" class="text-left p-3.5 rounded-2xl border transition flex items-center gap-3 cursor-pointer ${isActive ? 'border-[#007AFF] bg-[#007AFF]/6 shadow-xs' : 'border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-[#1C1C1E] hover:border-[#007AFF]/50'}">
+                        <img src="${item.avatars.happy}" onerror="this.src='images/logo-fox.svg'" class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-slate-100 dark:bg-[#2C2C2E]">
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</span>
+                                ${isActive ? `<span class="px-1.5 py-0.5 rounded-md bg-[#007AFF] text-white text-[10px] font-bold">${tr('使用中', 'Active', '使用中')}</span>` : ''}
+                            </div>
+                            <div class="text-[11px] text-[#007AFF] font-semibold mt-0.5">${escapeHtml(item.role)}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 mt-0.5">${escapeHtml(item.desc)}</div>
                         </div>
                     </button>
                 `;
@@ -490,103 +924,102 @@
 
             tabBody = `
                 <div class="space-y-4">
-                    <div class="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex-wrap">
-                        <div class="text-xs font-bold text-slate-700 dark:text-slate-200">顯示模式</div>
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${tr('陪伴顯示模式', 'Display Mode', '表示モード')}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${tr('可隨時在伴侶模式與可愛狐狸寵物模式之間切換（同步至 iOS 小工具與桌面寵物）', 'Switch between Companion and Fox Pet anytime (auto-syncs to iOS Widgets)', 'パートナーモードとキツネペットをいつでも切替可能')}</div>
+                        </div>
                         <div class="apple-segmented">
-                            <button type="button" data-set-mode="partner" class="${state.mode === 'partner' ? 'active' : ''} cursor-pointer">💕 伴侶模式</button>
-                            <button type="button" data-set-mode="pet" class="${state.mode === 'pet' ? 'active' : ''} cursor-pointer">🦊 寵物模式</button>
+                            <button type="button" data-set-mode="partner" class="${state.mode === 'partner' ? 'active' : ''} cursor-pointer">✨ ${tr('伴侶模式', 'Partner', 'パートナー')}</button>
+                            <button type="button" data-set-mode="pet" class="${state.mode === 'pet' ? 'active' : ''} cursor-pointer">🦊 ${tr('寵物模式', 'Pet', 'ペット')}</button>
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex-wrap">
+                    <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <div class="text-xs font-bold text-slate-800 dark:text-white">小狐嚮導聲線語言</div>
-                            <div class="text-[11px] text-slate-500 dark:text-slate-400">中／日／英各自獨立聲線（自訂角色固定美式女聲）</div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${tr('語音聲線語言', 'Voice Language', 'ボイス言語')}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${tr('依所選角色與性別自動匹配多角色情感神經聲線', 'Automatically matches expressive neural voice by character & gender', 'キャラに合わせた感情豊かなニューラル音声を自動選択')}</div>
                         </div>
                         <div class="apple-segmented">
-                            <button type="button" data-voice-lang="zh" class="${state.guideVoiceLang === 'zh' ? 'active' : ''} cursor-pointer">中文</button>
+                            <button type="button" data-voice-lang="zh" class="${state.guideVoiceLang === 'zh' ? 'active' : ''} cursor-pointer">繁中</button>
                             <button type="button" data-voice-lang="ja" class="${state.guideVoiceLang === 'ja' ? 'active' : ''} cursor-pointer">日本語</button>
                             <button type="button" data-voice-lang="en" class="${state.guideVoiceLang === 'en' ? 'active' : ''} cursor-pointer">English</button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">${cards}</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${cards}</div>
                 </div>
             `;
         } else if (activeTab === 'wardrobe') {
-            const targetChar = ['kohaku', 'sakura', 'soma'].includes(state.activeCharacterId) ? state.activeCharacterId : 'kohaku';
+            const targetChar = CHARACTERS[state.activeCharacterId] ? state.activeCharacterId : 'kohaku';
             const list = OUTFITS.filter((o) => o.charId === targetChar);
             tabBody = `
                 <div class="space-y-3">
-                    <div class="flex items-center justify-between text-xs px-1">
-                        <span class="font-bold text-slate-600 dark:text-slate-300">${CHARACTERS[targetChar].name} 專屬造型衣櫥</span>
-                        <span class="font-mono">🪙 ${wallet.coins.toLocaleString()} · 💎 ${wallet.crystals.toLocaleString()}</span>
+                    <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+                        <span>${tr('金幣可購買日常造型；星光晶石用於限定禮裝', 'Coins unlock daily outfits; Crystals unlock limited outfits', 'コインで通常衣装、クリスタルで限定衣装を解放')}</span>
+                        <span class="font-bold text-slate-800 dark:text-slate-100">🪙 ${wallet.coins} · 💎 ${wallet.crystals}</span>
                     </div>
-                    ${list.map((o) => {
-                        const owned = state.ownedOutfits.includes(o.id);
-                        const equipped = state.equippedOutfits[targetChar] === o.id;
-                        const isCrystal = o.currency === 'crystals';
-                        return `
-                            <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border ${equipped ? 'border-[#007AFF]' : 'border-slate-200/80 dark:border-slate-700/80'} flex items-center justify-between gap-3">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <img src="${CHARACTERS[targetChar].avatars.happy}" style="filter:${o.filterCss}" class="w-12 h-12 rounded-xl object-cover shrink-0">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <span class="text-sm font-bold text-slate-900 dark:text-white">${o.name}</span>
-                                            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isCrystal ? 'bg-[#007AFF]/12 text-[#007AFF]' : 'bg-amber-500/12 text-amber-700 dark:text-amber-300'}">${o.badge}</span>
-                                        </div>
-                                        <div class="text-xs text-slate-500 mt-0.5">${isCrystal ? '僅限儲值取得之星光晶石購買' : '可用刷卡與每日任務獲得之金幣解鎖'}</div>
-                                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        ${list.map((o) => {
+                            const owned = state.ownedOutfits.includes(o.id);
+                            const equipped = state.equippedOutfits[targetChar] === o.id;
+                            return `
+                                <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border ${equipped ? 'border-[#007AFF]' : 'border-slate-200/80 dark:border-slate-700/80'} flex flex-col items-center text-center gap-2">
+                                    <img src="${CHARACTERS[targetChar].avatars.happy}" style="filter:${o.filterCss}" class="w-20 h-20 rounded-2xl object-cover bg-slate-100 dark:bg-[#2C2C2E]">
+                                    <div class="text-xs font-bold text-slate-900 dark:text-white">${o.name}</div>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${o.currency === 'crystals' ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300' : 'bg-amber-500/12 text-amber-600 dark:text-amber-300'}">${o.badge}</span>
+                                    <button type="button" data-outfit-btn="${o.id}" class="w-full py-1.5 rounded-xl text-xs font-bold cursor-pointer ${equipped ? 'bg-[#007AFF] text-white' : (owned ? 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-800 dark:text-white' : 'apple-btn-primary')}">
+                                        ${equipped ? tr('穿戴中', 'Equipped', '装備中') : (owned ? tr('換上', 'Equip', '着替える') : (o.currency === 'crystals' ? `💎 ${o.price}` : `🪙 ${o.price}`))}
+                                    </button>
                                 </div>
-                                <button type="button" data-outfit-btn="${o.id}" class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${equipped ? 'bg-emerald-500/15 text-emerald-600' : owned ? 'bg-slate-100 dark:bg-[#2C2C2E]' : 'apple-btn-primary'}">
-                                    ${equipped ? '穿戴中' : owned ? '換上' : (isCrystal ? `💎 ${o.price}` : `🪙 ${o.price}`)}
-                                </button>
-                            </div>
-                        `;
-                    }).join('')}
+                            `;
+                        }).join('')}
+                    </div>
                 </div>
             `;
         } else if (activeTab === 'custom') {
             tabBody = `
                 <div class="p-5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-4">
                     <div>
-                        <h4 class="text-sm font-bold text-slate-900 dark:text-white">自訂專屬伴侶 / 桌寵（養自己的角色）</h4>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">上傳喜歡的圖片（PNG / GIF / WebP）或匯入 Live2D 模型，同時同步到電腦版桌寵！語音統一採用美式女聲。</p>
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white">${tr('自訂專屬伴侶 / 桌寵（養自己的角色）', 'Custom Companion / Desktop Pet', 'オリジナル相棒・ペット作成')}</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${tr('上傳喜歡的圖片（PNG / GIF / WebP）或匯入 Live2D 模型，同步到 iOS 主畫面小工具與電腦版桌寵！', 'Upload images (PNG/GIF/WebP) or Live2D models. Automatically syncs to iOS Widgets & Desktop Pet!', 'お気に入りの画像やLive2Dをアップロード。iOSウィジェットとも自動同期！')}</p>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="space-y-1 text-xs font-semibold">
-                            <span>角色名稱</span>
-                            <input id="lzhCustomName" type="text" value="${state.custom.name || ''}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
+                            <span>${tr('角色名稱', 'Name', '名前')}</span>
+                            <input id="lzhCustomName" type="text" value="${escapeHtml(state.custom.name || '')}" maxlength="20" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
                         </label>
                         <label class="space-y-1 text-xs font-semibold">
-                            <span>性格台詞風格</span>
+                            <span>${tr('性格台詞風格', 'Personality', '性格スタイル')}</span>
                             <select id="lzhCustomPers" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm">
-                                <option value="gentle" ${state.custom.personality === 'gentle' ? 'selected' : ''}>溫柔可愛</option>
-                                <option value="energetic" ${state.custom.personality === 'energetic' ? 'selected' : ''}>元氣活潑</option>
+                                <option value="gentle" ${state.custom.personality === 'gentle' ? 'selected' : ''}>${tr('溫柔可愛', 'Gentle & Warm', 'やさしい')}</option>
+                                <option value="energetic" ${state.custom.personality === 'energetic' ? 'selected' : ''}>${tr('元氣活潑', 'Energetic & Playful', '元気いっぱい')}</option>
                             </select>
                         </label>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="p-3.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center cursor-pointer hover:border-[#007AFF] transition space-y-1">
-                            <div class="text-xs font-bold text-slate-800 dark:text-white">😊 上傳開心／一般立繪</div>
-                            <div class="text-[11px] text-slate-400">PNG / GIF / WebP（支援透明去背圖）</div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">😊 ${tr('上傳開心／一般立繪', 'Upload Happy Portrait', '通常・笑顔イラスト')}</div>
+                            <div class="text-[11px] text-slate-400">PNG / GIF / WebP</div>
                             <input id="lzhUploadHappy" type="file" accept="image/*" class="hidden">
                         </label>
                         <label class="p-3.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-center cursor-pointer hover:border-rose-400 transition space-y-1">
-                            <div class="text-xs font-bold text-slate-800 dark:text-white">😠 上傳生氣表情立繪</div>
-                            <div class="text-[11px] text-slate-400">未達每日目標時切換顯示</div>
+                            <div class="text-xs font-bold text-slate-800 dark:text-white">😠 ${tr('上傳生氣表情立繪', 'Upload Pouting Portrait', '怒り・拗ねイラスト')}</div>
+                            <div class="text-[11px] text-slate-400">${tr('未達每日目標時切換顯示', 'Shown when daily goal is missed', '目標未達成時に切替表示')}</div>
                             <input id="lzhUploadAngry" type="file" accept="image/*" class="hidden">
                         </label>
                     </div>
                     <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] space-y-2">
                         <div class="text-xs font-bold text-slate-800 dark:text-white">✨ Live2D 模型支援（選用）</div>
-                        <input id="lzhLive2dUrl" type="text" value="${state.custom.live2dModelUrl || ''}" placeholder="貼上 Live2D .model3.json 模型網址或本機路徑" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-700 text-xs font-mono">
-                        <div class="text-[11px] text-slate-500 dark:text-slate-400">支援標準 Cubism 4 <code>.model3.json</code> 模型檔（載入後自動跟隨滑鼠與點擊互動）。</div>
+                        <input id="lzhLive2dUrl" type="text" value="${escapeHtml(state.custom.live2dModelUrl || '')}" placeholder="https://.../model.model3.json" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-700 text-xs font-mono">
                     </div>
-                    <button type="button" id="lzhSaveCustomCharBtn" class="w-full py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">套用為目前伴侶與桌寵形象</button>
+                    <button type="button" id="lzhSaveCustomCharBtn" class="w-full py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">${tr('套用為目前伴侶與桌寵形象', 'Apply as Active Companion', '現在の相棒に設定する')}</button>
                 </div>
             `;
+        } else if (activeTab === 'admin_private' && admin) {
+            tabBody = renderAdminPrivateTab();
         } else {
+            const laEnabled = localStorage.getItem(IOS_LA_PREF_KEY) === 'true';
             tabBody = `
                 <div class="p-5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-3.5">
                     <div class="flex items-center gap-2.5">
@@ -594,52 +1027,71 @@
                             <i class="fa-brands fa-apple"></i>
                         </div>
                         <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">iOS 生態深度連動</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">動態島（Dynamic Island）、鎖定畫面小工具與 Siri 捷徑</div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${tr('iOS 完整伴侶生態連動', 'Full iOS Companion Ecosystem', 'iOS フルエコシステム連携')}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${tr('桌面互動養伴侶小工具 · 伴侶動態島 · iOS 18 控制中心 · 捷徑與原生通知', 'Interactive Home Widget · Dynamic Island · Control Center · Siri & Notifications', 'インタラクティブウィジェット・Dynamic Island・コントロールセンター・Siri連携')}</div>
                         </div>
                     </div>
+
+                    <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] flex items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs font-bold text-slate-900 dark:text-white">🏝️ ${tr('常駐伴侶動態島（Live Activity）', 'Persistent Companion Dynamic Island', 'パートナー Dynamic Island 常駐')}</div>
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400">${tr('鎖屏與動態島即時顯示今日目標進度、好感度與一鍵摸頭互動', 'Live goal bar, affection level & interactive pat right in Dynamic Island', 'ロック画面やDynamic Islandに進捗・好感度・なでるボタンを常時表示')}</div>
+                        </div>
+                        <button type="button" id="lzhToggleIosLaBtn" class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer ${laEnabled ? 'bg-emerald-500 text-white' : 'bg-[#007AFF] text-white'}">
+                            ${laEnabled ? tr('運作中（關閉）', 'Active (Stop)', '実行中（停止）') : tr('立即開啟', 'Enable Now', '今すぐ開始')}
+                        </button>
+                    </div>
+
                     <div class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                         <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E]">
-                            <strong>🏝️ 動態島實時進度</strong>：顯示今日複習進度條、連續天數與 ${ch.shortName} 的情緒圖示。
+                            <strong>📱 ${tr('主畫面＆鎖屏互動伴侶小工具（LzhCompanionWidget）', 'Home & Lock Screen Interactive Companion Widget', 'ホーム＆ロック画面インタラクティブウィジェット')}</strong>：${tr(`長按 iPhone 桌面新增「LZHCard 專屬伴侶小工具」（小／中／大），直接把 ${ch.shortName} 養在桌面上，免開 App 直接點「摸頭」加好感！`, `Add "LZHCard Companion Widget" (Small/Medium/Large) to raise ${ch.shortName} on your Home Screen and pat them directly!`, `ホーム画面に「LZHCardパートナーウィジェット」を追加して${ch.shortName}を育て、直接なでて好感度UP！`)}
                         </div>
                         <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E]">
-                            <strong>⚡ Siri / 捷徑指令（App Intents）</strong>：支援「嘿 Siri，今天還有幾張單字」「用 LZHCard 開始複習」「把單字加入 LZHCard」。
+                            <strong>🎛️ ${tr('iOS 18 控制中心＆動作按鈕快捷鍵', 'iOS 18 Control Center & Action Button', 'iOS 18 コントロールセンター＆アクションボタン')}</strong>：${tr('下拉控制中心加入「LZHCard 開始複習」或「伴侶對話」，一鍵直達。', 'Add LZHCard Review or Companion Chat to Control Center or Action Button.', 'コントロールセンターからワンタップで復習やパートナー会話へ。')}
                         </div>
                         <div class="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E]">
-                            <strong>🔔 伴侶鎖屏提醒</strong>：依你設定的目標時間在鎖屏彈出 ${ch.shortName} 的提醒。
+                            <strong>⚡ ${tr('Siri 語音＆捷徑自動化', 'Siri & Shortcuts', 'Siri＆ショートカット')}</strong>：${tr('支援「嘿 Siri，問問 LZHCard 伴侶今天目標」「打開 LZHCard 伴侶」「用 LZHCard 情境對話」。', 'Supports "Ask LZHCard companion progress", "Open LZHCard companion", and "Start dialogue".', 'Siriで目標確認・伴侶呼び出し・会話開始に対応。')}
                         </div>
                     </div>
+
                     <div class="p-3 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold text-center">
-                        ✓ 已啟用全自動背景同步（免手動按同步，刷卡與切換角色即時更新動態島）
+                        ✓ ${tr('已啟用全自動背景同步：刷單字、換角或返回主畫面時立即更新全部小工具與通知排程', 'Auto-sync active: widgets, avatars & notifications refresh instantly on every change', '自動同期有効：学習やキャラ変更時に全ウィジェットを即時更新')}
                     </div>
                 </div>
             `;
         }
 
+        const tabs = [
+            { id: 'select', label: tr('選擇角色', 'Characters', 'キャラ選択') },
+            { id: 'wardrobe', label: tr('造型衣櫥', 'Wardrobe', '衣装') },
+            { id: 'custom', label: tr('自訂上傳', 'Custom', 'カスタム') }
+        ];
+        if (onIos) tabs.push({ id: 'ios', label: tr('iOS 連動', 'iOS Sync', 'iOS連携') });
+        if (admin) tabs.push({ id: 'admin_private', label: '🔐 私人槽' });
+
         host.innerHTML = `
             <div class="space-y-4">
-                <!-- 角色互動舞台（輕量呼吸動畫 + 點擊語音吐槽） -->
                 <div class="p-5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex flex-col sm:flex-row items-center gap-5">
                     <div class="relative shrink-0">
                         <img id="lzhCompanionStageImg" src="${getActiveAvatarUrl()}" onerror="this.src='images/logo-fox.svg'"
                             style="filter:${filterCss}; animation: lzhBreathe 3.2s ease-in-out infinite;"
                             class="w-36 h-36 rounded-3xl object-cover bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200/80 dark:border-slate-700 shadow-sm cursor-pointer hover:scale-105 transition-transform"
-                            title="點擊互動！">
+                            title="${tr('點擊互動！', 'Tap to interact!', 'タップしてふれあう！')}">
                         <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[11px] font-bold shadow-xs whitespace-nowrap ${state.isAngry ? 'bg-rose-500 text-white' : 'bg-[#007AFF] text-white'}">
-                            ${state.isAngry ? '💢 生氣中' : `❤️ 好感 Lv.${aff.level}`}
+                            ${state.isAngry ? tr('💢 生氣中', '💢 Pouting', '💢 ぷんぷん') : `❤️ ${tr('好感', 'Bond', '好感')} Lv.${aff.level}`}
                         </span>
                     </div>
                     <div class="flex-1 min-w-0 space-y-2.5 text-center sm:text-left">
                         <div>
-                            <div class="text-base font-bold text-slate-900 dark:text-white">${ch.name}</div>
-                            <div class="text-xs text-[#007AFF] font-semibold">${ch.role}</div>
+                            <div class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(ch.name)}</div>
+                            <div class="text-xs text-[#007AFF] font-semibold">${escapeHtml(ch.role)}</div>
                         </div>
                         <div id="lzhCompanionSpeechBubble" class="p-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
-                            「${state.isAngry ? (state.angryReason || ch.lines.angry[0]) : ch.lines.greet[0]}」
+                            「${escapeHtml(state.isAngry ? (state.angryReason || ch.lines.angry[0]) : ch.lines.greet[0])}」
                         </div>
                         <div class="space-y-1">
                             <div class="flex justify-between text-[11px] text-slate-500">
-                                <span>好感度經驗</span>
+                                <span>${tr('好感度經驗', 'Affection EXP', '好感度EXP')}</span>
                                 <span class="font-mono">${aff.points} / ${aff.nextReq}</span>
                             </div>
                             <div class="h-1.5 rounded-full bg-slate-100 dark:bg-[#2C2C2E] overflow-hidden">
@@ -647,17 +1099,14 @@
                             </div>
                         </div>
                         <div class="flex items-center justify-center sm:justify-start gap-2 pt-1">
-                            <button type="button" id="lzhCompanionSpeakBtn" class="px-3 py-1.5 rounded-lg bg-[#007AFF]/10 text-[#007AFF] text-xs font-semibold cursor-pointer">🔊 聽她/他說話</button>
-                            <button type="button" onclick="if(window.LZHDialogueMode){ LZHCompanion.close(); LZHDialogueMode.open(); }" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">💬 開始情境對話</button>
+                            <button type="button" id="lzhCompanionSpeakBtn" class="px-3 py-1.5 rounded-lg bg-[#007AFF]/10 text-[#007AFF] text-xs font-semibold cursor-pointer">🔊 ${tr('聽她/他說話', 'Speak', '声を聞く')}</button>
+                            <button type="button" onclick="if(window.LZHDialogueMode){ LZHCompanion.close(); LZHDialogueMode.open(); }" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">💬 ${tr('開始情境對話', 'Dialogue', '会話モード')}</button>
                         </div>
                     </div>
                 </div>
 
-                <div class="apple-segmented w-full grid ${onIos ? 'grid-cols-4' : 'grid-cols-3'}">
-                    <button type="button" data-comp-tab="select" class="${activeTab === 'select' ? 'active' : ''} cursor-pointer">選擇角色</button>
-                    <button type="button" data-comp-tab="wardrobe" class="${activeTab === 'wardrobe' ? 'active' : ''} cursor-pointer">造型衣櫥</button>
-                    <button type="button" data-comp-tab="custom" class="${activeTab === 'custom' ? 'active' : ''} cursor-pointer">自訂上傳</button>
-                    ${onIos ? `<button type="button" data-comp-tab="ios" class="${activeTab === 'ios' ? 'active' : ''} cursor-pointer">iOS 連動</button>` : ''}
+                <div class="apple-segmented w-full flex overflow-x-auto">
+                    ${tabs.map((tb) => `<button type="button" data-comp-tab="${tb.id}" class="flex-1 whitespace-nowrap ${activeTab === tb.id ? 'active' : ''} cursor-pointer">${tb.label}</button>`).join('')}
                 </div>
 
                 ${tabBody}
@@ -667,7 +1116,10 @@
             </style>
         `;
 
-        // Bind events
+        bindModalEvents(host, ch);
+    }
+
+    function bindModalEvents(host, ch) {
         host.querySelectorAll('[data-comp-tab]').forEach((b) => {
             b.onclick = () => { activeTab = b.getAttribute('data-comp-tab'); renderModal(); };
         });
@@ -702,12 +1154,16 @@
                 const bubble = document.getElementById('lzhCompanionSpeechBubble');
                 if (bubble) bubble.textContent = `「${line}」`;
                 addAffection(1, true);
-                speakCue('poke');
+                speakCue('poke', line);
             };
         }
         const speakBtn = document.getElementById('lzhCompanionSpeakBtn');
         if (speakBtn) speakBtn.onclick = () => speakCue(state.isAngry ? 'angry_miss_01' : 'welcome_01');
 
+        const toggleLaBtn = document.getElementById('lzhToggleIosLaBtn');
+        if (toggleLaBtn) toggleLaBtn.onclick = () => toggleIosLiveActivity();
+
+        // 一般使用者自訂上傳
         const bindUpload = (inputId, fieldKey) => {
             const inp = document.getElementById(inputId);
             if (!inp) return;
@@ -721,7 +1177,7 @@
                     state.custom[fieldKey] = key;
                     state.custom.enabled = true;
                     saveState();
-                    if (typeof global.showToast === 'function') global.showToast('自訂立繪已儲存於本機（更新不會清除）', 'success');
+                    if (typeof global.showToast === 'function') global.showToast(tr('自訂立繪已儲存於本機（更新不會清除）', 'Custom portrait saved locally', 'カスタム画像を保存しました'), 'success');
                     renderModal();
                 };
                 reader.readAsDataURL(file);
@@ -745,12 +1201,150 @@
             };
         }
 
-        const syncIosBtn = document.getElementById('lzhSyncIosBtn');
-        if (syncIosBtn) {
-            syncIosBtn.onclick = () => {
-                syncToIosEcosystem();
-                if (typeof global.showToast === 'function') global.showToast('已同步伴侶進度至 iOS 動態島與捷徑資料層', 'success');
+        // 管理員專屬私人角色槽事件
+        if (isAdminUser() && activeTab === 'admin_private') {
+            let pendingHappyKey = '';
+            let pendingAngryKey = '';
+            const curEdit = editingPrivateCharId ? findPrivateCharById(editingPrivateCharId) : null;
+            if (curEdit) {
+                pendingHappyKey = curEdit.happyImageKey || '';
+                pendingAngryKey = curEdit.angryImageKey || '';
+            }
+
+            const bindPrivUpload = (inpId, hintId, isAngry) => {
+                const inp = document.getElementById(inpId);
+                if (!inp) return;
+                inp.onchange = () => {
+                    const file = inp.files && inp.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                        const key = `priv_${isAngry ? 'angry' : 'happy'}_${Date.now()}`;
+                        await saveMediaBlob(key, String(reader.result || ''));
+                        if (isAngry) pendingAngryKey = key;
+                        else pendingHappyKey = key;
+                        const hint = document.getElementById(hintId);
+                        if (hint) hint.textContent = `✓ 已選擇：${file.name}`;
+                    };
+                    reader.readAsDataURL(file);
+                };
             };
+            bindPrivUpload('lzhPrivHappyFile', 'lzhPrivHappyHint', false);
+            bindPrivUpload('lzhPrivAngryFile', 'lzhPrivAngryHint', true);
+
+            const newBtn = document.getElementById('lzhPrivNewSlotBtn');
+            if (newBtn) {
+                newBtn.onclick = () => {
+                    editingPrivateCharId = null;
+                    renderModal();
+                };
+            }
+
+            host.querySelectorAll('[data-priv-equip]').forEach((b) => {
+                b.onclick = () => {
+                    const id = b.getAttribute('data-priv-equip');
+                    state.mode = 'partner';
+                    state.activeCharacterId = id;
+                    saveState();
+                    if (typeof global.showToast === 'function') global.showToast('🔐 已套用私人自訂角色並同步至 iOS 小工具！', 'success');
+                    renderModal();
+                };
+            });
+
+            host.querySelectorAll('[data-priv-edit]').forEach((b) => {
+                b.onclick = () => {
+                    editingPrivateCharId = b.getAttribute('data-priv-edit');
+                    renderModal();
+                };
+            });
+
+            host.querySelectorAll('[data-priv-del]').forEach((b) => {
+                b.onclick = () => {
+                    const id = b.getAttribute('data-priv-del');
+                    adminPrivateChars = adminPrivateChars.filter((x) => x.id !== id);
+                    saveAdminPrivateChars();
+                    if (state.activeCharacterId === id) {
+                        state.activeCharacterId = 'kohaku';
+                        saveState();
+                    }
+                    if (editingPrivateCharId === id) editingPrivateCharId = null;
+                    renderModal();
+                };
+            });
+
+            const savePrivBtn = document.getElementById('lzhPrivSaveBtn');
+            if (savePrivBtn) {
+                savePrivBtn.onclick = () => {
+                    const name = String(document.getElementById('lzhPrivName')?.value || '').trim();
+                    if (!name) {
+                        if (typeof global.showToast === 'function') global.showToast('請輸入角色名稱', 'warning');
+                        return;
+                    }
+                    const role = String(document.getElementById('lzhPrivRole')?.value || '').trim() || '🔐 私人角色槽';
+                    const voiceProfile = document.getElementById('lzhPrivVoiceProfile')?.value || 'sakura';
+                    const rawVoiceParam = String(document.getElementById('lzhPrivVoiceId')?.value || '').trim();
+                    const greetLines = String(document.getElementById('lzhPrivGreetLines')?.value || '')
+                        .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+                    const pokeLines = String(document.getElementById('lzhPrivPokeLines')?.value || '')
+                        .split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+
+                    const id = curEdit ? curEdit.id : `priv_${Date.now()}`;
+                    const entry = {
+                        id,
+                        name,
+                        role,
+                        voiceProfile,
+                        voiceId: rawVoiceParam,
+                        refAudio: rawVoiceParam,
+                        happyImageKey: pendingHappyKey,
+                        angryImageKey: pendingAngryKey,
+                        greetLines: greetLines.length ? greetLines : [`嗨，我是${name}，今天一起把單字背完吧！`],
+                        angryLines: [`${name}有點生氣囉，昨天怎麼忘記複習了？`],
+                        pokeLines: pokeLines.length ? pokeLines : [`喂，今天的單字背完了嗎？`]
+                    };
+
+                    const idx = adminPrivateChars.findIndex((x) => x.id === id);
+                    if (idx >= 0) adminPrivateChars[idx] = entry;
+                    else adminPrivateChars.push(entry);
+                    saveAdminPrivateChars();
+
+                    editingPrivateCharId = null;
+                    state.mode = 'partner';
+                    state.activeCharacterId = id;
+                    saveState();
+                    if (typeof global.showToast === 'function') global.showToast(`🔐 已儲存並套用私人角色「${name}」！`, 'success');
+                    renderModal();
+                };
+            }
+
+            const saveTtsBtn = document.getElementById('lzhSaveCustomTtsBtn');
+            if (saveTtsBtn && global.LZHAudioEngine && typeof global.LZHAudioEngine.setCustomTtsConfig === 'function') {
+                saveTtsBtn.onclick = () => {
+                    const enabled = Boolean(document.getElementById('lzhCustomTtsEnabled')?.checked);
+                    const engine = document.getElementById('lzhCustomTtsEngine')?.value || 'gptsovits';
+                    const baseUrl = String(document.getElementById('lzhCustomTtsUrl')?.value || '').trim();
+                    const refVal = String(document.getElementById('lzhCustomTtsRef')?.value || '').trim();
+                    const promptText = String(document.getElementById('lzhCustomTtsPrompt')?.value || '').trim();
+                    global.LZHAudioEngine.setCustomTtsConfig({
+                        enabled,
+                        engine,
+                        baseUrl,
+                        defaultVoiceId: engine === 'fishspeech' ? refVal : '',
+                        defaultRefAudio: engine === 'gptsovits' ? refVal : '',
+                        defaultPromptText: promptText
+                    });
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(enabled ? '🎙️ 已啟用自架高擬真語音端點設定！' : '已切換回免費多角色神經網路語音', 'success');
+                    }
+                };
+            }
+
+            const testTtsBtn = document.getElementById('lzhTestCustomTtsBtn');
+            if (testTtsBtn) {
+                testTtsBtn.onclick = () => {
+                    speakCue('welcome_01', `你好，我是${getActiveCharacterName()}，這樣的聲音聽起來自然嗎？`);
+                };
+            }
         }
     }
 
@@ -771,6 +1365,9 @@
     }
 
     warmCustomMedia();
+    setTimeout(() => {
+        drainIosWidgetPokes();
+    }, 1200);
 
     global.LZHCompanion = {
         open,
@@ -786,6 +1383,9 @@
         calmDownIfAngry,
         addAffection,
         speakCue,
-        syncToIosEcosystem
+        syncToIosEcosystem,
+        toggleIosLiveActivity,
+        drainIosWidgetPokes,
+        applyExternalWidgetPokes
     };
 })(typeof window !== 'undefined' ? window : globalThis);
