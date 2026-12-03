@@ -41,6 +41,27 @@
         suppressNextTap: false
     };
 
+    function getOcrUiLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trOcr(zh, en, ja) {
+        const lang = getOcrUiLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
     function escapeOcrHtml(str) {
         if (str === null || str === undefined) return '';
         return String(str)
@@ -174,7 +195,7 @@
 
         const createOpt = document.createElement('option');
         createOpt.value = '__NEW__';
-        createOpt.textContent = '＋ 建立新字庫';
+        createOpt.textContent = trOcr('＋ 建立新字庫', '＋ Create New Deck', '＋ 新しい単語帳を作成');
         select.appendChild(createOpt);
 
         if (prevVal && prevVal !== '__NEW__' && cats.includes(prevVal)) {
@@ -228,11 +249,23 @@
         }
         if (modeHint) {
             if (state.mode === 'select') {
-                modeHint.textContent = '目前為「選取入庫模式」：點擊圖片上的單字或紫色片語塊可複選，確認後優先由免費辭典秒填（0 AI 額度）';
+                modeHint.textContent = trOcr(
+                    '目前為「選取入庫模式」：點擊圖片上的單字或紫色片語塊可複選，確認後優先由免費辭典秒填（0 AI 額度）',
+                    'Select Mode: Tap words or purple phrase blocks to multi-select, then save with free dictionary auto-fill (0 AI quota).',
+                    '複数選択モード：画像内の単語や紫色のフレーズ塊をタップして選択し、無料辞書（AI枠消費0）で一括保存します。'
+                );
             } else if (state.mode === 'merge') {
-                modeHint.textContent = '目前為「合併片語模式」：依序點選 2 個以上相鄰單字，再按「合併成片語塊」即可自訂片語並查釋義／入庫';
+                modeHint.textContent = trOcr(
+                    '目前為「合併片語模式」：依序點選 2 個以上相鄰單字，再按「合併成片語塊」即可自訂片語並查釋義／入庫',
+                    'Merge Phrase Mode: Tap 2+ adjacent words in order, then click "Merge Phrase" to group them into one phrase block.',
+                    'フレーズ結合モード：隣接する2語以上をタップして「フレーズ結合」を押すと、1つの塊として検索・保存できます。'
+                );
             } else {
-                modeHint.textContent = '目前為「點擊查翻譯模式」：常見片語已自動合成紫色片語塊；點擊單字／片語即查釋義，支援滾輪／雙指縮放與全螢幕展示';
+                modeHint.textContent = trOcr(
+                    '目前為「點擊查翻譯模式」：常見片語已自動合成紫色片語塊；點擊單字／片語即查釋義，支援滾輪／雙指縮放與全螢幕展示',
+                    'Tap Lookup Mode: Common phrases are grouped into purple blocks. Tap any word/phrase to look up; scroll or pinch to zoom, or open Fullscreen.',
+                    'タップ翻訳モード：よく使うフレーズは紫色の塊に自動結合されます。タップで意味確認・ピンチ拡大・全画面表示に対応。'
+                );
             }
         }
         renderMergeActionBar();
@@ -267,15 +300,15 @@
         bar.classList.remove('hidden');
         const preview = chosen.length
             ? chosen.map((t) => escapeOcrHtml(t.cleanWord)).join(' <span class="text-indigo-400">+</span> ')
-            : '<span class="text-slate-400">請點選圖片上 2 個以上的相鄰單字…</span>';
+            : `<span class="text-slate-400">${trOcr('請點選圖片上 2 個以上的相鄰單字…', 'Tap 2 or more adjacent words on the image…', '画像上の隣接する2語以上をタップしてください…')}</span>`;
         bar.innerHTML = `
             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-700/70">
                 <div class="text-xs font-bold text-indigo-900 dark:text-indigo-200 truncate">
-                    🔗 待合併（${chosen.length}）：${preview}
+                    🔗 ${trOcr(`待合併（${chosen.length}）：`, `Selected (${chosen.length}): `, `結合対象（${chosen.length}）：`)}${preview}
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="PhotoOcrImporter.confirmManualPhraseMerge()" ${chosen.length < 2 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${chosen.length >= 2 ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'}">✓ 合併成片語塊</button>
-                    <button type="button" onclick="PhotoOcrImporter.cancelManualPhraseMerge()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 cursor-pointer">取消</button>
+                    <button type="button" onclick="PhotoOcrImporter.confirmManualPhraseMerge()" ${chosen.length < 2 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${chosen.length >= 2 ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'}">${trOcr('✓ 合併成片語塊', '✓ Merge Phrase', '✓ フレーズ結合')}</button>
+                    <button type="button" onclick="PhotoOcrImporter.cancelManualPhraseMerge()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 cursor-pointer">${trOcr('取消', 'Cancel', 'キャンセル')}</button>
                 </div>
             </div>
         `;
@@ -452,18 +485,19 @@
                         : 'border border-blue-400/35 bg-blue-400/5 hover:bg-blue-500/20 hover:border-blue-500');
             }
 
+            const phraseTag = trOcr('片語', 'Phrase', 'フレーズ');
             const checkHtml = (state.mode === 'select' && selected)
                 ? '<span class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center shadow pointer-events-none">✓</span>'
                 : (mergePicked
                     ? `<span class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow pointer-events-none">${state.mergeSelectionIds.indexOf(tok.id) + 1}</span>`
                     : (isPhrase && (activeLookup || selected)
-                        ? '<span class="absolute -top-3 left-0 px-1 py-0 rounded bg-indigo-600 text-white text-[8px] font-black leading-tight shadow pointer-events-none whitespace-nowrap">片語</span>'
+                        ? `<span class="absolute -top-3 left-0 px-1 py-0 rounded bg-indigo-600 text-white text-[8px] font-black leading-tight shadow pointer-events-none whitespace-nowrap">${phraseTag}</span>`
                         : ''));
 
             return `<button type="button"
                 data-ocr-token-id="${escapeOcrHtml(tok.id)}"
                 data-ocr-is-phrase="${isPhrase ? '1' : '0'}"
-                title="${escapeOcrHtml(isPhrase ? `片語：${tok.cleanWord}` : tok.cleanWord)}"
+                title="${escapeOcrHtml(isPhrase ? `${phraseTag}: ${tok.cleanWord}` : tok.cleanWord)}"
                 aria-label="${escapeOcrHtml(tok.cleanWord)}"
                 class="${boxClass}"
                 style="left:${pct.leftPct.toFixed(3)}%;top:${pct.topPct.toFixed(3)}%;width:${pct.widthPct.toFixed(3)}%;height:${pct.heightPct.toFixed(3)}%;">${checkHtml}</button>`;
@@ -480,7 +514,7 @@
 
         if (confirmBtn) {
             confirmBtn.disabled = count === 0;
-            confirmBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>確認加入並 AI 生成（${count} 字）`;
+            confirmBtn.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles mr-1"></i>${trOcr(`確認加入並智慧補齊（${count} 字）`, `Save Selected (${count})`, `選択した単語を保存（${count}語）`)}`;
             confirmBtn.className = count > 0
                 ? 'w-full sm:w-auto px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-xs shadow-sm transition cursor-pointer shrink-0 flex items-center justify-center'
                 : 'w-full sm:w-auto px-4 py-2.5 bg-slate-200 dark:bg-slate-700 text-slate-400 font-bold rounded-xl text-xs cursor-not-allowed shrink-0 flex items-center justify-center';
@@ -489,7 +523,7 @@
         if (!chipsContainer) return;
 
         if (count === 0) {
-            chipsContainer.innerHTML = '<span class="text-[11px] text-slate-400 dark:text-slate-500 py-1 whitespace-nowrap">尚未選取任何單字（切換至「選取入庫模式」點擊圖片單字，或從查字彈窗加入）</span>';
+            chipsContainer.innerHTML = `<span class="text-[11px] text-slate-400 dark:text-slate-500 py-1 whitespace-nowrap">${trOcr('尚未選取任何單字（切換至「選取入庫模式」點擊圖片單字，或從查字彈窗加入）', 'No words selected yet (switch to Select Mode or tap "+ Save" on a word lookup)', '単語が選択されていません（複数選択モードでタップ、または辞書カードから追加）')}</span>`;
             return;
         }
 
@@ -722,23 +756,24 @@ Return ONLY raw JSON object:
         renderHotspotsOverlay();
 
         const seq = ++state.lookupSeq;
+        const phraseTag = trOcr('片語', 'Phrase', 'フレーズ');
         if (card) card.classList.remove('hidden');
         if (wordEl) {
             wordEl.innerHTML = tok.isPhrase
-                ? `<span class="inline-flex items-center px-1.5 py-0.5 mr-1.5 rounded-md bg-indigo-600 text-white text-[10px] font-black align-middle">片語</span>${escapeOcrHtml(tok.cleanWord)}`
+                ? `<span class="inline-flex items-center px-1.5 py-0.5 mr-1.5 rounded-md bg-indigo-600 text-white text-[10px] font-black align-middle">${phraseTag}</span>${escapeOcrHtml(tok.cleanWord)}`
                 : escapeOcrHtml(tok.cleanWord);
         }
-        if (metaEl) metaEl.textContent = '查詢釋義中...';
-        if (meaningEl) meaningEl.textContent = '⏳ 正在比對免費辭典與片語庫（0 AI 額度）...';
+        if (metaEl) metaEl.textContent = trOcr('查詢釋義中...', 'Looking up...', '辞書検索中...');
+        if (meaningEl) meaningEl.textContent = trOcr('⏳ 正在比對免費辭典與片語庫（0 AI 額度）...', '⏳ Checking built-in free dictionary & phrases (0 AI quota)...', '⏳ 無料辞書・フレーズ庫を検索中（AI枠消費0）...');
 
         if (phraseActionBtn) {
             if (tok.isPhrase && Array.isArray(tok.children) && tok.children.length >= 2) {
                 phraseActionBtn.classList.remove('hidden');
-                phraseActionBtn.textContent = '✂️ 拆回單字';
+                phraseActionBtn.textContent = trOcr('✂️ 拆回單字', '✂️ Split Words', '✂️ 単語に分解');
                 phraseActionBtn.onclick = () => splitPhraseToken(tok.id);
             } else {
                 phraseActionBtn.classList.remove('hidden');
-                phraseActionBtn.textContent = '🔗 合併片語';
+                phraseActionBtn.textContent = trOcr('🔗 合併片語', '🔗 Merge Phrase', '🔗 フレーズ結合');
                 phraseActionBtn.onclick = () => startManualPhraseMergeFromToken(tok.id);
             }
         }
@@ -973,30 +1008,30 @@ Return ONLY raw JSON object:
             modal.innerHTML = `
                 <div class="w-full max-w-3xl max-h-[90vh] bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl flex flex-col overflow-hidden">
                     <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-                        <div class="text-sm font-black text-slate-900 dark:text-white">📷 拍照 OCR 點詞與整篇翻譯</div>
-                        <button type="button" onclick="if(typeof PhotoOcrImporter!=='undefined') PhotoOcrImporter.close()" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center cursor-pointer" aria-label="關閉">✕</button>
+                        <div id="photoOcrHeaderTitle" class="text-sm font-black text-slate-900 dark:text-white">${trOcr('📷 拍照 OCR 點詞與整篇翻譯', '📷 Photo OCR Word & Article Lookup', '📷 写真 OCR タップ翻訳・全文翻訳')}</div>
+                        <button type="button" onclick="if(typeof PhotoOcrImporter!=='undefined') PhotoOcrImporter.close()" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center cursor-pointer" aria-label="Close">✕</button>
                     </div>
                     <div class="p-4 overflow-y-auto space-y-3">
                         <input type="file" id="photoOcrCameraInput" accept="image/*" capture="environment" class="hidden">
                         <input type="file" id="photoOcrGalleryInput" accept="image/*" class="hidden">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(true)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#007AFF] text-white text-xs font-extrabold cursor-pointer">📷 拍照</button>
-                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(false)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">🖼️ 相簿選圖</button>
-                                <button type="button" id="photoOcrModeLookupBtn" onclick="PhotoOcrImporter.setMode('lookup')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#007AFF] text-white cursor-pointer">👆 點擊查翻譯</button>
-                                <button type="button" id="photoOcrModeSelectBtn" onclick="PhotoOcrImporter.setMode('select')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">☑️ 選取入庫</button>
-                                <button type="button" id="photoOcrModeMergeBtn" onclick="PhotoOcrImporter.setMode('merge')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">🔗 合併片語</button>
+                                <button type="button" id="photoOcrCaptureBtn" onclick="PhotoOcrImporter.triggerCapture(true)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#007AFF] text-white text-xs font-extrabold cursor-pointer">${trOcr('📷 拍照', '📷 Camera', '📷 撮影')}</button>
+                                <button type="button" id="photoOcrGalleryBtn" onclick="PhotoOcrImporter.triggerCapture(false)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">${trOcr('🖼️ 相簿選圖', '🖼️ Photos', '🖼️ 写真を選ぶ')}</button>
+                                <button type="button" id="photoOcrModeLookupBtn" onclick="PhotoOcrImporter.setMode('lookup')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#007AFF] text-white cursor-pointer">${trOcr('👆 點擊查翻譯', '👆 Tap Lookup', '👆 タップ翻訳')}</button>
+                                <button type="button" id="photoOcrModeSelectBtn" onclick="PhotoOcrImporter.setMode('select')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">${trOcr('☑️ 選取入庫', '☑️ Multi-Select', '☑️ 複数選択')}</button>
+                                <button type="button" id="photoOcrModeMergeBtn" onclick="PhotoOcrImporter.setMode('merge')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">${trOcr('🔗 合併片語', '🔗 Merge Phrase', '🔗 フレーズ結合')}</button>
                             </div>
                             <select id="photoOcrLangSelect" onchange="PhotoOcrImporter.setOcrLang(this.value)" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none">
-                                <option value="eng">英文 OCR</option>
-                                <option value="eng+chi_tra">中英混排 OCR</option>
+                                <option value="eng">${trOcr('英文 OCR', 'English OCR', '英語 OCR')}</option>
+                                <option value="eng+chi_tra">${trOcr('中英混排 OCR', 'EN + ZH OCR', '英中混在 OCR')}</option>
                             </select>
                         </div>
                         <div id="photoOcrModeHint" class="text-[11px] text-slate-500 dark:text-slate-400"></div>
                         <div id="photoOcrMergeActionBar" class="hidden"></div>
                         <div id="photoOcrProgressBox" class="hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1.5">
                             <div class="flex justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
-                                <span id="photoOcrProgressText">正在辨識...</span>
+                                <span id="photoOcrProgressText">${trOcr('正在辨識...', 'Recognizing...', '認識中...')}</span>
                                 <span id="photoOcrProgressPct">0%</span>
                             </div>
                             <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
@@ -1008,26 +1043,26 @@ Return ONLY raw JSON object:
                             <div id="photoOcrZoomBar" class="px-3 py-2 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-1.5">
                                     <button type="button" id="photoOcrExitFsBtn" onclick="PhotoOcrImporter.toggleImageFullscreen(false)" class="hidden px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer items-center gap-1">
-                                        <i class="fa-solid fa-chevron-left"></i><span>退出全螢幕</span>
+                                        <i class="fa-solid fa-chevron-left"></i><span id="photoOcrExitFsLabel">${trOcr('退出全螢幕', 'Exit Fullscreen', '全画面を終了')}</span>
                                     </button>
                                     <div id="photoOcrFsModeGroup" class="hidden items-center gap-1">
-                                        <button type="button" data-ocr-fs-mode="lookup" onclick="PhotoOcrImporter.setMode('lookup')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#007AFF] text-white cursor-pointer">點查</button>
-                                        <button type="button" data-ocr-fs-mode="select" onclick="PhotoOcrImporter.setMode('select')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">多選</button>
-                                        <button type="button" data-ocr-fs-mode="merge" onclick="PhotoOcrImporter.setMode('merge')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">合片語</button>
+                                        <button type="button" data-ocr-fs-mode="lookup" onclick="PhotoOcrImporter.setMode('lookup')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#007AFF] text-white cursor-pointer">${trOcr('點查', 'Lookup', '検索')}</button>
+                                        <button type="button" data-ocr-fs-mode="select" onclick="PhotoOcrImporter.setMode('select')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">${trOcr('多選', 'Select', '選択')}</button>
+                                        <button type="button" data-ocr-fs-mode="merge" onclick="PhotoOcrImporter.setMode('merge')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">${trOcr('合片語', 'Merge', '結合')}</button>
                                     </div>
                                     <span id="photoOcrPhraseBadgeCount" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"></span>
                                 </div>
                                 <div class="flex items-center gap-1.5 ml-auto">
-                                    <button type="button" id="photoOcrZoomOutBtn" onclick="PhotoOcrImporter.zoomOut()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="縮小圖片" aria-label="縮小">−</button>
-                                    <button type="button" id="photoOcrZoomResetBtn" onclick="PhotoOcrImporter.resetZoom()" class="px-2.5 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold cursor-pointer" title="重設縮放 100%">100%</button>
-                                    <button type="button" id="photoOcrZoomInBtn" onclick="PhotoOcrImporter.zoomIn()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="放大圖片" aria-label="放大">＋</button>
-                                    <button type="button" id="photoOcrFullscreenBtn" onclick="PhotoOcrImporter.toggleImageFullscreen()" class="px-2.5 h-8 rounded-lg bg-[#007AFF]/12 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#64D2FF] text-xs font-bold flex items-center gap-1 cursor-pointer" title="全螢幕展示圖片">
-                                        <i class="fa-solid fa-expand text-[11px]"></i><span id="photoOcrFullscreenBtnLabel">全螢幕</span>
+                                    <button type="button" id="photoOcrZoomOutBtn" onclick="PhotoOcrImporter.zoomOut()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="${trOcr('縮小圖片', 'Zoom Out', '縮小')}" aria-label="Zoom out">−</button>
+                                    <button type="button" id="photoOcrZoomResetBtn" onclick="PhotoOcrImporter.resetZoom()" class="px-2.5 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold cursor-pointer" title="${trOcr('重設縮放 100%', 'Reset Zoom 100%', '100%にリセット')}">100%</button>
+                                    <button type="button" id="photoOcrZoomInBtn" onclick="PhotoOcrImporter.zoomIn()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="${trOcr('放大圖片', 'Zoom In', '拡大')}" aria-label="Zoom in">＋</button>
+                                    <button type="button" id="photoOcrFullscreenBtn" onclick="PhotoOcrImporter.toggleImageFullscreen()" class="px-2.5 h-8 rounded-lg bg-[#007AFF]/12 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#64D2FF] text-xs font-bold flex items-center gap-1 cursor-pointer" title="${trOcr('全螢幕展示圖片', 'Fullscreen Viewer', '全画面表示')}">
+                                        <i class="fa-solid fa-expand text-[11px]"></i><span id="photoOcrFullscreenBtnLabel">${trOcr('全螢幕', 'Fullscreen', '全画面')}</span>
                                     </button>
                                 </div>
                             </div>
                             <div id="photoOcrViewport" class="relative overflow-hidden flex items-center justify-center p-2 min-h-[200px] max-h-[62vh] select-none" style="touch-action:none;">
-                                <div id="photoOcrEmptyPlaceholder" class="text-xs text-slate-500 py-10">請拍照或從相簿選擇照片開始辨識（辨識後自動將片語做成獨立塊，支援縮放與全螢幕看圖）</div>
+                                <div id="photoOcrEmptyPlaceholder" class="text-xs text-slate-500 py-10">${trOcr('請拍照或從相簿選擇照片開始辨識（辨識後自動將片語做成獨立塊，支援縮放與全螢幕看圖）', 'Take a photo or choose an image to scan (phrases are auto-grouped into blocks; zoom & fullscreen supported)', '撮影または写真を選択して認識開始（フレーズ自動結合・拡大縮小・全画面表示対応）')}</div>
                                 <div id="photoOcrTransformLayer" class="will-change-transform origin-center transition-transform duration-75 ease-out">
                                     <div id="photoOcrImageWrapper" class="hidden relative">
                                         <img id="photoOcrImage" alt="OCR Preview" draggable="false">
@@ -1043,9 +1078,9 @@ Return ONLY raw JSON object:
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0">
                                         <button type="button" id="photoOcrLookupPhraseActionBtn" class="hidden px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-[11px] font-bold cursor-pointer"></button>
-                                        <button type="button" id="photoOcrLookupSpeakBtn" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-bold cursor-pointer">🔊 發音</button>
-                                        <button type="button" id="photoOcrLookupAddBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">＋ 入庫</button>
-                                        <button type="button" onclick="PhotoOcrImporter.hideLookupCard()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-bold cursor-pointer" aria-label="關閉釋義">✕</button>
+                                        <button type="button" id="photoOcrLookupSpeakBtn" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-bold cursor-pointer">${trOcr('🔊 發音', '🔊 Audio', '🔊 発音')}</button>
+                                        <button type="button" id="photoOcrLookupAddBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">${trOcr('＋ 入庫', '＋ Save', '＋ 保存')}</button>
+                                        <button type="button" onclick="PhotoOcrImporter.hideLookupCard()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-bold cursor-pointer" aria-label="Close">✕</button>
                                     </div>
                                 </div>
                                 <div id="photoOcrLookupMeaning" class="text-xs font-semibold text-slate-700 dark:text-slate-200"></div>
@@ -1054,17 +1089,17 @@ Return ONLY raw JSON object:
                         <div id="photoOcrArticleTranslateBar"></div>
                         <div class="p-3 rounded-2xl bg-emerald-50/70 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 space-y-2">
                             <div class="flex items-center justify-between text-xs font-bold">
-                                <span>已選取單字 (<span id="photoOcrSelectedCountBadge">0</span>)</span>
+                                <span id="photoOcrSelectedHeading">${trOcr('已選取單字', 'Selected Words', '選択済みの単語')} (<span id="photoOcrSelectedCountBadge">0</span>)</span>
                                 <div class="flex gap-1.5">
-                                    <button type="button" onclick="PhotoOcrImporter.selectAllRecognizedWords()" class="px-2 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] cursor-pointer">全選</button>
-                                    <button type="button" onclick="PhotoOcrImporter.clearSelectedWords()" class="px-2 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] cursor-pointer">清空</button>
+                                    <button type="button" id="photoOcrSelectAllBtn" onclick="PhotoOcrImporter.selectAllRecognizedWords()" class="px-2 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] cursor-pointer">${trOcr('全選', 'Select All', 'すべて選択')}</button>
+                                    <button type="button" id="photoOcrClearAllBtn" onclick="PhotoOcrImporter.clearSelectedWords()" class="px-2 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-[11px] cursor-pointer">${trOcr('清空', 'Clear', 'クリア')}</button>
                                 </div>
                             </div>
                             <div id="photoOcrSelectedChips" class="flex flex-wrap gap-1.5"></div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <select id="photoOcrTargetDeck" onchange="PhotoOcrImporter.handleDeckSelectChange(this.value)" class="flex-1 min-w-[130px] px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold"></select>
-                                <input type="text" id="photoOcrNewDeckInput" placeholder="輸入新字庫名稱" class="hidden flex-1 min-w-[120px] px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-400 text-xs font-bold">
-                                <button type="button" id="photoOcrConfirmImportBtn" onclick="PhotoOcrImporter.confirmImportAndAiFill()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">確認加入並 AI 生成</button>
+                                <input type="text" id="photoOcrNewDeckInput" placeholder="${trOcr('輸入新字庫名稱', 'Enter new deck name', '新しい単語帳名を入力')}" class="hidden flex-1 min-w-[120px] px-2.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-400 text-xs font-bold">
+                                <button type="button" id="photoOcrConfirmImportBtn" onclick="PhotoOcrImporter.confirmImportAndAiFill()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold cursor-pointer">${trOcr('確認加入並智慧補齊', 'Save Selected', '選択した単語を保存')}</button>
                             </div>
                         </div>
                     </div>
@@ -1119,11 +1154,11 @@ Return ONLY raw JSON object:
         bar.innerHTML = `
             <div class="flex flex-wrap items-center gap-2">
                 <button type="button" id="photoOcrTranslateArticleBtn" ${busy ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer">
-                    <span>✨</span><span>${busy ? '整篇翻譯中...' : '整篇翻譯成中文'}</span>
+                    <span>✨</span><span>${busy ? trOcr('整篇翻譯中...', 'Translating...', '全文翻訳中...') : trOcr('整篇翻譯成中文', 'Translate Full Article', '記事全文を翻訳')}</span>
                 </button>
                 ${trans ? `
-                    <button type="button" id="photoOcrCopyArticleBtn" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">複製整篇譯文</button>
-                    <button type="button" id="photoOcrToggleViewArticleBtn" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">${state.articleViewMode === 'both' ? '僅看譯文' : '原文對照'}</button>
+                    <button type="button" id="photoOcrCopyArticleBtn" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">${trOcr('複製整篇譯文', 'Copy Translation', '訳文をコピー')}</button>
+                    <button type="button" id="photoOcrToggleViewArticleBtn" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer">${state.articleViewMode === 'both' ? trOcr('僅看譯文', 'Translation Only', '訳文のみ') : trOcr('原文對照', 'Side-by-Side', '原文と対照')}</button>
                 ` : ''}
             </div>
             ${trans ? `
@@ -1133,7 +1168,7 @@ Return ONLY raw JSON object:
                     ` : ''}
                     <div class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 whitespace-pre-wrap leading-relaxed">${escapeOcrHtml(trans)}</div>
                 </div>
-            ` : '<div class="text-[11px] text-amber-800/80 dark:text-amber-300/80">點擊上方按鈕即可保留段落格式將整篇文章翻譯成流暢繁體中文；仍可點擊圖片單字入庫。</div>'}
+            ` : `<div class="text-[11px] text-amber-800/80 dark:text-amber-300/80">${trOcr('點擊上方按鈕即可保留段落格式將整篇文章翻譯成流暢繁體中文；仍可點擊圖片單字入庫。', 'Click above to translate the entire scanned article while keeping paragraphs intact.', '上のボタンで段落を保ったまま記事全文を翻訳できます。画像内の単語タップ保存も併用可能。')}</div>`}
         `;
 
         const transBtn = document.getElementById('photoOcrTranslateArticleBtn');
@@ -1368,7 +1403,7 @@ Return ONLY raw JSON object:
         if (!badge) return;
         const phraseCount = state.tokens.filter((t) => t && t.isPhrase).length;
         if (phraseCount > 0) {
-            badge.textContent = `🧩 ${phraseCount} 組片語塊`;
+            badge.textContent = trOcr(`🧩 ${phraseCount} 組片語塊`, `🧩 ${phraseCount} Phrases`, `🧩 ${phraseCount} フレーズ塊`);
             badge.classList.remove('hidden');
         } else {
             badge.classList.add('hidden');
@@ -1459,7 +1494,7 @@ Return ONLY raw JSON object:
             fsModeGroup.classList.toggle('hidden', !next);
             fsModeGroup.classList.toggle('inline-flex', next);
         }
-        if (fsBtnLabel) fsBtnLabel.textContent = next ? '縮小視窗' : '全螢幕';
+        if (fsBtnLabel) fsBtnLabel.textContent = next ? trOcr('縮小視窗', 'Exit Full', '縮小') : trOcr('全螢幕', 'Fullscreen', '全画面');
         if (fsBtn) {
             const ic = fsBtn.querySelector('i');
             if (ic) ic.className = next ? 'fa-solid fa-compress text-[11px]' : 'fa-solid fa-expand text-[11px]';
@@ -1984,8 +2019,42 @@ Return ONLY raw JSON object:
         }
     }
 
+    function refreshOcrUiLabels() {
+        const modal = document.getElementById('photoOcrModal');
+        if (!modal) return;
+        const setTxt = (id, zh, en, ja) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = trOcr(zh, en, ja);
+        };
+        setTxt('photoOcrHeaderTitle', '📷 拍照 OCR 點詞與整篇翻譯', '📷 Photo OCR Word & Article Lookup', '📷 写真 OCR タップ翻訳・全文翻訳');
+        setTxt('photoOcrCaptureBtn', '📷 拍照', '📷 Camera', '📷 撮影');
+        setTxt('photoOcrGalleryBtn', '🖼️ 相簿選圖', '🖼️ Photos', '🖼️ 写真を選ぶ');
+        setTxt('photoOcrModeLookupBtn', '👆 點擊查翻譯', '👆 Tap Lookup', '👆 タップ翻訳');
+        setTxt('photoOcrModeSelectBtn', '☑️ 選取入庫', '☑️ Multi-Select', '☑️ 複数選択');
+        setTxt('photoOcrModeMergeBtn', '🔗 合併片語', '🔗 Merge Phrase', '🔗 フレーズ結合');
+        setTxt('photoOcrExitFsLabel', '退出全螢幕', 'Exit Fullscreen', '全画面を終了');
+        setTxt('photoOcrFullscreenBtnLabel', state.isImageFullscreen ? '縮小視窗' : '全螢幕', state.isImageFullscreen ? 'Exit Full' : 'Fullscreen', state.isImageFullscreen ? '縮小' : '全画面');
+        setTxt('photoOcrEmptyPlaceholder', '請拍照或從相簿選擇照片開始辨識（辨識後自動將片語做成獨立塊，支援縮放與全螢幕看圖）', 'Take a photo or choose an image to scan (phrases are auto-grouped into blocks; zoom & fullscreen supported)', '撮影または写真を選択して認識開始（フレーズ自動結合・拡大縮小・全画面表示対応）');
+        setTxt('photoOcrLookupSpeakBtn', '🔊 發音', '🔊 Audio', '🔊 発音');
+        setTxt('photoOcrLookupAddBtn', '＋ 入庫', '＋ Save', '＋ 保存');
+        setTxt('photoOcrSelectAllBtn', '全選', 'Select All', 'すべて選択');
+        setTxt('photoOcrClearAllBtn', '清空', 'Clear', 'クリア');
+        const newInp = document.getElementById('photoOcrNewDeckInput');
+        if (newInp) newInp.placeholder = trOcr('輸入新字庫名稱', 'Enter new deck name', '新しい単語帳名を入力');
+        const heading = document.getElementById('photoOcrSelectedHeading');
+        if (heading) heading.innerHTML = `${trOcr('已選取單字', 'Selected Words', '選択済みの単語')} (<span id="photoOcrSelectedCountBadge">${state.selectedItems.length}</span>)`;
+        populateDeckSelector();
+        updateModeToolbarUI();
+        updatePhraseCountBadge();
+        renderSelectedChipsBar();
+        renderArticleTranslationSection();
+    }
+
     if (typeof document !== 'undefined') {
         document.addEventListener('DOMContentLoaded', bindModalEvents);
+    }
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:language-changed', refreshOcrUiLabels);
     }
 
     global.PhotoOcrImporter = {

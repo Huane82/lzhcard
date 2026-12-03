@@ -129,9 +129,71 @@
         </div>
     </div>
 
+    <!-- 🌐 首次進入語言選擇卡片 (z-[68]，先選語言再看條款與登入頁) -->
+    <div id="firstLaunchLangModal" class="hidden fixed inset-0 z-[68] bg-slate-900/80 backdrop-blur-md items-center justify-center p-4 lzh-safe-modal">
+        <div class="bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-slate-100 rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200/80 dark:border-slate-700/80 space-y-5">
+            <div class="text-center space-y-2">
+                <img src="images/logo.png" alt="LZHCard" class="w-14 h-14 mx-auto rounded-2xl shadow-md object-cover">
+                <h2 id="firstLaunchLangTitle" class="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">Choose Language</h2>
+                <p id="firstLaunchLangSub" class="text-xs text-slate-500 dark:text-slate-400">選擇介面語言 · Select Language · 言語を選択</p>
+                <div id="firstLaunchAutoBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#007AFF]/10 text-[#007AFF]"></div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button type="button" data-first-lang="zh-TW" onclick="selectFirstLaunchLang('zh-TW')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#2C2C2E] hover:border-[#007AFF] flex items-center justify-between transition cursor-pointer">
+                    <span class="flex items-center gap-3">
+                        <span class="text-xl">🇹🇼</span>
+                        <span class="text-left">
+                            <span class="block text-sm font-bold text-slate-900 dark:text-white">繁體中文</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Traditional Chinese</span>
+                        </span>
+                    </span>
+                    <span data-first-lang-check class="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center text-[10px] text-white"></span>
+                </button>
+
+                <button type="button" data-first-lang="en" onclick="selectFirstLaunchLang('en')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#2C2C2E] hover:border-[#007AFF] flex items-center justify-between transition cursor-pointer">
+                    <span class="flex items-center gap-3">
+                        <span class="text-xl">🇺🇸</span>
+                        <span class="text-left">
+                            <span class="block text-sm font-bold text-slate-900 dark:text-white">English</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400">English (International)</span>
+                        </span>
+                    </span>
+                    <span data-first-lang-check class="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center text-[10px] text-white"></span>
+                </button>
+
+                <button type="button" data-first-lang="ja" onclick="selectFirstLaunchLang('ja')" class="w-full p-3.5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#2C2C2E] hover:border-[#007AFF] flex items-center justify-between transition cursor-pointer">
+                    <span class="flex items-center gap-3">
+                        <span class="text-xl">🇯🇵</span>
+                        <span class="text-left">
+                            <span class="block text-sm font-bold text-slate-900 dark:text-white">日本語</span>
+                            <span class="block text-[11px] text-slate-500 dark:text-slate-400">Japanese</span>
+                        </span>
+                    </span>
+                    <span data-first-lang-check class="w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center text-[10px] text-white"></span>
+                </button>
+            </div>
+
+            <button type="button" id="firstLaunchLangContinueBtn" onclick="confirmFirstLaunchLang()" class="w-full min-h-[46px] py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white font-bold text-sm shadow-sm transition cursor-pointer flex items-center justify-center gap-2">
+                <span id="firstLaunchLangContinueLabel">Continue</span>
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+        </div>
+    </div>
+
     <!-- 🔒 未登入 / 條款同意歡迎 Modal (z-[60] 蓋過所有元件) -->
     <div id="welcomeModal" class="hidden fixed inset-0 z-[60] bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4 lzh-safe-modal">
-        <div class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-700 space-y-5 max-h-[90vh] flex flex-col">
+        <div class="bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100 dark:border-slate-700 space-y-4 max-h-[90vh] flex flex-col">
+
+            <!-- 🌐 頂部即時三語快切膠囊（任何時候都能直接切換登入頁語言） -->
+            <div class="flex items-center justify-between gap-2 flex-shrink-0">
+                <span class="text-[11px] font-bold text-slate-400 flex items-center gap-1"><i class="fa-solid fa-globe"></i> Language</span>
+                <div class="inline-flex p-0.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                    <button type="button" data-welcome-lang="zh-TW" onclick="switchWelcomeModalLang('zh-TW')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">繁中</button>
+                    <button type="button" data-welcome-lang="en" onclick="switchWelcomeModalLang('en')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">EN</button>
+                    <button type="button" data-welcome-lang="ja" onclick="switchWelcomeModalLang('ja')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer">日本語</button>
+                </div>
+            </div>
             
             <!-- 標頭 -->
             <div class="text-center space-y-2 flex-shrink-0">
@@ -387,7 +449,7 @@
                 <div class="min-w-0">
                     <h1 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight truncate">LZHCard</h1>
                     <div class="flex items-center space-x-1.5 min-w-0">
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.4.3</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300 border border-brand-100 dark:border-brand-800 flex-shrink-0">v15.5.0</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden xs:inline" data-i18n="appSubtitle">小考背單字神器</span>
                     </div>
                 </div>
@@ -454,12 +516,12 @@
 
             <!-- 極簡高效率快速工具列：一鍵直達四大核心功能 -->
             <div id="homeQuickActionDock" class="max-w-2xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <button type="button" id="quickActionVipBtn" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="min-h-[48px] px-2.5 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-amber-50/80 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-amber-400 transition shadow-2xs flex items-center justify-between gap-1.5 cursor-pointer group">
-                    <span class="flex items-center gap-1.5 min-w-0">
+                <button type="button" id="quickActionVipBtn" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="min-h-[48px] px-2.5 py-2.5 bg-white dark:bg-[#1C1C1E] hover:bg-amber-50/80 dark:hover:bg-[#2C2C2E] rounded-2xl border border-slate-200 dark:border-slate-700 hover:border-amber-400 transition shadow-2xs flex items-center justify-between gap-1.5 cursor-pointer group overflow-hidden">
+                    <span class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                         <span class="w-7 h-7 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>
                         </span>
-                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap" data-i18n="quickVipLabel">VIP 儲值</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickVipLabel">VIP 儲值</span>
                     </span>
                     <span id="quickVipTierBadge" class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 shrink-0 uppercase">FREE</span>
                 </button>
@@ -476,7 +538,7 @@
                         <span id="quickTranslateIconWrap" class="w-7 h-7 rounded-xl bg-[#007AFF]/12 text-[#007AFF] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
                         </span>
-                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap">拍照收字</span>
+                        <span class="text-xs font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap" data-i18n="quickPhotoCaptureLabel">拍照收字</span>
                     </span>
                     <span id="quickTranslateStateBadge" class="hidden px-1.5 py-0.5 rounded-full text-[9px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">OCR</span>
                 </button>
@@ -486,7 +548,7 @@
                         <span id="quickAutoAudioIconWrap" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                         </span>
-                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">自動播放語音</span>
+                        <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate" data-i18n="quickAutoAudioLabel">自動播放語音</span>
                     </span>
                     <span id="quickAutoAudioStateBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-600 shrink-0 uppercase">ON</span>
                 </button>
@@ -565,15 +627,15 @@
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight">3D 冒險大世界</h3>
+                                <h3 class="text-base font-bold text-slate-900 dark:text-white tracking-tight" data-i18n="homeWorld3dTitle">3D 冒險大世界</h3>
                                 <span id="homeCardWorld3dEnvBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-300">🧪 體驗服</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#007AFF]/10 text-[#007AFF]">祈願抽卡 · 深淵魔王討伐</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#007AFF]/10 text-[#007AFF]" data-i18n="homeWorld3dBadgeFeatures">祈願抽卡 · 深淵魔王討伐</span>
                             </div>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">操作男女主角與漂浮小狐探索島嶼、打史萊姆背單字、抽取 3D 新角色與神兵武器</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate" data-i18n="homeWorld3dDesc">操作男女主角與漂浮小狐探索島嶼、打史萊姆背單字、抽取 3D 新角色與神兵武器</p>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 text-xs font-bold text-[#007AFF] shrink-0">
-                        <span class="hidden sm:inline">進入世界</span>
+                        <span class="hidden sm:inline" data-i18n="homeWorld3dEnter">進入世界</span>
                         <i class="fa-solid fa-chevron-right group-hover:translate-x-0.5 transition-transform"></i>
                     </div>
                 </button>
@@ -642,7 +704,7 @@
                             <div id="cardFrontSentenceBox" class="hidden mt-3 px-3.5 py-2.5 rounded-xl bg-brand-50/80 dark:bg-slate-800/90 border border-brand-100 dark:border-slate-700 text-left max-h-24 overflow-y-auto">
                                 <div class="text-[10px] font-extrabold uppercase tracking-wider text-brand-600 dark:text-brand-300 mb-0.5 flex items-center gap-1">
                                     <i class="fa-solid fa-quote-left text-[9px]"></i>
-                                    <span>語境例句提示</span>
+                                    <span data-i18n="cardFrontSentenceHint">語境例句提示</span>
                                 </div>
                                 <p id="cardFrontSentence" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed font-medium"></p>
                             </div>
@@ -758,21 +820,21 @@
                 </button>
                 <button type="button" id="qmode-translation" onclick="setQuizMode('translation')" class="py-2 px-2.5 rounded-lg font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span>句構翻譯</span>
+                    <span data-i18n="quizModeTranslation">句構翻譯</span>
                 </button>
                 <button type="button" id="qmode-reading" onclick="setQuizMode('reading')" class="py-2 px-2.5 rounded-lg font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-book-open"></i>
-                    <span>綜合閱讀</span>
+                    <span data-i18n="quizModeReading">綜合閱讀</span>
                 </button>
                 <button type="button" id="qmode-cloze" onclick="setQuizMode('cloze')" class="py-2 px-2.5 rounded-lg font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center gap-1.5">
                     <i class="fa-solid fa-puzzle-piece"></i>
-                    <span>文意選填</span>
+                    <span data-i18n="quizModeCloze">文意選填</span>
                 </button>
                 <button type="button" id="qmode-ja_science" onclick="setQuizMode('ja_science')" class="py-2 px-2.5 rounded-lg font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center gap-1.5">
-                    <span>🇯🇵 日文科學出題</span>
+                    <span data-i18n="quizModeJaScience">🇯🇵 日文科學出題</span>
                 </button>
                 <button type="button" id="qmode-native_exam" onclick="setQuizMode('native_exam')" class="hidden py-2 px-2.5 rounded-lg font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 flex items-center justify-center gap-1.5">
-                    <span>🎓 同語進階考題</span>
+                    <span data-i18n="quizModeNativeExam">🎓 同語進階考題</span>
                 </button>
             </div>
 
@@ -790,10 +852,10 @@
 
                 <!-- 🧬 拼寫模式子切換：原字拼寫 vs 詞性/時態變化拼寫 -->
                 <div id="quizSpellingSubModeBar" class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
-                    <button type="button" id="qspell-exact" onclick="setSpellingSubMode('exact')" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg bg-brand-600 text-white shadow-2xs transition">
+                    <button type="button" id="qspell-exact" onclick="setSpellingSubMode('exact')" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg bg-brand-600 text-white shadow-2xs transition" data-i18n="quizSpellExact">
                         原字拼寫
                     </button>
-                    <button type="button" id="qspell-inflection" onclick="setSpellingSubMode('inflection')" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">
+                    <button type="button" id="qspell-inflection" onclick="setSpellingSubMode('inflection')" class="flex-1 py-1.5 px-2.5 text-xs font-bold rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition" data-i18n="quizSpellInflection">
                         🧬 詞性 / 時態變化拼寫
                     </button>
                 </div>
@@ -881,7 +943,7 @@
                     </button>
                     <button type="button" id="listPhotoOcrBtn" onclick="if(typeof FloatingTranslator!=='undefined'){ FloatingTranslator.setEnabled(true); FloatingTranslator.open('camera'); }" class="py-2 px-3 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold rounded-lg text-xs transition flex items-center justify-center space-x-1.5">
                         <span>📷</span>
-                        <span>拍照查字入庫</span>
+                        <span data-i18n="btnPhotoOcrImport">拍照查字入庫</span>
                     </button>
                     <button type="button" onclick="openModal('backupModal')" class="py-2 px-3 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 font-bold rounded-lg text-xs transition flex items-center justify-center space-x-1.5">
                         <i class="fa-solid fa-database"></i>
@@ -1013,7 +1075,7 @@
                     <div class="flex items-center space-x-3 text-slate-600 dark:text-slate-300">
                         <span id="paginationInfoText" class="font-semibold text-slate-700 dark:text-slate-200">顯示 1 - 30 筆 (共 0 筆)</span>
                         <div class="flex items-center space-x-1.5">
-                            <span class="text-slate-400 text-[11px]">每頁:</span>
+                            <span class="text-slate-400 text-[11px]" data-i18n="lblPerPage">每頁:</span>
                             <select id="pageSizeSelect" onchange="changeWordListPageSize(this.value)" class="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-lg text-xs font-bold outline-none cursor-pointer">
                                 <option value="20">20 筆</option>
                                 <option value="30" selected>30 筆</option>
@@ -1071,6 +1133,7 @@
                         </div>
                     </div>
                     <button type="button" onclick="if(typeof openStatsAiDiagnosisModal==='function') openStatsAiDiagnosisModal()"
+                        data-i18n="btnStatsAiDiagnosis"
                         class="min-h-[40px] px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-extrabold transition shrink-0">
                         ✨ AI 狀況診斷（消耗長文額度）
                     </button>
@@ -1749,8 +1812,8 @@
                                 </div>
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-0.5 border border-slate-200 dark:border-slate-700">
-                                        <button type="button" id="lbMetricRankBtn" onclick="if(typeof setLeaderboardMetric==='function') setLeaderboardMetric('rank');" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs cursor-pointer transition">排位積分</button>
-                                        <button type="button" id="lbMetricLevelBtn" onclick="if(typeof setLeaderboardMetric==='function') setLeaderboardMetric('level');" class="px-3 py-1 rounded-lg text-[11px] font-extrabold text-slate-500 dark:text-slate-400 cursor-pointer transition">等級經驗</button>
+                                        <button type="button" id="lbMetricRankBtn" onclick="if(typeof setLeaderboardMetric==='function') setLeaderboardMetric('rank');" data-i18n="lbMetricRank" class="px-3 py-1 rounded-lg text-[11px] font-extrabold bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs cursor-pointer transition">排位積分</button>
+                                        <button type="button" id="lbMetricLevelBtn" onclick="if(typeof setLeaderboardMetric==='function') setLeaderboardMetric('level');" data-i18n="lbMetricLevel" class="px-3 py-1 rounded-lg text-[11px] font-extrabold text-slate-500 dark:text-slate-400 cursor-pointer transition">等級經驗</button>
                                     </div>
                                     <button type="button" onclick="if(typeof loadAndRenderGlobalLeaderboard==='function') loadAndRenderGlobalLeaderboard(null, { force: true });" class="min-w-[36px] min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-brand-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer" title="重新整理排行榜">
                                         <i class="fa-solid fa-rotate"></i>
@@ -1774,7 +1837,7 @@
                                     </div>
                                     <button type="button" onclick="if(typeof sendFriendRequestByNicknameOrEmail==='function') sendFriendRequestByNicknameOrEmail(null, this); else sendFriendRequestByEmail(null, this);" class="text-xs text-brand-600 dark:text-brand-400 font-bold hover:underline flex items-center space-x-1 shrink-0 cursor-pointer">
                                         <i class="fa-solid fa-user-plus"></i>
-                                        <span>暱稱 / Email 加好友</span>
+                                        <span data-i18n="btnAddFriendNicknameEmail">暱稱 / Email 加好友</span>
                                     </button>
                                 </div>
                                 <div id="friendsListContainer" class="space-y-2"></div>
@@ -1789,23 +1852,23 @@
                             <div class="w-16 h-16 rounded-3xl bg-[#007AFF]/10 text-[#007AFF] flex items-center justify-center text-2xl mb-3">
                                 <i class="fa-solid fa-comments"></i>
                             </div>
-                            <div class="text-base font-bold text-slate-700 dark:text-slate-200">選擇左側對話或群組開始聊天</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">點選任一聊天室即可於此全螢幕展開對話</div>
+                            <div class="text-base font-bold text-slate-700 dark:text-slate-200" data-i18n="chatDesktopEmptyTitle">選擇左側對話或群組開始聊天</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="chatDesktopEmptySub">點選任一聊天室即可於此全螢幕展開對話</div>
                         </div>
 
                         <!-- ✉️ View D: 單一對話對話框 Window（行動端與滿版模式 100% 全螢幕） -->
                         <div id="activeChatWindow" class="hidden lzh-active-chat-window bg-white dark:bg-[#141418] flex flex-col z-20">
                             <!-- 對話頂部 Header -->
                             <div class="lzh-active-chat-header px-3 py-2.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center gap-2 bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-xl shrink-0">
-                                <button type="button" onclick="backToChatThreads()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[#007AFF] hover:bg-[#007AFF]/10 text-sm font-semibold transition cursor-pointer shrink-0" aria-label="返回列表">
+                                <button type="button" onclick="backToChatThreads()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[#007AFF] hover:bg-[#007AFF]/10 text-sm font-semibold transition cursor-pointer shrink-0" aria-label="Back">
                                     <i class="fa-solid fa-chevron-left text-sm"></i>
-                                    <span class="lzh-chat-back-label">返回</span>
+                                    <span class="lzh-chat-back-label" data-i18n="btnChatBack">返回</span>
                                 </button>
                                 <h4 id="activeChatTitle" class="font-bold text-base text-slate-900 dark:text-white flex-1 truncate">對話標題</h4>
                                 <div id="activeChatHeaderActions" class="flex items-center space-x-1.5 shrink-0"></div>
-                                <button type="button" id="btnToggleChatRoomFull" onclick="if(typeof toggleChatRoomFullscreen==='function') toggleChatRoomFullscreen();" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shrink-0" title="切換滿版對話">
+                                <button type="button" id="btnToggleChatRoomFull" onclick="if(typeof toggleChatRoomFullscreen==='function') toggleChatRoomFullscreen();" class="hidden lg:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shrink-0" title="Toggle Fullscreen">
                                     <i class="fa-solid fa-expand text-xs"></i>
-                                    <span id="lblToggleChatRoomFull">滿版</span>
+                                    <span id="lblToggleChatRoomFull" data-i18n="btnChatFull">滿版</span>
                                 </button>
                             </div>
                             <!-- 訊息對話框 -->
@@ -1994,8 +2057,8 @@
                             <!-- v15.1 匿名數據收集隱私開關 -->
                             <div class="flex items-center justify-between gap-2 p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700">
                                 <div class="min-w-0">
-                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100">匿名學習與體驗數據回饋</div>
-                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">協助分析高錯誤率單字、模式偏好與自動回報閃退錯誤（可隨時關閉）</div>
+                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100" data-i18n="lblTelemetryTitle">匿名學習與體驗數據回饋</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400" data-i18n="descTelemetry">協助分析高錯誤率單字、模式偏好與自動回報閃退錯誤（可隨時關閉）</div>
                                 </div>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" id="telemetryOptInToggle" checked onchange="if(window.LZHTelemetry) LZHTelemetry.setEnabled(this.checked)" class="sr-only peer">
@@ -2005,23 +2068,23 @@
 
                             <div class="p-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
                                 <div>
-                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100">離線辭典與語音資源管理</div>
-                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">自由下載或刪除離線單字／例句語音、小狐三語配音與 JLPT／多益辭典包</div>
+                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100" data-i18n="lblOfflineResourcesTitle">離線辭典與語音資源管理</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400" data-i18n="descOfflineResources">自由下載或刪除離線單字／例句語音、小狐三語配音與 JLPT／多益辭典包</div>
                                 </div>
                                 <button type="button" onclick="if(window.LZHOfflineResources) LZHOfflineResources.open();" class="w-full py-2 rounded-xl apple-btn-primary text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                                     <i class="fa-solid fa-cloud-arrow-down"></i>
-                                    <span>開啟資源下載管理</span>
+                                    <span data-i18n="btnOpenOfflineResources">開啟資源下載管理</span>
                                 </button>
                             </div>
 
                             <div class="grid grid-cols-2 gap-2">
                                 <button type="button" onclick="if(window.LZHGamification) LZHGamification.open();" class="py-2 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 transition flex items-center justify-center gap-1.5 cursor-pointer">
                                     <i class="fa-solid fa-bullseye text-[#007AFF]"></i>
-                                    <span>每日目標與提醒</span>
+                                    <span data-i18n="btnOpenDailyGoals">每日目標與提醒</span>
                                 </button>
                                 <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="py-2 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50 transition flex items-center justify-center gap-1.5 cursor-pointer">
                                     <i class="fa-solid fa-heart text-rose-500"></i>
-                                    <span>嚮導與伴侶設定</span>
+                                    <span data-i18n="btnOpenCompanionSettings">嚮導與伴侶設定</span>
                                 </button>
                             </div>
 
@@ -2063,17 +2126,17 @@
 
                             <div id="settingsIosScreenTranslateConfigSlot" class="hidden p-3 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 space-y-2">
                                 <div>
-                                    <div class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">iOS 子母畫面（PiP）螢幕翻譯</div>
-                                    <div class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">使用純淨中文字幕子母畫面跨 App 即時翻譯（支援 Apple 離線翻譯與自訂區域）</div>
+                                    <div class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200" data-i18n="lblIosPipTranslateTitle">iOS 子母畫面（PiP）螢幕翻譯</div>
+                                    <div class="text-[10px] text-indigo-700/80 dark:text-indigo-300/80 mt-0.5" data-i18n="descIosPipTranslate">使用純淨中文字幕子母畫面跨 App 即時翻譯（支援 Apple 離線翻譯與自訂區域）</div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <button type="button" id="btnLaunchIosScreenTranslateSettings" onclick="closeSettingsDrawer(); if(typeof FloatingTranslator!=='undefined' && typeof FloatingTranslator.openIosScreenTranslate==='function') FloatingTranslator.openIosScreenTranslate({ forceWizard: false });" class="py-2 px-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded-xl text-xs transition flex items-center justify-center gap-1 cursor-pointer">
                                         <i class="fa-solid fa-play"></i>
-                                        <span>啟動螢幕翻譯</span>
+                                        <span data-i18n="btnStartIosScreenTranslate">啟動螢幕翻譯</span>
                                     </button>
                                     <button type="button" id="btnEditIosScreenTranslateConfig" onclick="closeSettingsDrawer(); if(typeof FloatingTranslator!=='undefined' && typeof FloatingTranslator.openIosScreenTranslate==='function') FloatingTranslator.openIosScreenTranslate({ forceWizard: true });" class="py-2 px-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 cursor-pointer">
                                         <i class="fa-solid fa-sliders"></i>
-                                        <span>修改螢幕翻譯設定</span>
+                                        <span data-i18n="btnEditIosScreenTranslate">修改螢幕翻譯設定</span>
                                     </button>
                                 </div>
                             </div>
@@ -2238,7 +2301,7 @@
                             <div id="settingsPwaInstallSlot" class="hidden">
                                 <button type="button" id="settingsPwaInstallBtn" onclick="if(typeof LzhPwaInstall!=='undefined') LzhPwaInstall.triggerInstall();" class="w-full py-2.5 px-3 bg-brand-50 hover:bg-brand-100 dark:bg-brand-950/40 dark:hover:bg-brand-900/60 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-brand-800 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer">
                                     <i class="fa-solid fa-mobile-screen-button"></i>
-                                    <span>將 LZHCard 加入主畫面 (App 模式)</span>
+                                    <span data-i18n="btnInstallPwa">將 LZHCard 加入主畫面 (App 模式)</span>
                                 </button>
                             </div>
 
@@ -2373,8 +2436,8 @@
 
                             <div id="settingsLeaderboardAnonymousSlot" class="flex items-center justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100">在排行榜上匿名顯示</div>
-                                    <div class="text-[10px] text-slate-500 dark:text-slate-400">開啟後仍會保留您的全站排位名次，但其他玩家僅會看到「匿名玩家」，只有您自己看得到本人名稱並標註「已匿名」</div>
+                                    <div class="text-xs font-bold text-slate-800 dark:text-slate-100" data-i18n="lblLeaderboardAnonTitle">在排行榜上匿名顯示</div>
+                                    <div class="text-[10px] text-slate-500 dark:text-slate-400" data-i18n="descLeaderboardAnon">開啟後仍會保留您的全站排位名次，但其他玩家僅會看到「匿名玩家」，只有您自己看得到本人名稱並標註「已匿名」</div>
                                 </div>
                                 <label class="relative inline-flex items-center cursor-pointer shrink-0">
                                     <input type="checkbox" id="leaderboardAnonymousToggle" onchange="if(typeof handleLeaderboardAnonymousToggleChange==='function') handleLeaderboardAnonymousToggleChange(this.checked)" class="sr-only peer">
@@ -2386,10 +2449,10 @@
                                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2">
                                     <div class="text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                                         <i class="fa-solid fa-user-slash text-rose-500"></i>
-                                        <span>已封鎖用戶名單</span>
+                                        <span data-i18n="lblBlockedUsersTitle">已封鎖用戶名單</span>
                                     </div>
                                     <div id="settingsBlockedUsersSlot" class="space-y-1">
-                                        <p class="text-[11px] text-slate-400 py-1">目前沒有封鎖任何用戶。</p>
+                                        <p class="text-[11px] text-slate-400 py-1" data-i18n="emptyBlockedUsers">目前沒有封鎖任何用戶。</p>
                                     </div>
                                 </div>
                                 <button type="button" onclick="if(typeof openPrivacyPolicyModal==='function') openPrivacyPolicyModal();" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2 cursor-pointer">
@@ -2883,7 +2946,7 @@
                     </div>
                     <div>
                         <h3 id="adminConsoleTitle" class="font-bold text-base">LZHCard 管理員控制台</h3>
-                        <p class="text-[11px] text-slate-500 dark:text-slate-400">玩家管理 · 數據總覽 · 封鎖申訴 · 賽季與公告排程</p>
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">玩家管理 · 數據總覽 · 網紅優惠 · 封鎖申訴 · 賽季與公告</p>
                     </div>
                 </div>
                 <button type="button" onclick="if(window.AdminConsole) window.AdminConsole.close();" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer" aria-label="關閉管理員控制台">
@@ -2893,6 +2956,7 @@
             <div class="px-4 py-2.5 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 flex items-center gap-1.5 flex-wrap shrink-0">
                 <button type="button" id="adminTabPlayersBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('players');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-extrabold bg-rose-600 text-white cursor-pointer">玩家管理</button>
                 <button type="button" id="adminTabAnalyticsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('analytics');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">數據總覽</button>
+                <button type="button" id="adminTabReferralsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('referrals');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">🤝 網紅優惠</button>
                 <button type="button" id="adminTabAppealsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('appeals');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">封鎖申訴</button>
                 <button type="button" id="adminTabSeasonBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('season');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">賽季控制</button>
                 <button type="button" id="adminTabAnnouncementsBtn" onclick="if(window.AdminConsole) window.AdminConsole.switchTab('announcements');" class="flex-1 min-h-[40px] py-2 px-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 cursor-pointer">排程公告</button>
@@ -2942,6 +3006,7 @@
     <script src="js/learning-studio.js"></script>
     <script src="js/guest-starter-handover.js"></script>
     <script src="js/firebase.js"></script>
+    <script src="js/referral-system.js"></script>
     <script src="js/membership.js"></script>
     <script src="js/entitlements.js"></script>
     <script src="js/admin-console.js"></script>
@@ -2986,6 +3051,7 @@
     <script src="js/world-3d.js"></script>
     <script src="js/interactive-tour.js"></script>
     <script src="js/ui-sync.js"></script>
+    <script src="js/guest-weekly-reminder.js"></script>
     <script src="js/pwa-install.js"></script>
     
 </body>

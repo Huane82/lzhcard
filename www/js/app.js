@@ -2884,7 +2884,8 @@ function updateFloatingMasterSwitchUI() {
 
         if (toggleText) {
             toggleText.removeAttribute('data-i18n');
-            toggleText.textContent = '開啟字幕識別';
+            const langNow = String((typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : '') || localStorage.getItem('lzhcard_native_lang') || 'zh-TW').toLowerCase();
+            toggleText.textContent = langNow.startsWith('ja') ? '画面字幕翻訳' : (langNow.startsWith('en') ? 'Screen Subtitles' : '開啟字幕識別');
         }
         if (quickTransBtn) {
             const lbl = quickTransBtn.querySelector('[data-i18n="quickTranslateLabel"]');
@@ -2939,7 +2940,7 @@ function updateFloatingMasterSwitchUI() {
 
     if (toggleText) {
         toggleText.removeAttribute('data-i18n');
-        const langNow = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
+        const langNow = String((typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : '') || localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
         toggleText.textContent = langNow.startsWith('ja') ? '全体翻訳' : (langNow.startsWith('en') ? 'Translate' : '全域翻譯');
     }
 

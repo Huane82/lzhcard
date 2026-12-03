@@ -8,13 +8,61 @@
     const STORAGE_KEY = 'lzh_gamification_v15_state';
     const MODAL_ID = 'dailyMissionsModal';
 
+    function getUiLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function')
+                ? global.getCurrentLanguage()
+                : (localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('user_native_lang') || 'zh-TW');
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('en')) return 'en';
+            if (low.startsWith('ja')) return 'ja';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function tr(zh, en, ja) {
+        const lang = getUiLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
     const ITEM_DEFS = [
-        { id: 'streak_shield', icon: 'fa-shield-halved', color: 'text-[#007AFF]', name: '連勝護盾', desc: '未達標漏簽時自動抵銷斷簽懲罰', price: 150, currency: 'coins' },
-        { id: 'double_xp', icon: 'fa-bolt', color: 'text-amber-500', name: '雙倍經驗卡', desc: '接下來 30 分鐘刷卡與冒險戰鬥獲得 2 倍經驗', price: 120, currency: 'coins' },
-        { id: 'hint_card', icon: 'fa-lightbulb', color: 'text-emerald-500', name: '字根提示卡', desc: '聽音拼字與打怪答題時顯示字根與字母提示', price: 60, currency: 'coins' },
-        { id: 'time_freeze', icon: 'fa-hourglass-half', color: 'text-sky-500', name: '時間凍結沙漏', desc: '限時挑戰與 Boss 戰凍結倒數 15 秒', price: 100, currency: 'coins' },
-        { id: 'review_postpone', icon: 'fa-calendar-plus', color: 'text-purple-500', name: '複習延期券', desc: '今天太忙時使用：今天免罰、不中斷連勝且伴侶不生氣', price: 180, currency: 'coins' }
+        {
+            id: 'streak_shield', icon: 'fa-shield-halved', color: 'text-[#007AFF]', price: 150, currency: 'coins',
+            name: '連勝護盾', nameI18n: { en: 'Streak Shield', ja: '連続記録シールド' },
+            desc: '未達標漏簽時自動抵銷斷簽懲罰', descI18n: { en: 'Automatically protects your streak if you miss a daily goal', ja: '目標未達成時に連続記録の途切れを自動で防ぐ' }
+        },
+        {
+            id: 'double_xp', icon: 'fa-bolt', color: 'text-amber-500', price: 120, currency: 'coins',
+            name: '雙倍經驗卡', nameI18n: { en: 'Double XP Card', ja: '経験値2倍カード' },
+            desc: '接下來 30 分鐘刷卡與挑戰獲得 2 倍獎勵', descI18n: { en: 'Earn 2× XP and bonuses for the next 30 minutes', ja: '次の30分間、復習とチャレンジの報酬が2倍になる' }
+        },
+        {
+            id: 'hint_card', icon: 'fa-lightbulb', color: 'text-emerald-500', price: 60, currency: 'coins',
+            name: '字根提示卡', nameI18n: { en: 'Letter Hint Card', ja: 'ヒントカード' },
+            desc: '聽音拼字答題時顯示首尾字母與長度提示', descI18n: { en: 'Reveals first/last letters & length during listening challenges', ja: 'リスニング挑戦中に頭文字と文字数ヒントを表示' }
+        },
+        {
+            id: 'time_freeze', icon: 'fa-hourglass-half', color: 'text-sky-500', price: 100, currency: 'coins',
+            name: '時間凍結沙漏', nameI18n: { en: 'Time Freeze Hourglass', ja: '時間停止の砂時計' },
+            desc: '限時挑戰倒數凍結 15 秒', descI18n: { en: 'Freezes countdown timers for 15 seconds in timed challenges', ja: '制限時間チャレンジのカウントダウンを15秒停止' }
+        },
+        {
+            id: 'review_postpone', icon: 'fa-calendar-plus', color: 'text-purple-500', price: 180, currency: 'coins',
+            name: '複習延期券', nameI18n: { en: 'Rest Day Pass', ja: 'お休みチケット' },
+            desc: '今天太忙時使用：今天免罰、不中斷連勝且伴侶不生氣', descI18n: { en: 'Busy today? Protects your streak and keeps your companion happy', ja: '忙しい日に使用：連続記録を守りパートナーも怒りません' }
+        }
     ];
+
+    function locItem(it) {
+        const lang = getUiLang();
+        return {
+            ...it,
+            name: (it.nameI18n && it.nameI18n[lang]) || it.name,
+            desc: (it.descI18n && it.descI18n[lang]) || it.desc
+        };
+    }
 
     function todayKey(offsetDays = 0) {
         const d = new Date(Date.now() + offsetDays * 86400000);
@@ -216,30 +264,30 @@
         return [
             {
                 id: 'm_reviews',
-                title: `完成今日複習目標（${g.targetReviews} 張）`,
+                title: tr(`完成今日複習目標（${g.targetReviews} 張）`, `Complete Today’s Goal (${g.targetReviews} cards)`, `今日の目標を達成（${g.targetReviews} 枚）`),
                 progress: Math.min(t.reviews, g.targetReviews),
                 target: g.targetReviews,
-                rewardLabel: '🪙 60 金幣 · ❤️ +20 好感',
+                rewardLabel: tr('🪙 60 金幣 · ❤️ +20 好感', '🪙 60 Coins · ❤️ +20 Bond', '🪙 60 コイン · ❤️ +20 好感度'),
                 rewardCoins: 60,
                 rewardAffection: 20,
                 rewardItem: null
             },
             {
                 id: 'm_combo',
-                title: '單局連續答對 5 題不中斷',
+                title: tr('單局連續答對 5 題不中斷', 'Get a 5-Card Streak in One Session', '5問連続で正解する'),
                 progress: Math.min(t.bestCombo, 5),
                 target: 5,
-                rewardLabel: '🪙 40 金幣 · 💡 提示卡 ×1',
+                rewardLabel: tr('🪙 40 金幣 · 💡 提示卡 ×1', '🪙 40 Coins · 💡 Hint Card ×1', '🪙 40 コイン · 💡 ヒントカード ×1'),
                 rewardCoins: 40,
                 rewardAffection: 10,
                 rewardItem: 'hint_card'
             },
             {
                 id: 'm_challenge',
-                title: '完成 1 次聽音拼字挑戰或情境對話',
+                title: tr('完成 1 次聽音拼字挑戰或情境對話', 'Complete 1 Listening Challenge or Dialogue', 'リスニング挑戦または会話練習を1回完了'),
                 progress: Math.min((t.challengeWins || 0) + (t.dialoguesDone || 0), 1),
                 target: 1,
-                rewardLabel: '🪙 80 金幣 · ❤️ +15 好感',
+                rewardLabel: tr('🪙 80 金幣 · ❤️ +15 好感', '🪙 80 Coins · ❤️ +15 Bond', '🪙 80 コイン · ❤️ +15 好感度'),
                 rewardCoins: 80,
                 rewardAffection: 15,
                 rewardItem: null
@@ -372,12 +420,20 @@
         const remaining = Math.max(0, state.goals.targetReviews - state.today.reviews);
         const charName = (global.LZHCompanion && global.LZHCompanion.getActiveCharacterName)
             ? global.LZHCompanion.getActiveCharacterName()
-            : '小狐';
+            : tr('小狐', 'Kohaku', 'こはく');
 
-        const title = `${charName}提醒你回來背單字啦！`;
+        const title = tr(`${charName}提醒你回來背單字啦！`, `${charName} reminds you to review!`, `${charName}が復習の時間をお知らせ！`);
         const body = remaining > 0
-            ? `今天還差 ${remaining} 張就達標${dueCount > 0 ? `（目前有 ${dueCount} 張到期單字）` : ''}，花 3 分鐘搞定它吧！`
-            : `目前有 ${dueCount} 張到期單字等你複習，保持火熱手感！`;
+            ? tr(
+                `今天還差 ${remaining} 張就達標${dueCount > 0 ? `（目前有 ${dueCount} 張到期單字）` : ''}，花 3 分鐘搞定它吧！`,
+                `${remaining} card(s) left for today’s goal${dueCount > 0 ? ` (${dueCount} due)` : ''}. Take 3 minutes to finish!`,
+                `今日の目標まであと ${remaining} 枚${dueCount > 0 ? `（復習待ち ${dueCount} 語）` : ''}！3分で終わらせよう！`
+            )
+            : tr(
+                `目前有 ${dueCount} 張到期單字等你複習，保持火熱手感！`,
+                `${dueCount} due card(s) are waiting for review. Keep your streak alive!`,
+                `復習待ちの単語が ${dueCount} 枚あるよ！この調子でキープしよう！`
+            );
 
         // 1. Capacitor 原生本地通知 (iOS / Android)
         try {
@@ -551,15 +607,15 @@
                 <div class="space-y-3">
                     <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
                         <div class="flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-800 dark:text-white">今日學習目標進度</span>
-                            <span class="font-mono font-bold text-[#007AFF]">${state.today.reviews} / ${state.goals.targetReviews} 張 (${pct}%)</span>
+                            <span class="font-bold text-slate-800 dark:text-white">${tr('今日學習目標進度', 'Today’s Goal Progress', '今日の目標進捗')}</span>
+                            <span class="font-mono font-bold text-[#007AFF]">${state.today.reviews} / ${state.goals.targetReviews} (${pct}%)</span>
                         </div>
                         <div class="h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                             <div class="h-full bg-[#007AFF] rounded-full transition-all" style="width:${pct}%"></div>
                         </div>
                         <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                            <span>🔥 連續學習 <strong>${state.streakDays}</strong> 天 · 🛡️ 護盾 ×${state.inventory.streak_shield || 0}</span>
-                            ${doubleActive ? '<span class="text-amber-500 font-bold">⚡ 雙倍經驗生效中</span>' : '<span>未達標將讓伴侶生氣並中斷連勝</span>'}
+                            <span>🔥 ${tr(`連續學習 ${state.streakDays} 天`, `${state.streakDays}-day streak`, `${state.streakDays}日連続`)} · 🛡️ ×${state.inventory.streak_shield || 0}</span>
+                            ${doubleActive ? `<span class="text-amber-500 font-bold">⚡ ${tr('雙倍經驗生效中', '2× XP Active', '経験値2倍中')}</span>` : `<span>${tr('未達標將讓伴侶生氣並中斷連勝', 'Missing goal breaks streak & makes companion pout', '未達成で連続記録が途切れ相棒が拗ねます')}</span>`}
                         </div>
                     </div>
 
@@ -570,11 +626,11 @@
                             <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3">
                                 <div class="min-w-0 space-y-1">
                                     <div class="text-sm font-bold text-slate-900 dark:text-white">${m.title}</div>
-                                    <div class="text-xs text-slate-500 dark:text-slate-400">${m.rewardLabel} · 進度 ${m.progress}/${m.target}</div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">${m.rewardLabel} · ${tr('進度', 'Progress', '進捗')} ${m.progress}/${m.target}</div>
                                 </div>
                                 <button type="button" data-claim-mission="${m.id}" ${(!done || claimed) ? 'disabled' : ''}
                                     class="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${claimed ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : done ? 'apple-btn-primary' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}">
-                                    ${claimed ? '已領取' : done ? '領取獎勵' : '進行中'}
+                                    ${claimed ? tr('已領取', 'Claimed', '受取済') : done ? tr('領取獎勵', 'Claim', '受け取る') : tr('進行中', 'In Progress', '進行中')}
                                 </button>
                             </div>
                         `;
@@ -589,19 +645,19 @@
                             <i class="fa-solid fa-headphones"></i>
                         </div>
                         <div>
-                            <h4 class="text-base font-bold text-slate-900 dark:text-white">每日聽音拼字挑戰</h4>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">聽統一美式女聲發音並拼出正確單字，5 題即可獲得大量金幣與伴侶好感度！</p>
+                            <h4 class="text-base font-bold text-slate-900 dark:text-white">${tr('每日聽音拼字挑戰', 'Daily Listening Spelling Challenge', 'デイリー・リスニング綴り挑戦')}</h4>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${tr('聽發音並拼出正確單字，5 題即可獲得大量金幣與伴侶好感度！', 'Listen and spell 5 words correctly to earn coins and companion affection!', '発音を聴いて5語正しく綴るとコインと好感度をゲット！')}</p>
                         </div>
-                        <button type="button" id="lzhStartListenBtn" class="px-6 py-3 rounded-xl apple-btn-primary text-sm cursor-pointer">開始 5 題聽音挑戰</button>
+                        <button type="button" id="lzhStartListenBtn" class="px-6 py-3 rounded-xl apple-btn-primary text-sm cursor-pointer">${tr('開始 5 題聽音挑戰', 'Start 5-Word Challenge', '5問チャレンジ開始')}</button>
                     </div>
                 `;
             } else if (challengeState.done) {
                 tabHtml = `
                     <div class="p-6 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 text-center space-y-4">
                         <div class="text-4xl">🎉</div>
-                        <h4 class="text-lg font-bold text-slate-900 dark:text-white">挑戰完成！答對 ${challengeState.score} / 5 題</h4>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">獎勵金幣與好感度已發放，記得到「每日任務」領取額外任務報酬！</p>
-                        <button type="button" id="lzhStartListenBtn" class="px-5 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">再玩一局</button>
+                        <h4 class="text-lg font-bold text-slate-900 dark:text-white">${tr(`挑戰完成！答對 ${challengeState.score} / 5 題`, `Challenge Complete! ${challengeState.score} / 5 Correct`, `チャレンジ完了！${challengeState.score} / 5 問正解`)}</h4>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${tr('獎勵金幣與好感度已發放，記得到「每日任務」領取額外任務報酬！', 'Coins & bond awarded! Claim your extra bonus in Daily Missions!', '報酬を付与しました！デイリーミッションのボーナスも受け取ってね！')}</p>
+                        <button type="button" id="lzhStartListenBtn" class="px-5 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">${tr('再玩一局', 'Play Again', 'もう一度遊ぶ')}</button>
                     </div>
                 `;
             } else {
@@ -610,23 +666,23 @@
                 tabHtml = `
                     <div class="p-5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-4">
                         <div class="flex items-center justify-between text-xs text-slate-500">
-                            <span>第 ${challengeState.idx + 1} / 5 題</span>
-                            <span>目前答對：${challengeState.score}</span>
+                            <span>${tr(`第 ${challengeState.idx + 1} / 5 題`, `Question ${challengeState.idx + 1} / 5`, `第 ${challengeState.idx + 1} / 5 問`)}</span>
+                            <span>${tr(`目前答對：${challengeState.score}`, `Score: ${challengeState.score}`, `正解数：${challengeState.score}`)}</span>
                         </div>
                         <div class="text-center space-y-2 py-2">
                             <button type="button" id="lzhReplayChallengeBtn" class="w-16 h-16 mx-auto rounded-full bg-[#007AFF] text-white text-2xl shadow-md hover:scale-105 transition flex items-center justify-center cursor-pointer">
                                 <i class="fa-solid fa-volume-high"></i>
                             </button>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">點喇叭重播發音 · 釋義提示：<strong>${q.meaning}</strong></div>
-                            ${challengeState.hintShown ? `<div class="text-sm font-mono font-bold text-[#007AFF]">提示：${maskedHint}（共 ${q.word.length} 字母）</div>` : ''}
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${tr('點喇叭重播發音 · 釋義提示：', 'Tap speaker to replay · Meaning: ', 'タップで再生・意味ヒント：')}<strong>${q.meaning}</strong></div>
+                            ${challengeState.hintShown ? `<div class="text-sm font-mono font-bold text-[#007AFF]">${tr('提示', 'Hint', 'ヒント')}: ${maskedHint} (${q.word.length})</div>` : ''}
                         </div>
                         <form id="lzhListenForm" class="flex gap-2">
-                            <input id="lzhListenInput" type="text" autocomplete="off" autofocus placeholder="輸入聽到的英文單字..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm font-semibold">
-                            <button type="submit" class="px-4 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">送出</button>
+                            <input id="lzhListenInput" type="text" autocomplete="off" autofocus placeholder="${tr('輸入聽到的英文單字...', 'Type the English word you hear...', '聴こえた英単語を入力...')}" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm font-semibold">
+                            <button type="submit" class="px-4 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">${tr('送出', 'Submit', '送信')}</button>
                         </form>
                         <div class="flex items-center justify-between">
                             <button type="button" id="lzhUseHintBtn" class="text-xs font-semibold text-[#007AFF] hover:underline cursor-pointer">
-                                💡 使用字根提示卡（剩餘 ${state.inventory.hint_card || 0}）
+                                💡 ${tr(`使用字根提示卡（剩餘 ${state.inventory.hint_card || 0}）`, `Use Hint Card (${state.inventory.hint_card || 0} left)`, `ヒントカードを使う（残り ${state.inventory.hint_card || 0}）`)}
                             </button>
                             ${challengeState.feedback ? `<span class="text-xs font-bold ${challengeState.feedback.startsWith('✓') ? 'text-emerald-600' : 'text-rose-500'}">${challengeState.feedback}</span>` : ''}
                         </div>
@@ -636,7 +692,8 @@
         } else if (activeTab === 'items') {
             tabHtml = `
                 <div class="space-y-2.5">
-                    ${ITEM_DEFS.map((it) => {
+                    ${ITEM_DEFS.map((rawIt) => {
+                        const it = locItem(rawIt);
                         const qty = Number(state.inventory[it.id]) || 0;
                         return `
                             <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3">
@@ -650,7 +707,7 @@
                                     </div>
                                 </div>
                                 <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" data-use-item="${it.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer">使用</button>
+                                    <button type="button" data-use-item="${it.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-slate-200 cursor-pointer">${tr('使用', 'Use', '使う')}</button>
                                     <button type="button" data-buy-item="${it.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold apple-btn-primary cursor-pointer">🪙 ${it.price}</button>
                                 </div>
                             </div>
@@ -661,31 +718,31 @@
         } else {
             tabHtml = `
                 <div class="p-5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-4">
-                    <div class="text-sm font-bold text-slate-900 dark:text-white">自訂每日學習目標與複習提醒</div>
+                    <div class="text-sm font-bold text-slate-900 dark:text-white">${tr('自訂每日學習目標與複習提醒', 'Daily Study Goals & Reminders', '毎日の学習目標とリマインダー')}</div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <label class="space-y-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            <span>每日複習字數</span>
+                            <span>${tr('每日複習字數', 'Daily Reviews', '1日の復習数')}</span>
                             <input id="lzhGoalReviews" type="number" min="5" max="300" value="${state.goals.targetReviews}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm font-bold">
                         </label>
                         <label class="space-y-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            <span>每日新字目標</span>
+                            <span>${tr('每日新字目標', 'Daily New Words', '1日の新規単語')}</span>
                             <input id="lzhGoalNew" type="number" min="0" max="150" value="${state.goals.targetNewWords}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm font-bold">
                         </label>
                         <label class="space-y-1 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            <span>每日提醒時間（小時）</span>
+                            <span>${tr('每日提醒時間（小時）', 'Reminder Hour (24h)', 'リマインド時刻（時）')}</span>
                             <input id="lzhGoalHour" type="number" min="6" max="23" value="${state.goals.reminderHour}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200 dark:border-slate-700 text-sm font-bold">
                         </label>
                     </div>
                     <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">
-                        <span>開啟每日複習推播提醒（含臨門一腳與斷簽前搶救通知）</span>
+                        <span>${tr('開啟每日複習推播提醒（含臨門一腳與斷簽前搶救通知）', 'Enable daily review & streak-rescue notifications', '毎日の復習＆連続記録レスキュー通知を有効にする')}</span>
                         <input id="lzhGoalRemToggle" type="checkbox" ${state.goals.reminderEnabled ? 'checked' : ''} class="accent-[#007AFF] w-4 h-4">
                     </label>
                     <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300">
-                        <strong>未達標懲罰規則：</strong>隔日結算若未完成「每日複習字數」，伴侶會進入生氣狀態並扣除 15 點好感度，同時中斷連續天數（若有「連勝護盾」或「複習延期券」會優先抵銷）。
+                        <strong>${tr('未達標懲罰規則：', 'Missed Goal Rule: ', '未達成ペナルティ：')}</strong>${tr('隔日結算若未完成「每日複習字數」，伴侶會進入生氣狀態並扣除 15 點好感度，同時中斷連續天數（若有「連勝護盾」或「複習延期券」會優先抵銷）。', 'Missing your daily review target makes your companion pout (-15 bond) and resets your streak (Streak Shield or Rest Day Pass applies automatically).', '目標未達成の場合、相棒が拗ねて好感度が15下がり連続記録が途切れます（シールド／お休み券が自動適用されます）。')}
                     </div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <button type="button" id="lzhSaveGoalBtn" class="px-5 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">儲存目標設定</button>
-                        <button type="button" id="lzhTestNotifBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">🔔 啟用並測試推播通知</button>
+                        <button type="button" id="lzhSaveGoalBtn" class="px-5 py-2.5 rounded-xl apple-btn-primary text-sm cursor-pointer">${tr('儲存目標設定', 'Save Goals', '目標を保存')}</button>
+                        <button type="button" id="lzhTestNotifBtn" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">🔔 ${tr('啟用並測試推播通知', 'Enable & Test Notifications', '通知を有効にしてテスト')}</button>
                     </div>
                 </div>
             `;
@@ -697,21 +754,21 @@
                 <div class="flex items-center justify-between gap-2 flex-wrap p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80">
                     <div class="flex items-center gap-3">
                         <div class="px-3 py-1.5 rounded-xl bg-amber-500/12 text-amber-700 dark:text-amber-300 text-xs font-bold">
-                            🪙 金幣：${wallet.coins.toLocaleString()}
+                            🪙 ${tr('金幣', 'Coins', 'コイン')}: ${wallet.coins.toLocaleString()}
                         </div>
-                        <div class="px-3 py-1.5 rounded-xl bg-[#007AFF]/12 text-[#007AFF] dark:text-[#64D2FF] text-xs font-bold" title="儲值限定貨幣，用於購買限定角色造型">
-                            💎 星光晶石：${wallet.crystals.toLocaleString()}
+                        <div class="px-3 py-1.5 rounded-xl bg-[#007AFF]/12 text-[#007AFF] dark:text-[#64D2FF] text-xs font-bold">
+                            💎 ${tr('星光晶石', 'Crystals', 'クリスタル')}: ${wallet.crystals.toLocaleString()}
                         </div>
                     </div>
-                    <button type="button" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="text-xs font-semibold text-[#007AFF] hover:underline cursor-pointer">儲值星光晶石</button>
+                    <button type="button" onclick="if(typeof openMembershipModal==='function') openMembershipModal();" class="text-xs font-semibold text-[#007AFF] hover:underline cursor-pointer">${tr('儲值星光晶石', 'Top Up Crystals', 'クリスタル購入')}</button>
                 </div>
 
                 <!-- Apple Segmented Control -->
                 <div class="apple-segmented w-full grid grid-cols-4">
-                    <button type="button" data-gami-tab="missions" class="${activeTab === 'missions' ? 'active' : ''} cursor-pointer">每日任務</button>
-                    <button type="button" data-gami-tab="challenge" class="${activeTab === 'challenge' ? 'active' : ''} cursor-pointer">聽音挑戰</button>
-                    <button type="button" data-gami-tab="items" class="${activeTab === 'items' ? 'active' : ''} cursor-pointer">道具背包</button>
-                    <button type="button" data-gami-tab="goals" class="${activeTab === 'goals' ? 'active' : ''} cursor-pointer">目標提醒</button>
+                    <button type="button" data-gami-tab="missions" class="${activeTab === 'missions' ? 'active' : ''} cursor-pointer">${tr('每日任務', 'Missions', 'ミッション')}</button>
+                    <button type="button" data-gami-tab="challenge" class="${activeTab === 'challenge' ? 'active' : ''} cursor-pointer">${tr('聽音挑戰', 'Listening', 'リスニング')}</button>
+                    <button type="button" data-gami-tab="items" class="${activeTab === 'items' ? 'active' : ''} cursor-pointer">${tr('道具背包', 'Items', 'アイテム')}</button>
+                    <button type="button" data-gami-tab="goals" class="${activeTab === 'goals' ? 'active' : ''} cursor-pointer">${tr('目標提醒', 'Goals', '目標設定')}</button>
                 </div>
 
                 ${tabHtml}
@@ -804,33 +861,37 @@
             : 'images/companions/kohaku_happy.png';
         const charName = (global.LZHCompanion && global.LZHCompanion.getActiveCharacterName)
             ? global.LZHCompanion.getActiveCharacterName()
-            : '小狐';
+            : tr('小狐', 'Kohaku', 'こはく');
         const bubbleLine = (global.LZHCompanion && global.LZHCompanion.getHomeGreeting)
             ? global.LZHCompanion.getHomeGreeting(state.today.reviews, state.goals.targetReviews, dueCount)
-            : `今天目標 ${state.today.reviews}/${state.goals.targetReviews} 張，一起加油！`;
+            : tr(
+                `今天目標 ${state.today.reviews}/${state.goals.targetReviews} 張，一起加油！`,
+                `Today’s goal: ${state.today.reviews}/${state.goals.targetReviews} cards — let’s go!`,
+                `今日の目標 ${state.today.reviews}/${state.goals.targetReviews} 枚、一緒に頑張ろう！`
+            );
 
         const showWorld3dBtn = Boolean(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled());
         v15Strip.innerHTML = `
             <div class="apple-card p-4 bg-white dark:bg-[#1C1C1E] rounded-2xl border ${isAngry ? 'border-rose-400/80 dark:border-rose-600' : 'border-slate-200/80 dark:border-slate-700/80'} space-y-3">
                 <div class="flex items-center gap-3.5">
-                    <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="relative shrink-0 cursor-pointer group" title="開啟嚮導與伴侶中心">
+                    <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="relative shrink-0 cursor-pointer group" title="${tr('開啟嚮導與伴侶中心', 'Open Companion Center', 'パートナーセンターを開く')}">
                         <img src="${avatarUrl}" onerror="this.src='images/logo-fox.svg'" alt="${charName}" class="w-14 h-14 rounded-2xl object-cover bg-slate-100 dark:bg-[#2C2C2E] border border-slate-200/80 dark:border-slate-700 group-hover:scale-105 transition-transform">
-                        <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isAngry ? 'bg-rose-500 text-white' : 'bg-[#007AFF] text-white'}">${isAngry ? '生氣中' : charName}</span>
+                        <span class="absolute -bottom-1 -right-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${isAngry ? 'bg-rose-500 text-white' : 'bg-[#007AFF] text-white'}">${isAngry ? tr('生氣中', 'Pouting', 'ぷんぷん') : charName}</span>
                     </button>
                     <div class="min-w-0 flex-1 space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-slate-900 dark:text-white truncate">${bubbleLine}</span>
-                            <button type="button" onclick="LZHGamification.open('missions')" class="text-[11px] font-semibold text-[#007AFF] shrink-0 hover:underline cursor-pointer">目標 ${state.today.reviews}/${state.goals.targetReviews}</button>
+                            <button type="button" onclick="LZHGamification.open('missions')" class="text-[11px] font-semibold text-[#007AFF] shrink-0 hover:underline cursor-pointer">${tr('目標', 'Goal', '目標')} ${state.today.reviews}/${state.goals.targetReviews}</button>
                         </div>
                         <div class="h-1.5 rounded-full bg-slate-100 dark:bg-[#2C2C2E] overflow-hidden">
                             <div class="h-full ${isAngry ? 'bg-rose-500' : 'bg-[#007AFF]'} rounded-full transition-all" style="width:${pct}%"></div>
                         </div>
                         <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
-                            <button type="button" onclick="LZHGamification.open('missions')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎯 每日任務</button>
-                            <button type="button" onclick="LZHGamification.open('challenge')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎧 聽音挑戰</button>
-                            <button type="button" onclick="if(window.LZHDialogueMode) LZHDialogueMode.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">💬 情境對話</button>
-                            ${showWorld3dBtn ? `<button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 冒險模式</button>` : ''}
-                            <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🦊 伴侶裝扮</button>
+                            <button type="button" onclick="LZHGamification.open('missions')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎯 ${tr('每日任務', 'Missions', 'ミッション')}</button>
+                            <button type="button" onclick="LZHGamification.open('challenge')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎧 ${tr('聽音挑戰', 'Listening', 'リスニング')}</button>
+                            <button type="button" onclick="if(window.LZHDialogueMode) LZHDialogueMode.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">💬 ${tr('情境對話', 'Dialogue', '会話練習')}</button>
+                            ${showWorld3dBtn ? `<button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 ${tr('冒險模式', '3D World', '3D冒険')}</button>` : ''}
+                            <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🦊 ${tr('伴侶裝扮', 'Companion', 'パートナー')}</button>
                         </div>
                     </div>
                 </div>
@@ -873,6 +934,14 @@
             }
         });
     }
+
+    global.addEventListener('lzh:language-changed', () => {
+        updateHomePortalSnippet();
+        const el = document.getElementById(MODAL_ID);
+        if (el && !el.classList.contains('hidden')) {
+            renderModal();
+        }
+    });
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => setTimeout(init, 500));

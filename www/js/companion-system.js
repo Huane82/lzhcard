@@ -22,13 +22,22 @@
         kohaku: {
             id: 'kohaku',
             name: '小狐（Kohaku）',
+            nameI18n: { 'zh-TW': '小狐（Kohaku）', en: 'Kohaku (Fox Guide)', ja: 'こはく（Kohaku）' },
             shortName: '小狐',
+            shortNameI18n: { 'zh-TW': '小狐', en: 'Kohaku', ja: 'こはく' },
             role: '常駐狐耳嚮導',
+            roleI18n: { 'zh-TW': '常駐狐耳嚮導', en: 'Resident Fox-Eared Guide', ja: '常駐キツネ耳ガイド' },
             gender: 'female',
             voiceProfile: 'kohaku',
             personality: 'energetic',
             personalityLabel: '元氣活潑 · 幽默吐槽',
-            desc: '人類成分居多的狐耳獸娘，像貼身小嚮導一樣陪你背單字、打怪與吐槽偷懶行為。支援中／日／英三語聲線！',
+            personalityLabelI18n: { 'zh-TW': '元氣活潑 · 幽默吐槽', en: 'Energetic · Playful Tease', ja: '元気いっぱい・ツッコミ系' },
+            desc: '人類成分居多的狐耳獸娘，像貼身小嚮導一樣陪你背單字、打怪與吐槽偷懶行為。',
+            descI18n: {
+                'zh-TW': '人類成分居多的狐耳獸娘，像貼身小嚮導一樣陪你背單字、整理弱點與吐槽偷懶行為。',
+                en: 'A lively fox-eared anime guide who helps you review vocabulary, tracks your weak spots, and playfully teases you if you slack off.',
+                ja: '元気いっぱいのキツネ耳ガイド。単語の復習や苦手分析をサポートし、サボると楽しくツッコんでくれます！'
+            },
             avatars: {
                 happy: 'images/companions/kohaku_happy.png',
                 angry: 'images/companions/kohaku_angry.png'
@@ -48,18 +57,61 @@
                     '警告！警告！再戳下去本狐就要當場出 50 題 GRE 隨堂考囉！',
                     '喂，今天單字背了嗎？居然還有心情調戲你的嚮導～'
                 ]
+            },
+            linesI18n: {
+                en: {
+                    greet: [
+                        'Hi! I’m Kohaku~ Put down the doomscrolling and feed your brain ten fresh words!',
+                        'Spotted a future vocab legend! Finish today’s goal or I’m hiding your snacks in another dimension~',
+                        'I knew you’d drop by! I already lined up your trickiest words for roll call!'
+                    ],
+                    angry: [
+                        'Hey! Where did you sneak off to yesterday?! My tail is puffed up like a feather duster!',
+                        'Hmph! Affection warning! Knock out half your goal right now and I might lower my ears!'
+                    ],
+                    poke: [
+                        'Eek! Stop poking my ears, it tickles~ Go tap your flashcards instead!',
+                        'Warning! Keep poking and I’ll drop a 50-question pop quiz on you right now!',
+                        'Hey, did you review your words today? Still got time to tease your guide~'
+                    ]
+                },
+                ja: {
+                    greet: [
+                        'やっほー！こはくだよ〜スマホ眺めてるヒマがあったら、まず10語覚えちゃおう！',
+                        '逸材ログイン検知！今日の目標をクリアしないと、おやつを異空間に隠しちゃうよ〜',
+                        '来ると思ってたよ！テストに出やすい引っ掛け単語を並べて待ってたんだから！'
+                    ],
+                    angry: [
+                        'ちょっと！昨日サボってどこ行ってたの！？しっぽがモフモフに逆立っちゃったよ！',
+                        'ぷんぷん！好感度ダウン警報！今すぐ目標の半分終わらせたら許してあげるかも！'
+                    ],
+                    poke: [
+                        'きゃっ！耳つつかないでよ、くすぐったい〜そんな暇があるなら単語カードめくって！',
+                        '警告！これ以上つつくと抜き打ち50問テスト出しちゃうからね！',
+                        'ねぇ、今日の単語もう覚えた？ガイドをからかう余裕があるなんて〜'
+                    ]
+                }
             }
         },
         sakura: {
             id: 'sakura',
             name: '櫻奈（Sakura）',
+            nameI18n: { 'zh-TW': '櫻奈（Sakura）', en: 'Sakura', ja: '桜奈（Sakura）' },
             shortName: '櫻奈',
+            shortNameI18n: { 'zh-TW': '櫻奈', en: 'Sakura', ja: '桜奈' },
             role: '伴侶 · 美少女',
+            roleI18n: { 'zh-TW': '伴侶 · 美少女', en: 'Partner · Anime Girl', ja: 'パートナー・美少女' },
             gender: 'female',
             voiceProfile: 'sakura',
             personality: 'gentle',
             personalityLabel: '溫柔可愛 · 暖心陪伴',
+            personalityLabelI18n: { 'zh-TW': '溫柔可愛 · 暖心陪伴', en: 'Gentle · Warm Support', ja: 'やさしい・癒やし系' },
             desc: '現代日系動漫風美少女，語氣溫柔甜美，總會在你累的時候輕聲打氣，未達標時也會鼓著臉頰關心你。',
+            descI18n: {
+                'zh-TW': '現代日系動漫風美少女，語氣溫柔甜美，總會在你累的時候輕聲打氣，未達標時也會鼓著臉頰關心你。',
+                en: 'A warm, gentle anime companion who cheers you on at your own pace and pouts softly if you forget your daily study goal.',
+                ja: 'やさしい口調で寄り添う現代アニメ風パートナー。疲れた時も励まし、目標を忘れると可愛く拗ねて心配してくれます。'
+            },
             avatars: {
                 happy: 'images/companions/sakura_happy.png',
                 angry: 'images/companions/sakura_angry.png'
@@ -78,18 +130,59 @@
                     '咦？一直看我會害羞的啦…快來背單字嘛。',
                     '只要你達標，明天我也會準備滿滿的鼓勵給你喔！'
                 ]
+            },
+            linesI18n: {
+                en: {
+                    greet: [
+                        'Welcome back~ No rush, let’s review steadily at your own pace.',
+                        'Great work today! Let’s finish our daily goal together.',
+                        'Even a tiny step forward each day is truly wonderful.'
+                    ],
+                    angry: [
+                        'Hey… why didn’t you come review with me yesterday? I waited so long.',
+                        'Pouting… promise me we’ll catch up on today’s cards, okay?'
+                    ],
+                    poke: [
+                        'Wh-what? Staring at me makes me shy… let’s study together!',
+                        'Hit today’s goal and I’ll have even more encouragement ready tomorrow!'
+                    ]
+                },
+                ja: {
+                    greet: [
+                        'おかえりなさい〜無理せず、あなたのペースでゆっくり復習しようね。',
+                        '今日もお疲れさま！一緒に目標を達成しようね。',
+                        '毎日少しずつ前に進めるだけでも、すごく立派だよ。'
+                    ],
+                    angry: [
+                        'もう…昨日はどうして復習に来てくれなかったの？ずっと待ってたんだよ。',
+                        'むーっ…今日はちゃんと挽回するって約束してくれる？'
+                    ],
+                    poke: [
+                        'えっ？そんなに見つめられると照れちゃうよ…さ、単語を覚えよう？',
+                        '今日の目標を達成したら、明日もいっぱい応援するからね！'
+                    ]
+                }
             }
         },
         soma: {
             id: 'soma',
             name: '蒼真（Soma）',
+            nameI18n: { 'zh-TW': '蒼真（Soma）', en: 'Soma', ja: '蒼真（Soma）' },
             shortName: '蒼真',
+            shortNameI18n: { 'zh-TW': '蒼真', en: 'Soma', ja: '蒼真' },
             role: '伴侶 · 美少男',
+            roleI18n: { 'zh-TW': '伴侶 · 美少男', en: 'Partner · Anime Guy', ja: 'パートナー・美少年' },
             gender: 'male',
             voiceProfile: 'soma',
             personality: 'gentle',
             personalityLabel: '溫柔開朗 · 清爽可靠',
+            personalityLabelI18n: { 'zh-TW': '溫柔開朗 · 清爽可靠', en: 'Cool · Reliable Partner', ja: '爽やか・頼れる相棒' },
             desc: '現代日系美型少年，專為喜歡男伴侶的玩家打造。清爽可靠的語氣陪你攻克每場考試。',
+            descI18n: {
+                'zh-TW': '現代日系美型少年，專為喜歡男伴侶的玩家打造。清爽可靠的語氣陪你攻克每場考試。',
+                en: 'A cool, supportive anime male partner designed to keep your study rhythm sharp and help you ace every exam.',
+                ja: '爽やかで頼もしい現代アニメ風男性パートナー。安定したペースで試験合格までしっかり伴走してくれます。'
+            },
             avatars: {
                 happy: 'images/companions/soma_happy.png',
                 angry: 'images/companions/soma_angry.png'
@@ -108,18 +201,59 @@
                     '幹嘛一直戳我？偷懶的話我可是會加倍出題的喔。',
                     '放心吧，背完今天這輪就可以好好休息了。'
                 ]
+            },
+            linesI18n: {
+                en: {
+                    greet: [
+                        'Hey, you made it! Today’s deck is all queued up — let’s crush it in ten minutes.',
+                        'With me keeping an eye on your streak, you won’t miss a review.',
+                        'Keep this rhythm up and your next exam will be a breeze.'
+                    ],
+                    angry: [
+                        'Hey, skipped class yesterday? Take a seat — I’ll stay with you till we catch up.',
+                        'We set this goal together, so no giving up halfway!'
+                    ],
+                    poke: [
+                        'Why keep poking me? Slack off and I’m doubling today’s quiz!',
+                        'Don’t worry — finish this round and you’ve earned a proper break.'
+                    ]
+                },
+                ja: {
+                    greet: [
+                        'よっ、来たな！今日の単語はもう並べてあるぞ、10分で片付けよう。',
+                        '俺が横で見てるから、復習を忘れる心配はないさ。',
+                        'このペースを保てば、次のテストも楽勝だな。'
+                    ],
+                    angry: [
+                        'おい、昨日はこっそりサボったな？ほら座れ、追いつくまで付き合うぞ。',
+                        '一緒に決めた目標だろ、途中で投げ出すなよ。'
+                    ],
+                    poke: [
+                        'なんだよ、つつくなって。サボったら問題2倍にするぞ？',
+                        '安心しろ、今日の一周が終わったらゆっくり休めばいい。'
+                    ]
+                }
             }
         },
         fox_pet: {
             id: 'fox_pet',
             name: '小藍圍巾狐狸',
+            nameI18n: { 'zh-TW': '小藍圍巾狐狸', en: 'Blue-Scarf Fox', ja: '青いマフラーの子ギツネ' },
             shortName: '小狐狸',
+            shortNameI18n: { 'zh-TW': '小狐狸', en: 'Little Fox', ja: '子ギツネ' },
             role: '寵物模式 · 吉祥物',
+            roleI18n: { 'zh-TW': '寵物模式 · 吉祥物', en: 'Pet Mode · Mascot', ja: 'ペットモード・マスコット' },
             gender: 'female',
             voiceProfile: 'kohaku',
             personality: 'energetic',
             personalityLabel: '萌寵互動 · 桌寵同步',
+            personalityLabelI18n: { 'zh-TW': '萌寵互動 · 桌寵同步', en: 'Cute Pet · Desktop Sync', ja: '可愛いペット・デスクトップ同期' },
             desc: '圓滾滾的 Q 版小狐狸，繫著標誌性蘋果藍圍巾，與電腦版桌面寵物形象同步！',
+            descI18n: {
+                'zh-TW': '圓滾滾的 Q 版小狐狸，繫著標誌性蘋果藍圍巾，與電腦版桌面寵物形象同步！',
+                en: 'A chubby chibi fox wearing our signature Apple-blue scarf, synced with the Windows desktop pet!',
+                ja: 'トレードマークの青いマフラーを巻いたもふもふ子ギツネ。PCデスクトップペットとも同期！'
+            },
             avatars: {
                 happy: 'images/companions/fox_pet_happy.png',
                 angry: 'images/companions/fox_pet_angry.png'
@@ -136,20 +270,48 @@
                     '嗷嗚♪（開心地蹭了蹭你）',
                     '呼嚕嚕～摸頭完記得去聽音拼字挑戰喔！'
                 ]
+            },
+            linesI18n: {
+                en: {
+                    greet: [
+                        'Yip~ (wags tail) Ready to review some flashcards together?',
+                        'Little Fox holds up a flashcard waiting for you to flip it!'
+                    ],
+                    angry: [
+                        'Hmph! (stares at you holding a blank card) You forgot to study yesterday!'
+                    ],
+                    poke: [
+                        'Yip♪ (happily nuzzles your hand)',
+                        'Purr~ After head pats, try the listening spelling challenge!'
+                    ]
+                },
+                ja: {
+                    greet: [
+                        'こんっ〜（しっぽフリフリ）今日も一緒に単語カードめくろう？',
+                        '子ギツネがカードを持って待ってるよ！'
+                    ],
+                    angry: [
+                        'くぅん！（白いカードを掲げてジト目）昨日単語を忘れたでしょ！'
+                    ],
+                    poke: [
+                        'こん♪（嬉しそうにすりすり）',
+                        'なでなでのあとはリスニング挑戦もやってみてね！'
+                    ]
+                }
             }
         }
     };
 
     const OUTFITS = [
-        { id: 'kohaku_default', charId: 'kohaku', name: '學院藍緞帶（預設）', badge: '預設', currency: 'coins', price: 0, filterCss: '' },
-        { id: 'kohaku_festival', charId: 'kohaku', name: '狐火夏祭配色', badge: '金幣造型', currency: 'coins', price: 600, filterCss: 'saturate(1.18) hue-rotate(-10deg)' },
-        { id: 'kohaku_starlight', charId: 'kohaku', name: '星穹巡禮禮裝（限定）', badge: '晶石限定', currency: 'crystals', price: 180, filterCss: 'saturate(1.12) brightness(1.05) contrast(1.04)' },
-        { id: 'sakura_default', charId: 'sakura', name: '奶油針織學院（預設）', badge: '預設', currency: 'coins', price: 0, filterCss: '' },
-        { id: 'sakura_cafe', charId: 'sakura', name: '午後咖啡廳洋裝', badge: '金幣造型', currency: 'coins', price: 650, filterCss: 'sepia(0.14) saturate(1.12)' },
-        { id: 'sakura_moonlight', charId: 'sakura', name: '月影櫻華晚禮服（限定）', badge: '晶石限定', currency: 'crystals', price: 220, filterCss: 'hue-rotate(14deg) saturate(1.15)' },
-        { id: 'soma_default', charId: 'soma', name: '簡約深藍西裝（預設）', badge: '預設', currency: 'coins', price: 0, filterCss: '' },
-        { id: 'soma_street', charId: 'soma', name: '東京街頭連帽風', badge: '金幣造型', currency: 'coins', price: 650, filterCss: 'contrast(1.06) saturate(1.15)' },
-        { id: 'soma_prince', charId: 'soma', name: '星海騎士禮服（限定）', badge: '晶石限定', currency: 'crystals', price: 220, filterCss: 'brightness(1.04) saturate(1.18) hue-rotate(-8deg)' }
+        { id: 'kohaku_default', charId: 'kohaku', name: '學院藍緞帶（預設）', nameI18n: { en: 'Academy Blue Ribbon (Default)', ja: '学院ブルーリボン（標準）' }, badge: '預設', badgeI18n: { en: 'Default', ja: '標準' }, currency: 'coins', price: 0, filterCss: '' },
+        { id: 'kohaku_festival', charId: 'kohaku', name: '狐火夏祭配色', nameI18n: { en: 'Foxfire Summer Festival', ja: '狐火の夏祭りカラー' }, badge: '金幣造型', badgeI18n: { en: 'Coin Outfit', ja: 'コイン衣装' }, currency: 'coins', price: 600, filterCss: 'saturate(1.18) hue-rotate(-10deg)' },
+        { id: 'kohaku_starlight', charId: 'kohaku', name: '星穹巡禮禮裝（限定）', nameI18n: { en: 'Starlight Gala (Limited)', ja: '星穹の礼装（限定）' }, badge: '晶石限定', badgeI18n: { en: 'Crystal Limited', ja: 'クリスタル限定' }, currency: 'crystals', price: 180, filterCss: 'saturate(1.12) brightness(1.05) contrast(1.04)' },
+        { id: 'sakura_default', charId: 'sakura', name: '奶油針織學院（預設）', nameI18n: { en: 'Cream Knit Academy (Default)', ja: 'クリームニット（標準）' }, badge: '預設', badgeI18n: { en: 'Default', ja: '標準' }, currency: 'coins', price: 0, filterCss: '' },
+        { id: 'sakura_cafe', charId: 'sakura', name: '午後咖啡廳洋裝', nameI18n: { en: 'Afternoon Café Dress', ja: '午後のカフェドレス' }, badge: '金幣造型', badgeI18n: { en: 'Coin Outfit', ja: 'コイン衣装' }, currency: 'coins', price: 650, filterCss: 'sepia(0.14) saturate(1.12)' },
+        { id: 'sakura_moonlight', charId: 'sakura', name: '月影櫻華晚禮服（限定）', nameI18n: { en: 'Moonlit Sakura Gown (Limited)', ja: '月影桜華ドレス（限定）' }, badge: '晶石限定', badgeI18n: { en: 'Crystal Limited', ja: 'クリスタル限定' }, currency: 'crystals', price: 220, filterCss: 'hue-rotate(14deg) saturate(1.15)' },
+        { id: 'soma_default', charId: 'soma', name: '簡約深藍西裝（預設）', nameI18n: { en: 'Minimal Navy Suit (Default)', ja: 'ネイビースーツ（標準）' }, badge: '預設', badgeI18n: { en: 'Default', ja: '標準' }, currency: 'coins', price: 0, filterCss: '' },
+        { id: 'soma_street', charId: 'soma', name: '東京街頭連帽風', nameI18n: { en: 'Tokyo Street Hoodie', ja: '東京ストリートパーカー' }, badge: '金幣造型', badgeI18n: { en: 'Coin Outfit', ja: 'コイン衣装' }, currency: 'coins', price: 650, filterCss: 'contrast(1.06) saturate(1.15)' },
+        { id: 'soma_prince', charId: 'soma', name: '星海騎士禮服（限定）', nameI18n: { en: 'Starlight Knight Formal (Limited)', ja: '星海騎士の礼服（限定）' }, badge: '晶石限定', badgeI18n: { en: 'Crystal Limited', ja: 'クリスタル限定' }, currency: 'crystals', price: 220, filterCss: 'brightness(1.04) saturate(1.18) hue-rotate(-8deg)' }
     ];
 
     function defaultState() {
@@ -355,22 +517,49 @@
         return adminPrivateChars.find((x) => x.id === cid) || null;
     }
 
+    function localizeChar(raw) {
+        if (!raw) return raw;
+        const lang = getUiLang();
+        const i18nLines = raw.linesI18n && raw.linesI18n[lang];
+        return {
+            ...raw,
+            name: (raw.nameI18n && raw.nameI18n[lang]) || raw.name,
+            shortName: (raw.shortNameI18n && raw.shortNameI18n[lang]) || raw.shortName,
+            role: (raw.roleI18n && raw.roleI18n[lang]) || raw.role,
+            personalityLabel: (raw.personalityLabelI18n && raw.personalityLabelI18n[lang]) || raw.personalityLabel,
+            desc: (raw.descI18n && raw.descI18n[lang]) || raw.desc,
+            lines: i18nLines || raw.lines
+        };
+    }
+
+    function localizeOutfit(o) {
+        if (!o) return o;
+        const lang = getUiLang();
+        return {
+            ...o,
+            name: (o.nameI18n && o.nameI18n[lang]) || o.name,
+            badge: (o.badgeI18n && o.badgeI18n[lang]) || o.badge
+        };
+    }
+
     function getEffectiveChar() {
-        if (state.mode === 'pet') return CHARACTERS.fox_pet;
+        if (state.mode === 'pet') return localizeChar(CHARACTERS.fox_pet);
 
         // 管理員本機私人角色槽（僅管理員且存在於本機）
         if (String(state.activeCharacterId || '').startsWith('priv_') && isAdminUser()) {
             const slot = findPrivateCharById(state.activeCharacterId);
             if (slot) {
-                const greetLines = Array.isArray(slot.greetLines) && slot.greetLines.length ? slot.greetLines : CHARACTERS.sakura.lines.greet;
-                const angryLines = Array.isArray(slot.angryLines) && slot.angryLines.length ? slot.angryLines : CHARACTERS.sakura.lines.angry;
-                const pokeLines = Array.isArray(slot.pokeLines) && slot.pokeLines.length ? slot.pokeLines : CHARACTERS.kohaku.lines.poke;
+                const locSakura = localizeChar(CHARACTERS.sakura);
+                const locKohaku = localizeChar(CHARACTERS.kohaku);
+                const greetLines = Array.isArray(slot.greetLines) && slot.greetLines.length ? slot.greetLines : locSakura.lines.greet;
+                const angryLines = Array.isArray(slot.angryLines) && slot.angryLines.length ? slot.angryLines : locSakura.lines.angry;
+                const pokeLines = Array.isArray(slot.pokeLines) && slot.pokeLines.length ? slot.pokeLines : locKohaku.lines.poke;
                 const voicePreset = slot.voiceProfile || 'sakura';
                 return {
                     id: slot.id,
-                    name: slot.name || '私人自訂角色',
-                    shortName: (slot.name || '伴侶').slice(0, 8),
-                    role: slot.role || '🔐 私人角色槽',
+                    name: slot.name || tr('私人自訂角色', 'Private Custom', 'プライベートキャラ'),
+                    shortName: (slot.name || tr('伴侶', 'Partner', '相棒')).slice(0, 10),
+                    role: slot.role || tr('🔐 私人角色槽', '🔐 Private Slot', '🔐 プライベート枠'),
                     gender: voicePreset === 'soma' ? 'male' : 'female',
                     voiceProfile: voicePreset,
                     voiceId: slot.voiceId || '',
@@ -388,11 +577,17 @@
         }
 
         if (state.activeCharacterId === 'custom') {
+            const baseLines = state.custom.personality === 'energetic'
+                ? localizeChar(CHARACTERS.kohaku).lines
+                : localizeChar(CHARACTERS.sakura).lines;
+            const customDisplayName = state.custom.name && state.custom.name !== '我的專屬伴侶'
+                ? state.custom.name
+                : tr('我的專屬伴侶', 'My Custom Companion', 'マイパートナー');
             return {
                 id: 'custom',
-                name: state.custom.name || '我的專屬伴侶',
-                shortName: (state.custom.name || '伴侶').slice(0, 6),
-                role: '自訂專屬角色',
+                name: customDisplayName,
+                shortName: customDisplayName.slice(0, 10),
+                role: tr('自訂專屬角色', 'Custom Companion', 'カスタム相棒'),
                 gender: 'female',
                 voiceProfile: state.custom.personality === 'energetic' ? 'kohaku' : 'sakura',
                 personality: state.custom.personality || 'gentle',
@@ -400,10 +595,10 @@
                     happy: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png',
                     angry: mediaCache.get(state.custom.angryImageKey) || mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_angry.png'
                 },
-                lines: state.custom.personality === 'energetic' ? CHARACTERS.kohaku.lines : CHARACTERS.sakura.lines
+                lines: baseLines
             };
         }
-        return CHARACTERS[state.activeCharacterId] || CHARACTERS.kohaku;
+        return localizeChar(CHARACTERS[state.activeCharacterId] || CHARACTERS.kohaku);
     }
 
     function getActiveAvatarUrl() {
@@ -757,27 +952,32 @@
     }
 
     function buyOrEquipOutfit(outfitId) {
-        const o = OUTFITS.find((x) => x.id === outfitId);
-        if (!o) return;
+        const rawO = OUTFITS.find((x) => x.id === outfitId);
+        if (!rawO) return;
+        const o = localizeOutfit(rawO);
         if (state.ownedOutfits.includes(outfitId)) {
             state.equippedOutfits[o.charId] = outfitId;
             saveState();
-            if (typeof global.showToast === 'function') global.showToast(`已替角色換上「${o.name}」`, 'success');
+            if (typeof global.showToast === 'function') {
+                global.showToast(tr(`已替角色換上「${o.name}」`, `Equipped "${o.name}"`, `「${o.name}」に着替えました`), 'success');
+            }
             renderModal();
             return;
         }
         const gami = global.LZHGamification;
         if (!gami || !gami.spendCurrency(o.currency, o.price)) {
             const msg = o.currency === 'crystals'
-                ? `💎 星光晶石不足（需要 ${o.price} 晶石，此為儲值限定造型）`
-                : `🪙 金幣不足（需要 ${o.price} 金幣，刷單字或解每日任務即可獲得）`;
+                ? tr(`💎 星光晶石不足（需要 ${o.price} 晶石，此為儲值限定造型）`, `💎 Not enough Crystals (need ${o.price})`, `💎 クリスタル不足（必要：${o.price}）`)
+                : tr(`🪙 金幣不足（需要 ${o.price} 金幣，刷單字或解每日任務即可獲得）`, `🪙 Not enough Coins (need ${o.price}; earn from reviews & missions)`, `🪙 コイン不足（必要：${o.price}・復習やミッションで獲得）`);
             if (typeof global.showToast === 'function') global.showToast(msg, 'warning');
             return;
         }
         state.ownedOutfits.push(outfitId);
         state.equippedOutfits[o.charId] = outfitId;
         saveState();
-        if (typeof global.showToast === 'function') global.showToast(`🎉 已解鎖並穿戴「${o.name}」！`, 'success');
+        if (typeof global.showToast === 'function') {
+            global.showToast(tr(`🎉 已解鎖並穿戴「${o.name}」！`, `🎉 Unlocked & equipped "${o.name}"!`, `🎉 「${o.name}」を解放して着替えました！`), 'success');
+        }
         renderModal();
     }
 
@@ -949,11 +1149,11 @@
                 const isCustom = cid === 'custom';
                 const item = isCustom ? {
                     id: 'custom',
-                    name: state.custom.name || tr('自訂專屬角色', 'Custom Companion', 'カスタムキャラ'),
+                    name: (state.custom.name && state.custom.name !== '我的專屬伴侶') ? state.custom.name : tr('自訂專屬角色', 'Custom Companion', 'カスタムキャラ'),
                     role: tr('自訂立繪 / Live2D', 'Custom Art / Live2D', 'カスタム画像 / Live2D'),
                     desc: tr('上傳圖片或 Live2D 打造專屬桌寵與伴侶。', 'Upload images or Live2D for your own companion.', '画像やLive2Dで自分だけの相棒を作成。'),
                     avatars: { happy: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png' }
-                } : CHARACTERS[cid];
+                } : localizeChar(CHARACTERS[cid]);
                 const isActive = state.mode === 'partner' && state.activeCharacterId === cid;
                 return `
                     <button type="button" data-pick-char="${cid}" class="text-left p-3.5 rounded-2xl border transition flex items-center gap-3 cursor-pointer ${isActive ? 'border-[#007AFF] bg-[#007AFF]/6 shadow-xs' : 'border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-[#1C1C1E] hover:border-[#007AFF]/50'}">
@@ -1001,14 +1201,15 @@
                         <span class="font-bold text-slate-800 dark:text-slate-100">🪙 ${wallet.coins} · 💎 ${wallet.crystals}</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        ${list.map((o) => {
+                        ${list.map((rawO) => {
+                            const o = localizeOutfit(rawO);
                             const owned = state.ownedOutfits.includes(o.id);
                             const equipped = state.equippedOutfits[targetChar] === o.id;
                             return `
                                 <div class="p-3.5 rounded-2xl bg-white dark:bg-[#1C1C1E] border ${equipped ? 'border-[#007AFF]' : 'border-slate-200/80 dark:border-slate-700/80'} flex flex-col items-center text-center gap-2">
                                     <img src="${CHARACTERS[targetChar].avatars.happy}" style="filter:${o.filterCss}" class="w-20 h-20 rounded-2xl object-cover bg-slate-100 dark:bg-[#2C2C2E]">
-                                    <div class="text-xs font-bold text-slate-900 dark:text-white">${o.name}</div>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${o.currency === 'crystals' ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300' : 'bg-amber-500/12 text-amber-600 dark:text-amber-300'}">${o.badge}</span>
+                                    <div class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(o.name)}</div>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${o.currency === 'crystals' ? 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-300' : 'bg-amber-500/12 text-amber-600 dark:text-amber-300'}">${escapeHtml(o.badge)}</span>
                                     <button type="button" data-outfit-btn="${o.id}" class="w-full py-1.5 rounded-xl text-xs font-bold cursor-pointer ${equipped ? 'bg-[#007AFF] text-white' : (owned ? 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-800 dark:text-white' : 'apple-btn-primary')}">
                                         ${equipped ? tr('穿戴中', 'Equipped', '装備中') : (owned ? tr('換上', 'Equip', '着替える') : (o.currency === 'crystals' ? `💎 ${o.price}` : `🪙 ${o.price}`))}
                                     </button>
@@ -1418,6 +1619,19 @@
             syncToIosEcosystem();
         }
     }, 1500);
+
+    global.addEventListener('lzh:language-changed', () => {
+        const el = document.getElementById(MODAL_ID);
+        if (el && !el.classList.contains('hidden')) {
+            renderModal();
+        }
+        if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
+            global.LZHGamification.updateHomePortalSnippet();
+        }
+        if (isIosPlatform()) {
+            syncToIosEcosystem();
+        }
+    });
 
     global.LZHCompanion = {
         open,

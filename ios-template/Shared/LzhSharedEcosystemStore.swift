@@ -82,6 +82,9 @@ public enum LzhSharedEcosystemStore {
         public var lang: String
         public var hasAvatar: Bool
         public var updatedAt: TimeInterval
+        public var pokeSeq: Int
+        public var lastPokeAt: TimeInterval
+        public var lastPokeDelta: Int
 
         public init(
             characterId: String = "kohaku",
@@ -100,7 +103,10 @@ public enum LzhSharedEcosystemStore {
             greeting: String = "準備好一起背單字了嗎？",
             lang: String = "zh-TW",
             hasAvatar: Bool = false,
-            updatedAt: TimeInterval = Date().timeIntervalSince1970
+            updatedAt: TimeInterval = Date().timeIntervalSince1970,
+            pokeSeq: Int = 0,
+            lastPokeAt: TimeInterval = 0,
+            lastPokeDelta: Int = 0
         ) {
             self.characterId = characterId
             self.companionName = companionName
@@ -119,13 +125,16 @@ public enum LzhSharedEcosystemStore {
             self.lang = lang
             self.hasAvatar = hasAvatar
             self.updatedAt = updatedAt
+            self.pokeSeq = pokeSeq
+            self.lastPokeAt = lastPokeAt
+            self.lastPokeDelta = lastPokeDelta
         }
 
         enum CodingKeys: String, CodingKey {
             case characterId, companionName, mode, affectionPoints, affectionLevel
             case isAngry, todayReviews, targetReviews, streakDays, dueCount
             case totalWords, featuredWord, featuredMeaning, greeting, lang
-            case hasAvatar, updatedAt
+            case hasAvatar, updatedAt, pokeSeq, lastPokeAt, lastPokeDelta
         }
 
         public init(from decoder: Decoder) throws {
@@ -148,6 +157,9 @@ public enum LzhSharedEcosystemStore {
             self.lang = try c.decodeIfPresent(String.self, forKey: .lang) ?? "zh-TW"
             self.hasAvatar = try c.decodeIfPresent(Bool.self, forKey: .hasAvatar) ?? false
             self.updatedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? Date().timeIntervalSince1970
+            self.pokeSeq = try c.decodeIfPresent(Int.self, forKey: .pokeSeq) ?? 0
+            self.lastPokeAt = try c.decodeIfPresent(TimeInterval.self, forKey: .lastPokeAt) ?? 0
+            self.lastPokeDelta = try c.decodeIfPresent(Int.self, forKey: .lastPokeDelta) ?? 0
         }
     }
 
@@ -422,7 +434,18 @@ public enum LzhSharedEcosystemStore {
     }
 
     public static func saveCompanionSnapshot(_ snapshot: CompanionSnapshot) {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        var merged = snapshot
+        if merged.pokeSeq == 0 || merged.lastPokeAt <= 0 {
+            let prev = loadCompanionSnapshot()
+            if merged.pokeSeq == 0 && prev.pokeSeq > 0 {
+                merged.pokeSeq = prev.pokeSeq
+            }
+            if merged.lastPokeAt <= 0 && prev.lastPokeAt > 0 {
+                merged.lastPokeAt = prev.lastPokeAt
+                merged.lastPokeDelta = prev.lastPokeDelta
+            }
+        }
+        guard let data = try? JSONEncoder().encode(merged) else { return }
         if let fileUrl = companionSnapshotFileUrl() {
             try? data.write(to: fileUrl, options: .atomic)
         }
@@ -451,9 +474,13 @@ public enum LzhSharedEcosystemStore {
     @discardableResult
     public static func recordWidgetCompanionPoke() -> CompanionSnapshot {
         var snap = loadCompanionSnapshot()
+        let now = Date().timeIntervalSince1970
         snap.affectionPoints = min(9999, snap.affectionPoints + 2)
         snap.affectionLevel = max(1, (snap.affectionPoints / 100) + 1)
-        snap.updatedAt = Date().timeIntervalSince1970
+        snap.pokeSeq = snap.pokeSeq + 1
+        snap.lastPokeAt = now
+        snap.lastPokeDelta = 2
+        snap.updatedAt = now
 
         let langLower = snap.lang.lowercased()
         let replies: [String]
@@ -461,22 +488,28 @@ public enum LzhSharedEcosystemStore {
             replies = [
                 "Hehe~ Don't just pat me, let's finish a few cards!",
                 "Yay! Affection +2 💕 Ready for a quick review?",
-                "Wait—did you study today before patting my head?"
+                "Wait—did you study today before patting my head?",
+                "Aww, thanks! One quick flashcard sprint together?",
+                "My ears are twitching! Let's keep your streak alive!"
             ]
         } else if langLower.hasPrefix("ja") {
             replies = [
                 "えへへ〜撫でるだけじゃなくて単語もやろう？",
                 "好感度+2💕 さあ、少しだけ復習しよう！",
-                "こらっ、今日のノルマは終わったの〜？"
+                "こらっ、今日のノルマは終わったの〜？",
+                "なでなでありがとう！単語カードも一緒に頑張ろうね！",
+                "耳がくすぐったいよ〜連続記録キープしようね！"
             ]
         } else {
             replies = [
                 "嘿嘿～不要光摸頭啦，快跟我一起刷幾張單字卡！",
                 "好感度 +2 💕 今天也要保持連勝喔！",
-                "喂～今天的單字背完了嗎？還有心情偷戳我～"
+                "喂～今天的單字背完了嗎？還有心情偷戳我～",
+                "摸頭充能完畢！現在來刷 5 張卡保證秒記！",
+                "耳朵癢癢的啦～再這樣我要把你拖進考場囉！"
             ]
         }
-        let idx = abs(Int(snap.updatedAt)) % replies.count
+        let idx = abs(snap.pokeSeq) % replies.count
         snap.greeting = replies[idx]
         saveCompanionSnapshot(snap)
 

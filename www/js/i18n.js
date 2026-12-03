@@ -405,6 +405,12 @@ const I18N_DICTIONARY = {
         storeGuestFreeBanner: "訪客模式可免費下載 0 金幣字庫至本機（僅存於此裝置，刪除軟體即遺失）；登入帳號可雲端備份、購買付費字庫與發布作品。",
         btnLoginShort: "登入帳號",
         toastStorePaidLoginRequired: "付費字庫需登入帳號才可購買並保存於雲端！",
+        toastStorePublishLoginRequired: "訪客模式可免費下載 0 金幣字庫；登入帳號後即可發布自己的字庫！",
+        storeGetCount: "取得 ({count})",
+        storeTipPreview: "預覽字庫內容",
+        storeTipShare: "複製分享連結",
+        btnMemWebPlan: "月繳方案 {price} / 月",
+        btnMemIosPlan: "App Store 購買 {price} / 月",
         toastStoreGuestImportSuccess: "成功下載免費字庫「{title}」（共 {count} 字）至本機！訪客資料僅存於此裝置，刪除軟體將遺失；登入帳號即可雲端備份。",
 
         // 聊天室與社群獨有 i18n
@@ -1197,7 +1203,47 @@ const I18N_DICTIONARY = {
         tourNewDesc7: "點擊右上角聊天室按鈕，除了排行榜、公開頻道與好友 1v1 私訊外，也可建立「班級老師模式」群組（最多 50 人，支援禁言、同步/限時挑戰與每日任務派發）。",
         tourNewBadge8: "8 / 8 · 字卡設定",
         tourNewTitle8: "8. 字卡顯示設定（導覽完成）",
-        tourNewDesc8: "在設定的「字卡顯示設定」中可調整 FSRS／自由模式、正背面與音標位置、自動播放發音、正面顯示例句及三色字根字首開關。祝學習愉快！"
+        tourNewDesc8: "在設定的「字卡顯示設定」中可調整 FSRS／自由模式、正背面與音標位置、自動播放發音、正面顯示例句及三色字根字首開關。祝學習愉快！",
+        quickPhotoCaptureLabel: "拍照收字",
+        quickAutoAudioLabel: "自動播放語音",
+        homeWorld3dTitle: "3D 冒險大世界",
+        homeWorld3dBadgeFeatures: "祈願抽卡 · 深淵魔王討伐",
+        homeWorld3dDesc: "操作男女主角與漂浮小狐探索島嶼、打史萊姆背單字、抽取 3D 新角色與神兵武器",
+        homeWorld3dEnter: "進入世界",
+        cardFrontSentenceHint: "語境例句提示",
+        quizModeTranslation: "句構翻譯",
+        quizModeReading: "綜合閱讀",
+        quizModeCloze: "文意選填",
+        quizModeJaScience: "🇯🇵 日文科學出題",
+        quizModeNativeExam: "🎓 同語進階考題",
+        quizSpellExact: "原字拼寫",
+        quizSpellInflection: "🧬 詞性 / 時態變化拼寫",
+        btnPhotoOcrImport: "拍照查字入庫",
+        lblPerPage: "每頁:",
+        btnStatsAiDiagnosis: "✨ AI 狀況診斷（消耗長文額度）",
+        lbMetricRank: "排位積分",
+        lbMetricLevel: "等級經驗",
+        btnAddFriendNicknameEmail: "暱稱 / Email 加好友",
+        chatDesktopEmptyTitle: "選擇左側對話或群組開始聊天",
+        chatDesktopEmptySub: "點選任一聊天室即可於此全螢幕展開對話",
+        btnChatBack: "返回",
+        btnChatFull: "滿版",
+        lblTelemetryTitle: "匿名學習與體驗數據回饋",
+        descTelemetry: "協助分析高錯誤率單字、模式偏好與自動回報閃退錯誤（可隨時關閉）",
+        lblOfflineResourcesTitle: "離線辭典與語音資源管理",
+        descOfflineResources: "自由下載或刪除離線單字／例句語音、小狐三語配音與 JLPT／多益辭典包",
+        btnOpenOfflineResources: "開啟資源下載管理",
+        btnOpenDailyGoals: "每日目標與提醒",
+        btnOpenCompanionSettings: "嚮導與伴侶設定",
+        lblIosPipTranslateTitle: "iOS 子母畫面（PiP）螢幕翻譯",
+        descIosPipTranslate: "使用純淨中文字幕子母畫面跨 App 即時翻譯（支援 Apple 離線翻譯與自訂區域）",
+        btnStartIosScreenTranslate: "啟動螢幕翻譯",
+        btnEditIosScreenTranslate: "修改螢幕翻譯設定",
+        lblLeaderboardAnonTitle: "在排行榜上匿名顯示",
+        descLeaderboardAnon: "開啟後仍會保留您的全站排位名次，但其他玩家僅會看到「匿名玩家」，只有您自己看得到本人名稱並標註「已匿名」",
+        lblBlockedUsersTitle: "已封鎖用戶名單",
+        emptyBlockedUsers: "目前沒有封鎖任何用戶。",
+        btnInstallPwa: "將 LZHCard 加入主畫面 (App 模式)"
     },
     'en': {
         appLoaderStatus: "Syncing data and initializing, please wait...",
@@ -1593,6 +1639,12 @@ const I18N_DICTIONARY = {
         storeGuestFreeBanner: "Guest mode lets you download free (0-coin) decks locally (lost if uninstalled). Sign in to sync to the cloud, publish, or buy paid decks.",
         btnLoginShort: "Sign In",
         toastStorePaidLoginRequired: "Please sign in to purchase paid decks and save them to the cloud.",
+        toastStorePublishLoginRequired: "Guests can freely download 0-coin decks! Sign in to publish your own decks to the Store.",
+        storeGetCount: "Get ({count})",
+        storeTipPreview: "Preview Deck",
+        storeTipShare: "Copy Share Link",
+        btnMemWebPlan: "Monthly Plan {price} / mo",
+        btnMemIosPlan: "App Store {price} / mo",
         toastStoreGuestImportSuccess: "Downloaded free deck \"{title}\" ({count} words) locally! Guest data is kept only on this device and lost if uninstalled; sign in for cloud backup.",
 
         chatDrawerTitle: "Community Chat",
@@ -2378,7 +2430,47 @@ const I18N_DICTIONARY = {
         tourNewDesc7: "Tap the top-right Chat button for leaderboards, 1v1 DMs, or Teacher Class groups (up to 50 students, mute controls, sync/timed challenges & daily tasks).",
         tourNewBadge8: "8 / 8 · Card Settings",
         tourNewTitle8: "8. Flashcard Display Settings (Tour Complete)",
-        tourNewDesc8: "Customize FSRS vs Free mode, front/back order, auto-audio, front sentences, and 3-color morpheme highlights anytime here. Happy studying!"
+        tourNewDesc8: "Customize FSRS vs Free mode, front/back order, auto-audio, front sentences, and 3-color morpheme highlights anytime here. Happy studying!",
+        quickPhotoCaptureLabel: "Photo OCR",
+        quickAutoAudioLabel: "Auto Audio",
+        homeWorld3dTitle: "3D Adventure World",
+        homeWorld3dBadgeFeatures: "Wishes & Boss Raids",
+        homeWorld3dDesc: "Explore islands with your hero & Kohaku, battle slimes with vocab, and wish for 3D allies & weapons",
+        homeWorld3dEnter: "Enter",
+        cardFrontSentenceHint: "Context Sentence Hint",
+        quizModeTranslation: "Translation",
+        quizModeReading: "Reading",
+        quizModeCloze: "Cloze Test",
+        quizModeJaScience: "🇯🇵 JP Quiz",
+        quizModeNativeExam: "🎓 Adv. Exam",
+        quizSpellExact: "Exact Spelling",
+        quizSpellInflection: "🧬 Inflection / Tense",
+        btnPhotoOcrImport: "Photo OCR Import",
+        lblPerPage: "Per page:",
+        btnStatsAiDiagnosis: "✨ AI Study Diagnosis (Uses Article Quota)",
+        lbMetricRank: "Rank Points",
+        lbMetricLevel: "Level & XP",
+        btnAddFriendNicknameEmail: "Add by Name / Email",
+        chatDesktopEmptyTitle: "Select a chat or group to start messaging",
+        chatDesktopEmptySub: "Pick any thread on the left to open it full screen",
+        btnChatBack: "Back",
+        btnChatFull: "Full",
+        lblTelemetryTitle: "Anonymous Learning & Crash Analytics",
+        descTelemetry: "Helps improve tricky words, study modes, and crash stability (disable anytime)",
+        lblOfflineResourcesTitle: "Offline Dictionaries & Resource Packs",
+        descOfflineResources: "Download or remove offline dictionaries and pronunciation packs anytime",
+        btnOpenOfflineResources: "Open Resource Manager",
+        btnOpenDailyGoals: "Daily Goals & Alerts",
+        btnOpenCompanionSettings: "Guide & Companion",
+        lblIosPipTranslateTitle: "iOS Picture-in-Picture Screen Translate",
+        descIosPipTranslate: "Live floating subtitle translation across apps on iOS (supports offline Apple Translate)",
+        btnStartIosScreenTranslate: "Start Screen Translate",
+        btnEditIosScreenTranslate: "Configure Screen Translate",
+        lblLeaderboardAnonTitle: "Stay Anonymous on Leaderboard",
+        descLeaderboardAnon: "Keeps your global rank while displaying \"Anonymous Player\" to everyone else",
+        lblBlockedUsersTitle: "Blocked Users",
+        emptyBlockedUsers: "No blocked users.",
+        btnInstallPwa: "Add LZHCard to Home Screen (App Mode)"
     },
     'ja': {
         appLoaderStatus: "データ同期と初期化中、しばらくお待ちください...",
@@ -2772,6 +2864,12 @@ const I18N_DICTIONARY = {
         storeGuestFreeBanner: "ゲストモードでは無料（0コイン）の単語帳を端末に保存できます（アプリ削除で消失）。ログインするとクラウド同期・公開・有料購入が可能です。",
         btnLoginShort: "ログイン",
         toastStorePaidLoginRequired: "有料単語帳の購入とクラウド保存にはログインが必要です。",
+        toastStorePublishLoginRequired: "ゲストモードでも無料の単語帳はダウンロード可能です。自分の単語帳を公開するにはログインしてください。",
+        storeGetCount: "取得 ({count})",
+        storeTipPreview: "単語帳をプレビュー",
+        storeTipShare: "共有リンクをコピー",
+        btnMemWebPlan: "月額プラン {price} / 月",
+        btnMemIosPlan: "App Store 購入 {price} / 月",
         toastStoreGuestImportSuccess: "無料単語帳「{title}」（{count}語）を端末に保存しました！ゲストデータは削除で消えます。ログインするとクラウド保存できます。",
 
         chatDrawerTitle: "コミュニティチャット",
@@ -3557,22 +3655,116 @@ const I18N_DICTIONARY = {
         tourNewDesc7: "右上のチャットボタンからランキング、1対1チャット、または教師クラスグループ（最大50名・ミュート・同期/制限時間チャレンジ・日課配信）を利用できます。",
         tourNewBadge8: "8 / 8 · カード設定",
         tourNewTitle8: "8. カード表示設定（ガイド完了）",
-        tourNewDesc8: "ここで FSRS/フリーモード、表裏表示、音声自動再生、表面例文、語源ハイライト設定をいつでも変更できます。"
+        tourNewDesc8: "ここで FSRS/フリーモード、表裏表示、音声自動再生、表面例文、語源ハイライト設定をいつでも変更できます。",
+        quickPhotoCaptureLabel: "写真OCR",
+        quickAutoAudioLabel: "自動音声再生",
+        homeWorld3dTitle: "3D アドベンチャー",
+        homeWorld3dBadgeFeatures: "祈願ガチャ・魔王討伐",
+        homeWorld3dDesc: "主人公とこはくで島を冒険し、単語バトルでスライムを倒して3D仲間や武器を手に入れよう",
+        homeWorld3dEnter: "世界へ",
+        cardFrontSentenceHint: "例文ヒント",
+        quizModeTranslation: "構文翻訳",
+        quizModeReading: "長文読解",
+        quizModeCloze: "空所補充",
+        quizModeJaScience: "🇯🇵 日本語科学出題",
+        quizModeNativeExam: "🎓 上級試験問題",
+        quizSpellExact: "原形スペル",
+        quizSpellInflection: "🧬 品詞・時制変化",
+        btnPhotoOcrImport: "写真OCR取込",
+        lblPerPage: "表示件数:",
+        btnStatsAiDiagnosis: "✨ AI 学習診断（長文枠消費）",
+        lbMetricRank: "ランクポイント",
+        lbMetricLevel: "レベル・経験値",
+        btnAddFriendNicknameEmail: "名前・メールで追加",
+        chatDesktopEmptyTitle: "左側のチャットやグループを選択して会話開始",
+        chatDesktopEmptySub: "いずれかのチャットを選ぶと全画面で展開されます",
+        btnChatBack: "戻る",
+        btnChatFull: "全画面",
+        lblTelemetryTitle: "匿名の学習・不具合データ協力",
+        descTelemetry: "誤答率の高い単語分析やクラッシュ修正に役立てます（いつでもオフ可能）",
+        lblOfflineResourcesTitle: "オフライン辞書・音声パック管理",
+        descOfflineResources: "オフライン辞書や発音パックを自由にダウンロード・削除できます",
+        btnOpenOfflineResources: "リソース管理を開く",
+        btnOpenDailyGoals: "デイリー目標・通知",
+        btnOpenCompanionSettings: "ガイド＆パートナー",
+        lblIosPipTranslateTitle: "iOS ピクチャ・イン・ピクチャ画面翻訳",
+        descIosPipTranslate: "iOSで他アプリ上に字幕を重ねてリアルタイム翻訳（Appleオフライン翻訳対応）",
+        btnStartIosScreenTranslate: "画面翻訳を開始",
+        btnEditIosScreenTranslate: "画面翻訳を設定",
+        lblLeaderboardAnonTitle: "ランキングに匿名表示",
+        descLeaderboardAnon: "順位を保ったまま他プレイヤーには「匿名プレイヤー」と表示します",
+        lblBlockedUsersTitle: "ブロック済みユーザー",
+        emptyBlockedUsers: "ブロック中のユーザーはいません。",
+        btnInstallPwa: "ホーム画面に追加（アプリモード）"
     }
 };
+
+/**
+ * 🌐 自動偵測系統／瀏覽器偏好語系（中文→zh-TW、日文→ja、其餘全球外國語系一律預設 en）
+ */
+function detectSystemUiLanguage() {
+    try {
+        const candidates = [];
+        if (typeof navigator !== 'undefined') {
+            if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+                candidates.push(...navigator.languages);
+            }
+            if (navigator.language) candidates.push(navigator.language);
+            if (navigator.userLanguage) candidates.push(navigator.userLanguage);
+        }
+        for (const raw of candidates) {
+            const low = String(raw || '').trim().toLowerCase();
+            if (!low) continue;
+            if (low.startsWith('zh')) return 'zh-TW';
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+            // 其他外國語系（韓／西／法／德／越／印等）一律優先對應國際通用英文介面
+            return 'en';
+        }
+    } catch (e) {}
+    return 'en';
+}
 
 /**
  * 取得當前使用的語言代碼
  */
 function getCurrentLanguage() {
-    const saved = localStorage.getItem('user_native_lang') || localStorage.getItem('lzhcard_native_lang');
+    const saved = localStorage.getItem('lzhcard_native_lang')
+        || localStorage.getItem('user_native_lang')
+        || localStorage.getItem('lzhcard_ui_lang');
     if (saved && (I18N_DICTIONARY[saved] || saved === 'custom')) {
         return saved;
     }
-    const sysLang = navigator.language || navigator.userLanguage || 'zh-TW';
-    if (sysLang.startsWith('zh')) return 'zh-TW';
-    if (sysLang.startsWith('ja')) return 'ja';
-    return 'en';
+    return detectSystemUiLanguage();
+}
+
+/**
+ * 統一寫入全站語系鍵並立即刷新所有介面（繁中／英文／日文三語同步）
+ */
+function setAppLanguage(lang) {
+    const normalized = (lang === 'zh-TW' || lang === 'ja' || lang === 'en' || lang === 'custom')
+        ? lang
+        : detectSystemUiLanguage();
+    try {
+        localStorage.setItem('lzhcard_native_lang', normalized);
+        localStorage.setItem('user_native_lang', normalized);
+        localStorage.setItem('lzhcard_ui_lang', normalized);
+    } catch (e) {}
+    try {
+        document.documentElement.setAttribute('lang', normalized === 'ja' ? 'ja' : (normalized === 'en' ? 'en' : 'zh-Hant'));
+    } catch (e) {}
+    applyLanguageUI();
+    if (typeof syncSettingsUI === 'function') {
+        try { syncSettingsUI(); } catch (e) {}
+    }
+    if (typeof syncWelcomeLangPills === 'function') {
+        try { syncWelcomeLangPills(); } catch (e) {}
+    }
+    return normalized;
+}
+if (typeof window !== 'undefined') {
+    window.detectSystemUiLanguage = detectSystemUiLanguage;
+    window.setAppLanguage = setAppLanguage;
 }
 
 /**
@@ -3702,6 +3894,9 @@ function applyLanguageUI() {
     // v15.2：語系切換後立即同步重繪商店（含訪客橫幅）與全域快捷翻譯條
     if (typeof renderStore === 'function') {
         try { renderStore({ skipFetch: true }); } catch (e) {}
+    }
+    if (typeof updateFloatingMasterSwitchUI === 'function') {
+        try { updateFloatingMasterSwitchUI(); } catch (e) {}
     }
     if (typeof window !== 'undefined' && window.LZHGlobalQuickBar && typeof window.LZHGlobalQuickBar.refresh === 'function') {
         try { window.LZHGlobalQuickBar.refresh(); } catch (e) {}

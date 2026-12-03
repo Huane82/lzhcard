@@ -894,6 +894,9 @@
         if (global.LZHEntitlements && typeof global.LZHEntitlements.notifyStateChange === 'function') {
             global.LZHEntitlements.notifyStateChange('post_purchase_sync');
         }
+        if (global.LZHReferral && typeof global.LZHReferral.refreshMyReferral === 'function') {
+            global.LZHReferral.refreshMyReferral({ autoClaimPending: false }).catch(() => {});
+        }
         renderMembershipModalBody();
     }
 
@@ -1002,7 +1005,18 @@
                 }
             }
 
-            const purchaseRes = await plugin.purchaseProduct({ productId: skuId, productType: 'inapp' });
+            let purchaseRes = null;
+            try {
+                purchaseRes = await plugin.purchaseProduct({ productId: skuId, productType: 'inapp' });
+            } catch (primaryErr) {
+                const primaryMsg = String(primaryErr?.message || primaryErr || '');
+                if (skuId.endsWith('_promo90') && !/cancel/i.test(primaryMsg)) {
+                    const fallbackSku = skuId.replace(/_promo90$/, '');
+                    purchaseRes = await plugin.purchaseProduct({ productId: fallbackSku, productType: 'inapp' });
+                } else {
+                    throw primaryErr;
+                }
+            }
             if (!purchaseRes) throw new Error('Google Play 購買未完成');
             if (purchaseRes.cancelled) {
                 if (typeof global.showToast === 'function') {
@@ -1092,31 +1106,48 @@
         isPurchasing = true;
         renderMembershipModalBody();
         try {
+            const executeIosSku = async (targetSku) => {
+                let res = null;
+                if (bridge.type === 'capacitor' && bridge.plugin) {
+                    if (typeof bridge.plugin.purchaseProduct === 'function') {
+                        res = await bridge.plugin.purchaseProduct({ productId: targetSku });
+                    } else if (typeof bridge.plugin.purchase === 'function') {
+                        res = await bridge.plugin.purchase({ productId: targetSku });
+                    }
+                } else if (bridge.type === 'cdvpurchase' && bridge.store) {
+                    const product = bridge.store.get(targetSku);
+                    if (!product) {
+                        throw new Error(`找不到 App Store 商品項目 (${targetSku})`);
+                    }
+                    const offer = product.getOffer ? product.getOffer() : null;
+                    if (!offer) {
+                        throw new Error(`無法取得 App Store 商品報價 (${targetSku})`);
+                    }
+                    const orderErr = await offer.order();
+                    if (orderErr && orderErr.isError) {
+                        throw new Error(orderErr.message || 'App Store 付款失敗');
+                    }
+                    res = {
+                        productId: targetSku,
+                        transactionId: offer.transactionId || '',
+                        receipt: offer.receipt || ''
+                    };
+                }
+                return res;
+            };
+
+            let usedSku = skuId;
             let purchaseRes = null;
-            if (bridge.type === 'capacitor' && bridge.plugin) {
-                if (typeof bridge.plugin.purchaseProduct === 'function') {
-                    purchaseRes = await bridge.plugin.purchaseProduct({ productId: skuId });
-                } else if (typeof bridge.plugin.purchase === 'function') {
-                    purchaseRes = await bridge.plugin.purchase({ productId: skuId });
+            try {
+                purchaseRes = await executeIosSku(skuId);
+            } catch (primaryErr) {
+                const primaryMsg = String(primaryErr?.message || primaryErr || '');
+                if (skuId.endsWith('_promo90') && !/cancel/i.test(primaryMsg)) {
+                    usedSku = skuId.replace(/_promo90$/, '');
+                    purchaseRes = await executeIosSku(usedSku);
+                } else {
+                    throw primaryErr;
                 }
-            } else if (bridge.type === 'cdvpurchase' && bridge.store) {
-                const product = bridge.store.get(skuId);
-                if (!product) {
-                    throw new Error(`找不到 App Store 商品項目 (${skuId})`);
-                }
-                const offer = product.getOffer ? product.getOffer() : null;
-                if (!offer) {
-                    throw new Error(`無法取得 App Store 商品報價 (${skuId})`);
-                }
-                const orderErr = await offer.order();
-                if (orderErr && orderErr.isError) {
-                    throw new Error(orderErr.message || 'App Store 付款失敗');
-                }
-                purchaseRes = {
-                    productId: skuId,
-                    transactionId: offer.transactionId || '',
-                    receipt: offer.receipt || ''
-                };
             }
 
             if (!purchaseRes) {
@@ -1130,7 +1161,7 @@
             }
 
             const verified = await verifyAndFulfillIosPurchase({
-                productId: purchaseRes.productId || skuId,
+                productId: purchaseRes.productId || usedSku,
                 transactionId: purchaseRes.transactionId || purchaseRes.transactionIdentifier || '',
                 originalTransactionId: purchaseRes.originalTransactionId || '',
                 receipt: purchaseRes.receipt || purchaseRes.appStoreReceipt || purchaseRes.jwsRepresentation || ''
@@ -1329,13 +1360,17 @@
         }
     }
 
-    async function launchPurchaseByPlatform(skuId) {
+    async function launchPurchaseByPlatform(skuId, kind = 'membership') {
         const platform = getPaymentPlatform();
+        const resolvedSku = (platform === 'android' || platform === 'ios')
+            && global.LZHReferral && typeof global.LZHReferral.getPreferredSku === 'function'
+            ? global.LZHReferral.getPreferredSku(skuId, kind)
+            : skuId;
         if (platform === 'android') {
-            return await launchGooglePlayPurchase(skuId);
+            return await launchGooglePlayPurchase(resolvedSku);
         }
         if (platform === 'ios') {
-            return await launchAppleIapPurchase(skuId);
+            return await launchAppleIapPurchase(resolvedSku);
         }
         return await launchWebCheckoutPurchase(skuId);
     }
@@ -1343,7 +1378,7 @@
     async function buyCoinTopupPackage(skuId) {
         const pack = COIN_TOPUP_PACKAGES.find(p => p.sku === skuId);
         if (!pack) return false;
-        return await launchPurchaseByPlatform(pack.sku);
+        return await launchPurchaseByPlatform(pack.sku, 'coins');
     }
 
     async function subscribeMembershipTier(tierId, options = {}) {
@@ -1397,7 +1432,7 @@
 
         const skuMap = PLAY_MEMBERSHIP_SKUS[tierId];
         if (!skuMap || !skuMap.monthly) return false;
-        return await launchPurchaseByPlatform(skuMap.monthly);
+        return await launchPurchaseByPlatform(skuMap.monthly, 'membership');
     }
 
     async function redeemCoinsForPack(packId) {
@@ -1550,7 +1585,11 @@
             const isHigherUnlocked = (status.priceNtd > tier.priceNtd && tier.priceNtd > 0) || admin;
             const skuMap = PLAY_MEMBERSHIP_SKUS[tid] || {};
             const activeSku = skuMap.monthly || '';
-            const displayPrice = getPlatformPriceNtd(tier.priceNtd, activeSku, platform);
+            const rawDisplayPrice = getPlatformPriceNtd(tier.priceNtd, activeSku, platform);
+            const discountInfo = (!admin && tier.priceNtd > 0 && global.LZHReferral && typeof global.LZHReferral.computeDiscountedPrice === 'function')
+                ? global.LZHReferral.computeDiscountedPrice(rawDisplayPrice, 'membership')
+                : { listPrice: rawDisplayPrice, finalPrice: rawDisplayPrice, hasDiscount: false, badgeText: '' };
+            const displayPrice = discountInfo.hasDiscount ? discountInfo.finalPrice : rawDisplayPrice;
 
             const isLockedDuplicate = !admin && tier.id !== 'free' && currentPaidIdx >= idx && currentPaidIdx > 0;
             const isUpgradeable = !admin && tier.id !== 'free' && currentPaidIdx > 0 && idx > currentPaidIdx;
@@ -1562,11 +1601,11 @@
                     ? memTr('btnMemCurrentPlan', '✓ 目前方案')
                     : memTr('memFreeAutoRevertHint', '期滿自動恢復免費');
             } else if (isIos) {
-                btnLabel = `App Store 購買 NT$ ${displayPrice} / 月`;
+                btnLabel = memTr('btnMemIosPlan', 'App Store 購買 {price} / 月', { price: `NT$ ${displayPrice}` });
             } else if (isAndroid) {
                 btnLabel = memTr('btnMemSponsorPlan', 'Google Play 購買 {price} / 月', { price: `NT$ ${displayPrice}` });
             } else {
-                btnLabel = `月繳方案 NT$ ${displayPrice} / 月`;
+                btnLabel = memTr('btnMemWebPlan', '月繳方案 {price} / 月', { price: `NT$ ${displayPrice}` });
             }
 
             if (admin && tier.id !== 'free') {
@@ -1603,7 +1642,13 @@
                                     <h4 class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeMemHtml(memTr(tier.nameKey, tier.name))}</h4>
                                 </div>
                                 <div class="mt-1 flex items-baseline gap-1.5 flex-wrap">
-                                    <span class="text-xl font-black text-slate-900 dark:text-white">${tier.priceNtd === 0 ? 'NT$ 0' : `NT$ ${displayPrice}`}</span>
+                                    ${discountInfo.hasDiscount ? `
+                                        <span class="text-xs font-bold text-slate-400 line-through">NT$ ${discountInfo.listPrice}</span>
+                                        <span class="text-xl font-black text-emerald-600 dark:text-emerald-400">NT$ ${displayPrice}</span>
+                                        <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-[10px] font-black">${escapeMemHtml(discountInfo.badgeText)}</span>
+                                    ` : `
+                                        <span class="text-xl font-black text-slate-900 dark:text-white">${tier.priceNtd === 0 ? 'NT$ 0' : `NT$ ${displayPrice}`}</span>
+                                    `}
                                     <span class="text-[11px] font-semibold text-slate-400">
                                         ${tier.priceNtd === 0
                                             ? memTr('memFreeForeverSuffix', '/ 核心功能永久免費')
@@ -1652,19 +1697,32 @@
         }).join('');
 
         const topupCardsHtml = COIN_TOPUP_PACKAGES.map((pack) => {
-            const effectivePriceNtd = getPlatformPriceNtd(pack.priceNtd, pack.sku, platform);
+            const rawPriceNtd = getPlatformPriceNtd(pack.priceNtd, pack.sku, platform);
+            const topupDiscount = (!admin && global.LZHReferral && typeof global.LZHReferral.computeDiscountedPrice === 'function')
+                ? global.LZHReferral.computeDiscountedPrice(rawPriceNtd, 'coins')
+                : { listPrice: rawPriceNtd, finalPrice: rawPriceNtd, hasDiscount: false, shortBadgeText: '' };
+            const effectivePriceNtd = topupDiscount.hasDiscount ? topupDiscount.finalPrice : rawPriceNtd;
             return `
                 <button type="button"
                     onclick="MembershipEngine.buyCoinTopupPackage('${pack.sku}')"
                     ${isPurchasing ? 'disabled' : ''}
-                    class="p-3 rounded-xl bg-white dark:bg-slate-800 border-2 ${pack.popular ? 'border-amber-400 dark:border-amber-500 shadow-xs' : 'border-slate-200 dark:border-slate-700'} hover:border-amber-500 text-left transition flex flex-col justify-between gap-2 min-h-[96px] cursor-pointer disabled:opacity-60">
+                    class="p-3 rounded-xl bg-white dark:bg-slate-800 border-2 ${topupDiscount.hasDiscount ? 'border-emerald-400 dark:border-emerald-500 shadow-xs' : (pack.popular ? 'border-amber-400 dark:border-amber-500 shadow-xs' : 'border-slate-200 dark:border-slate-700')} hover:border-amber-500 text-left transition flex flex-col justify-between gap-2 min-h-[96px] cursor-pointer disabled:opacity-60">
                     <div class="flex items-center justify-between gap-1">
                         <span class="text-lg">${pack.icon}</span>
-                        ${pack.popular ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black">${escapeMemHtml(memTr('memTopupPopular', '最推薦'))}</span>` : ''}
+                        ${topupDiscount.hasDiscount
+                            ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[9px] font-black">${escapeMemHtml(topupDiscount.shortBadgeText || '9 折')}</span>`
+                            : (pack.popular ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black">${escapeMemHtml(memTr('memTopupPopular', '最推薦'))}</span>` : '')}
                     </div>
                     <div>
                         <div class="text-xs font-black text-slate-900 dark:text-white">${pack.coins.toLocaleString()} 🪙</div>
-                        <div class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">NT$ ${effectivePriceNtd}</div>
+                        ${topupDiscount.hasDiscount ? `
+                            <div class="flex items-baseline gap-1 flex-wrap">
+                                <span class="text-[10px] font-bold text-slate-400 line-through">NT$ ${topupDiscount.listPrice}</span>
+                                <span class="text-[11px] font-black text-emerald-600 dark:text-emerald-400">NT$ ${effectivePriceNtd}</span>
+                            </div>
+                        ` : `
+                            <div class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">NT$ ${effectivePriceNtd}</div>
+                        `}
                     </div>
                 </button>
             `;
@@ -1772,6 +1830,11 @@
                     </div>
                 </div>
 
+                <!-- 🎁 網紅專屬優惠連結與首購 9 折狀態區塊 -->
+                ${!admin && global.LZHReferral && typeof global.LZHReferral.renderMembershipPromoBoxHtml === 'function'
+                    ? global.LZHReferral.renderMembershipPromoBoxHtml(platform)
+                    : ''}
+
                 <!-- 🪙 2:8 金幣儲值商店（依裝置平台切換 Android Play / Apple StoreKit / Web 金流） -->
                 <div class="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50/80 to-orange-50/60 dark:from-amber-950/30 dark:to-slate-900 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
@@ -1857,12 +1920,18 @@
                 ` : ''}
             </div>
         `;
+        if (global.LZHReferral && typeof global.LZHReferral.bindMembershipPromoBoxEvents === 'function') {
+            global.LZHReferral.bindMembershipPromoBoxEvents();
+        }
     }
 
     function openMembershipModal() {
         checkMembershipExpiration({ silent: true, sync: true });
         renderMembershipModalBody();
         refreshQuotaStatusFromServer();
+        if (global.LZHReferral && typeof global.LZHReferral.refreshMyReferral === 'function') {
+            global.LZHReferral.refreshMyReferral({ autoClaimPending: true }).catch(() => {});
+        }
         recoverPendingPlayPurchases({ silent: true });
         if (typeof global.openModal === 'function') {
             global.openModal('membershipModal');

@@ -32,7 +32,9 @@
 
     function getQgbLang() {
         const raw = String(
+            (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '') ||
             localStorage.getItem('lzhcard_native_lang') ||
+            localStorage.getItem('user_native_lang') ||
             localStorage.getItem('lzhcard_ui_lang') ||
             'zh-TW'
         ).toLowerCase();

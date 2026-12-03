@@ -22,6 +22,7 @@ import { registerDictionaryRoutes } from './routes/dictionary.js';
 import { registerV15Routes } from './routes/v15.js';
 import { registerTtsRoutes } from './routes/tts.js';
 import { registerTelemetryRoutes } from './routes/telemetry.js';
+import { registerReferralRoutes } from './routes/referrals.js';
 import { registerMultiplayerRoutes } from './routes/multiplayer.js';
 import { publishDueScheduledAnnouncements, registerSocialRoutes } from './routes/social.js';
 import { registerStoreRoutes } from './routes/store.js';
@@ -228,6 +229,11 @@ export async function buildApp(deps: BuildAppDeps) {
   await registerTtsRoutes(app);
   await registerTelemetryRoutes(app, {
     pool,
+    authMiddleware
+  });
+  await registerReferralRoutes(app, {
+    pool,
+    config,
     authMiddleware
   });
 

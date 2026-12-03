@@ -609,18 +609,21 @@ function initStudyPreferenceDefaults() {
  */
 function initLanguageSettings() {
     if (!localStorage.getItem('lzhcard_native_lang')) {
-        const navLang = (navigator.language || '').toLowerCase();
-        if (navLang.startsWith('zh')) {
-            localStorage.setItem('lzhcard_native_lang', 'zh-TW');
-        } else if (navLang.startsWith('ja')) {
-            localStorage.setItem('lzhcard_native_lang', 'ja');
-        } else {
-            localStorage.setItem('lzhcard_native_lang', 'en');
-        }
+        const detected = (typeof detectSystemUiLanguage === 'function')
+            ? detectSystemUiLanguage()
+            : 'en';
+        localStorage.setItem('lzhcard_native_lang', detected);
+        localStorage.setItem('user_native_lang', detected);
+        localStorage.setItem('lzhcard_ui_lang', detected);
+    } else {
+        const cur = localStorage.getItem('lzhcard_native_lang');
+        localStorage.setItem('user_native_lang', cur);
+        localStorage.setItem('lzhcard_ui_lang', cur);
     }
 
     if (!localStorage.getItem('lzhcard_target_lang')) {
-        localStorage.setItem('lzhcard_target_lang', 'en');
+        const curNative = localStorage.getItem('lzhcard_native_lang') || 'zh-TW';
+        localStorage.setItem('lzhcard_target_lang', curNative === 'en' ? 'zh-TW' : 'en');
     }
 
     initStudyPreferenceDefaults();
@@ -633,17 +636,24 @@ function initLanguageSettings() {
     if (typeof applyLanguageUI === 'function') {
         applyLanguageUI();
     }
+    if (typeof syncWelcomeLangPills === 'function') {
+        syncWelcomeLangPills();
+    }
 }
 
 /**
  * 🗣️ 切換母語設定
  */
 function handleNativeLangChange(lang) {
-    localStorage.setItem('lzhcard_native_lang', lang);
-    syncSettingsUI();
-
-    if (typeof applyLanguageUI === 'function') {
-        applyLanguageUI();
+    localStorage.setItem('lzhcard_lang_picked_v1', 'true');
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(lang);
+    } else {
+        localStorage.setItem('lzhcard_native_lang', lang);
+        localStorage.setItem('user_native_lang', lang);
+        localStorage.setItem('lzhcard_ui_lang', lang);
+        syncSettingsUI();
+        if (typeof applyLanguageUI === 'function') applyLanguageUI();
     }
 
     if (typeof showToast === 'function') showToast(t('toastNativeLangUpdated'), 'info');
@@ -950,10 +960,128 @@ function handleWelcomeGuestLogin() {
     // 2. 訪客登入採預設設定，直接檢查並開啟新手設定彈窗
     checkAndOpenOnboardingModal();
 
-    if (typeof showToast === 'function') showToast('已以訪客身份進入系統！', 'success');
+    if (typeof showToast === 'function') {
+        const curLang = (typeof getCurrentLanguage === 'function') ? getCurrentLanguage() : 'zh-TW';
+        const guestMsg = curLang === 'en'
+            ? 'Entered as Guest!'
+            : (curLang === 'ja' ? 'ゲストとしてログインしました！' : '已以訪客身份進入系統！');
+        showToast(guestMsg, 'success');
+    }
+}
+
+let _firstLaunchPickedLang = null;
+
+function syncFirstLaunchLangModalUI(langCode) {
+    const lang = langCode || (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'en');
+    _firstLaunchPickedLang = lang;
+
+    const detected = (typeof detectSystemUiLanguage === 'function') ? detectSystemUiLanguage() : 'en';
+    const titleEl = document.getElementById('firstLaunchLangTitle');
+    const badgeEl = document.getElementById('firstLaunchAutoBadge');
+    const continueLabel = document.getElementById('firstLaunchLangContinueLabel');
+
+    const titleMap = { 'zh-TW': '選擇介面語言', en: 'Choose Your Language', ja: '言語を選択してください' };
+    const continueMap = { 'zh-TW': '繼續前往登入', en: 'Continue', ja: '次へ進む' };
+    const detectedNameMap = { 'zh-TW': '繁體中文', en: 'English', ja: '日本語' };
+    const badgeMap = {
+        'zh-TW': `✨ 已自動偵測系統語言：${detectedNameMap[detected] || 'English'}`,
+        en: `✨ Auto-detected system language: ${detectedNameMap[detected] || 'English'}`,
+        ja: `✨ システム言語を自動検出：${detectedNameMap[detected] || 'English'}`
+    };
+
+    if (titleEl) titleEl.textContent = titleMap[lang] || titleMap.en;
+    if (continueLabel) continueLabel.textContent = continueMap[lang] || continueMap.en;
+    if (badgeEl) badgeEl.textContent = badgeMap[lang] || badgeMap.en;
+
+    document.querySelectorAll('[data-first-lang]').forEach((btn) => {
+        const code = btn.getAttribute('data-first-lang');
+        const active = code === lang;
+        btn.classList.toggle('border-[#007AFF]', active);
+        btn.classList.toggle('bg-[#007AFF]/10', active);
+        btn.classList.toggle('border-slate-200', !active);
+        btn.classList.toggle('dark:border-slate-700', !active);
+        const chk = btn.querySelector('[data-first-lang-check]');
+        if (chk) {
+            chk.className = active
+                ? 'w-5 h-5 rounded-full bg-[#007AFF] border-2 border-[#007AFF] flex items-center justify-center text-[10px] text-white font-black'
+                : 'w-5 h-5 rounded-full border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center text-[10px] text-white';
+            chk.textContent = active ? '✓' : '';
+        }
+    });
+}
+
+function openFirstLaunchLangModal() {
+    const initialLang = (typeof detectSystemUiLanguage === 'function')
+        ? detectSystemUiLanguage()
+        : (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'en');
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(initialLang);
+    }
+    syncFirstLaunchLangModalUI(initialLang);
+    const modal = document.getElementById('firstLaunchLangModal');
+    if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+}
+
+function closeFirstLaunchLangModal() {
+    const modal = document.getElementById('firstLaunchLangModal');
+    if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+}
+
+function selectFirstLaunchLang(lang) {
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(lang);
+    } else {
+        localStorage.setItem('lzhcard_native_lang', lang);
+        localStorage.setItem('user_native_lang', lang);
+        localStorage.setItem('lzhcard_ui_lang', lang);
+        if (typeof applyLanguageUI === 'function') applyLanguageUI();
+    }
+    syncFirstLaunchLangModalUI(lang);
+}
+
+function confirmFirstLaunchLang() {
+    const lang = _firstLaunchPickedLang || (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'en');
+    try {
+        localStorage.setItem('lzhcard_lang_picked_v1', 'true');
+        if (!localStorage.getItem('lzhcard_target_lang')) {
+            localStorage.setItem('lzhcard_target_lang', lang === 'en' ? 'zh-TW' : 'en');
+        }
+    } catch (e) {}
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(lang);
+    }
+    closeFirstLaunchLangModal();
+    openWelcomeModal({ skipLangPicker: true });
+}
+
+function syncWelcomeLangPills() {
+    const cur = (typeof getCurrentLanguage === 'function') ? getCurrentLanguage() : 'zh-TW';
+    document.querySelectorAll('[data-welcome-lang]').forEach((btn) => {
+        const active = btn.getAttribute('data-welcome-lang') === cur;
+        btn.className = active
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#007AFF] text-white shadow-2xs transition cursor-pointer'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white transition cursor-pointer';
+    });
+}
+
+function switchWelcomeModalLang(lang) {
+    try { localStorage.setItem('lzhcard_lang_picked_v1', 'true'); } catch (e) {}
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(lang);
+    } else {
+        handleNativeLangChange(lang);
+    }
+    syncWelcomeLangPills();
 }
 
 function closeWelcomeModal() {
+    closeFirstLaunchLangModal();
     const modal = document.getElementById('welcomeModal');
     if (modal) {
         modal.classList.add('hidden');
@@ -961,7 +1089,18 @@ function closeWelcomeModal() {
     }
 }
 
-function openWelcomeModal() {
+function openWelcomeModal(options = {}) {
+    const langPicked = localStorage.getItem('lzhcard_lang_picked_v1') === 'true';
+    const tosAccepted = localStorage.getItem('lzhcard_tos_accepted') === 'true';
+    const skipPicker = Boolean(options && options.skipLangPicker);
+
+    if (!langPicked && !tosAccepted && !skipPicker) {
+        openFirstLaunchLangModal();
+        return;
+    }
+
+    if (typeof applyLanguageUI === 'function') applyLanguageUI();
+    syncWelcomeLangPills();
     updatePlatformComplianceUI();
     toggleAuthButtons();
     const modal = document.getElementById('welcomeModal');
@@ -969,6 +1108,15 @@ function openWelcomeModal() {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
     }
+}
+
+if (typeof window !== 'undefined') {
+    window.openFirstLaunchLangModal = openFirstLaunchLangModal;
+    window.closeFirstLaunchLangModal = closeFirstLaunchLangModal;
+    window.selectFirstLaunchLang = selectFirstLaunchLang;
+    window.confirmFirstLaunchLang = confirmFirstLaunchLang;
+    window.syncWelcomeLangPills = syncWelcomeLangPills;
+    window.switchWelcomeModalLang = switchWelcomeModalLang;
 }
 
 function checkAuthAndTosState() {

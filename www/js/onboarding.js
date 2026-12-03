@@ -49,12 +49,14 @@ const TOUR_STEPS = [
  * 🗣️ 切換母語選單時，即時觸發全站與 Modal 文字翻譯
  */
 function handleObNativeChange(langCode) {
-    localStorage.setItem('lzhcard_native_lang', langCode);
-    if (typeof applyLanguageUI === 'function') {
-        applyLanguageUI();
-    }
-    if (typeof syncSettingsUI === 'function') {
-        syncSettingsUI();
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(langCode);
+    } else {
+        localStorage.setItem('lzhcard_native_lang', langCode);
+        localStorage.setItem('user_native_lang', langCode);
+        localStorage.setItem('lzhcard_ui_lang', langCode);
+        if (typeof applyLanguageUI === 'function') applyLanguageUI();
+        if (typeof syncSettingsUI === 'function') syncSettingsUI();
     }
 }
 
@@ -65,14 +67,16 @@ function confirmOnboardingLanguageStep() {
     const nativeLang = document.getElementById('obNativeLang')?.value || 'zh-TW';
     const targetLang = document.getElementById('obTargetLang')?.value || 'en';
 
-    localStorage.setItem('lzhcard_native_lang', nativeLang);
     localStorage.setItem('lzhcard_target_lang', targetLang);
-
-    if (typeof applyLanguageUI === 'function') {
-        applyLanguageUI();
-    }
-    if (typeof syncSettingsUI === 'function') {
-        syncSettingsUI();
+    localStorage.setItem('lzhcard_lang_picked_v1', 'true');
+    if (typeof setAppLanguage === 'function') {
+        setAppLanguage(nativeLang);
+    } else {
+        localStorage.setItem('lzhcard_native_lang', nativeLang);
+        localStorage.setItem('user_native_lang', nativeLang);
+        localStorage.setItem('lzhcard_ui_lang', nativeLang);
+        if (typeof applyLanguageUI === 'function') applyLanguageUI();
+        if (typeof syncSettingsUI === 'function') syncSettingsUI();
     }
 
     const step1 = document.getElementById('obStep1');

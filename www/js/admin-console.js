@@ -40,6 +40,12 @@
     let isLoadingAnnouncements = false;
     let adminTelemetrySummary = null;
     let isLoadingTelemetry = false;
+    let adminReferralsList = [];
+    let adminReferralsSummary = null;
+    let adminReferralsError = '';
+    let isLoadingReferrals = false;
+    let selectedReferralDetail = null;
+    let isLoadingReferralDetail = false;
     let seasonState = {
         seasonNumber: 1,
         lastResetAt: 0,
@@ -209,8 +215,9 @@
     }
 
     function switchAdminTab(tab) {
-        activeTab = ['players', 'analytics', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
+        activeTab = ['players', 'analytics', 'referrals', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
         selectedPlayer = null;
+        if (activeTab !== 'referrals') selectedReferralDetail = null;
         renderAdminTabs();
         if (activeTab === 'players') {
             if (allPlayersList.length === 0) {
@@ -221,6 +228,8 @@
             }
         } else if (activeTab === 'analytics') {
             fetchAdminTelemetry().then(renderAdminBody);
+        } else if (activeTab === 'referrals') {
+            fetchAdminReferrals().then(renderAdminBody);
         } else if (activeTab === 'appeals') {
             fetchAppealsList().then(renderAdminBody);
         } else if (activeTab === 'announcements') {
@@ -235,6 +244,7 @@
         const tabs = [
             { id: 'players', elId: 'adminTabPlayersBtn' },
             { id: 'analytics', elId: 'adminTabAnalyticsBtn' },
+            { id: 'referrals', elId: 'adminTabReferralsBtn' },
             { id: 'appeals', elId: 'adminTabAppealsBtn' },
             { id: 'season', elId: 'adminTabSeasonBtn' },
             { id: 'announcements', elId: 'adminTabAnnouncementsBtn' }
@@ -664,6 +674,12 @@
             return;
         }
 
+        if (activeTab === 'referrals') {
+            body.innerHTML = renderAdminReferralsHtml();
+            bindAdminReferralsEvents();
+            return;
+        }
+
         if (activeTab === 'appeals') {
             body.innerHTML = renderAppealsHtml();
             bindAppealsEvents();
@@ -678,6 +694,404 @@
 
         body.innerHTML = renderSeasonHtml();
         bindSeasonEvents();
+    }
+
+    async function fetchAdminReferrals() {
+        isLoadingReferrals = true;
+        adminReferralsError = '';
+        try {
+            const data = await adminApiFetch('/v1/admin/referrals');
+            adminReferralsList = Array.isArray(data.links) ? data.links : [];
+            adminReferralsSummary = data.summary || null;
+        } catch (err) {
+            adminReferralsError = err.message || '載入網紅優惠連結失敗（請確認後端已更新至 v15.5.0）';
+        } finally {
+            isLoadingReferrals = false;
+        }
+    }
+
+    async function fetchReferralDetail(linkId) {
+        if (!linkId) return;
+        isLoadingReferralDetail = true;
+        renderAdminBody();
+        try {
+            const data = await adminApiFetch(`/v1/admin/referrals/${encodeURIComponent(linkId)}/orders`);
+            selectedReferralDetail = data;
+        } catch (err) {
+            toast(err.message || '讀取歸因訂單明細失敗', 'error');
+        } finally {
+            isLoadingReferralDetail = false;
+            renderAdminBody();
+        }
+    }
+
+    function copyTextToClipboard(text, okMsg) {
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(text).then(() => toast(okMsg, 'success')).catch(() => {
+                    toast(text, 'info');
+                });
+                return;
+            }
+        } catch (_) {}
+        toast(okMsg, 'success');
+    }
+
+    function exportReferralsCsv() {
+        if (!adminReferralsList.length) {
+            toast('目前沒有可匯出的網紅連結資料', 'warning');
+            return;
+        }
+        const headers = [
+            '優惠代碼', '網紅名稱', '狀態', '專屬連結', '首購折扣(%)', '談判分潤(%)',
+            '點擊次數', '透過連結登入人數', '實際付費人數', '付費轉換率(%)',
+            '有效訂單數', '是否產生收益', '累計總營收(NT$)', '扣除商店抽成預估淨利(NT$)',
+            '預估應付分潤(NT$)', '備註'
+        ];
+        const csvEscape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = adminReferralsList.map((l) => [
+            l.code,
+            l.influencerName,
+            l.isActive ? '啟用中' : '已停用',
+            l.shareUrl,
+            l.discountPercent,
+            l.commissionRate,
+            l.clicks,
+            l.boundUsers,
+            l.payingUsers,
+            l.conversionRate,
+            l.orderCount,
+            l.hasGeneratedRevenue ? '是' : '否',
+            l.grossRevenueNtd,
+            l.netRevenueNtd,
+            l.estimatedCommissionNtd,
+            l.note || ''
+        ].map(csvEscape).join(','));
+
+        const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const d = new Date();
+        const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        a.href = url;
+        a.download = `LZHCard_網紅收益談判報表_${ymd}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast('✅ 已匯出網紅收益談判報表 CSV', 'success');
+    }
+
+    function renderAdminReferralsHtml() {
+        const s = adminReferralsSummary || {
+            activeLinks: 0,
+            totalLinks: 0,
+            totalClicks: 0,
+            totalBoundUsers: 0,
+            totalPayingUsers: 0,
+            totalOrders: 0,
+            totalGrossRevenueNtd: 0,
+            totalNetRevenueNtd: 0,
+            totalEstimatedCommissionNtd: 0
+        };
+
+        const kpiCards = `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-bold text-slate-400">啟用連結 / 點擊</div>
+                    <div class="text-sm font-black text-slate-900 dark:text-white mt-0.5">${s.activeLinks} 條 · ${Number(s.totalClicks || 0).toLocaleString()} 次</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700">
+                    <div class="text-[10px] font-bold text-slate-400">導流登入 / 付費人數</div>
+                    <div class="text-sm font-black text-indigo-600 dark:text-indigo-400 mt-0.5">${Number(s.totalBoundUsers || 0)} 人 → ${Number(s.totalPayingUsers || 0)} 付費</div>
+                </div>
+                <div class="p-3 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
+                    <div class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">總帶來營收 / 預估淨利</div>
+                    <div class="text-sm font-black text-emerald-700 dark:text-emerald-300 mt-0.5">NT$ ${Number(s.totalGrossRevenueNtd || 0).toLocaleString()} <span class="text-[10px] font-bold opacity-80">(淨 ${Number(s.totalNetRevenueNtd || 0).toLocaleString()})</span></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                    <div class="text-[10px] font-bold text-amber-700 dark:text-amber-300">累計預估網紅分潤</div>
+                    <div class="text-sm font-black text-amber-700 dark:text-amber-300 mt-0.5">NT$ ${Number(s.totalEstimatedCommissionNtd || 0).toLocaleString()}</div>
+                </div>
+            </div>
+        `;
+
+        if (selectedReferralDetail) {
+            const dLink = selectedReferralDetail.link || {};
+            const dUsers = Array.isArray(selectedReferralDetail.users) ? selectedReferralDetail.users : [];
+            const dOrders = Array.isArray(selectedReferralDetail.orders) ? selectedReferralDetail.orders : [];
+            const validOrders = dOrders.filter((o) => !o.isRefunded);
+            const sumGross = validOrders.reduce((acc, o) => acc + (o.grossAmountNtd || 0), 0);
+            const sumNet = validOrders.reduce((acc, o) => acc + (o.netRevenueNtd || 0), 0);
+            const sumComm = validOrders.reduce((acc, o) => acc + (o.estimatedCommissionNtd || 0), 0);
+
+            return `
+                <div class="space-y-3.5 text-xs">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <button type="button" id="adminRefBackBtn" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-extrabold cursor-pointer">
+                            ← 返回所有網紅連結
+                        </button>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono px-2.5 py-1 rounded-lg bg-brand-50 dark:bg-brand-950/50 text-brand-700 dark:text-brand-300 font-black">${escapeHtml(dLink.code)}</span>
+                            <span class="font-black text-slate-900 dark:text-white">${escapeHtml(dLink.influencerName || '')}</span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div><div class="text-[10px] text-slate-500">登入綁定人數</div><div class="font-black text-sm">${dUsers.length} 人</div></div>
+                        <div><div class="text-[10px] text-slate-500">有效付費訂單</div><div class="font-black text-sm">${validOrders.length} 筆</div></div>
+                        <div><div class="text-[10px] text-slate-500">總營收 / 淨利</div><div class="font-black text-sm text-emerald-700 dark:text-emerald-300">NT$ ${sumGross.toLocaleString()} / ${sumNet.toLocaleString()}</div></div>
+                        <div><div class="text-[10px] text-slate-500">談判預估分潤 (${dLink.commissionRate || 0}%)</div><div class="font-black text-sm text-amber-700 dark:text-amber-300">NT$ ${sumComm.toLocaleString()}</div></div>
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div class="font-black text-slate-800 dark:text-slate-100">💳 歸因付費訂單明細（${dOrders.length} 筆）</div>
+                        ${dOrders.length === 0 ? `<div class="text-slate-400 py-3 text-center">此連結目前尚無付費訂單紀錄</div>` : `
+                            <div class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                                ${dOrders.map((o) => `
+                                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border ${o.isRefunded ? 'border-rose-300 dark:border-rose-800 opacity-65' : 'border-slate-200/80 dark:border-slate-700'} flex items-center justify-between gap-2 flex-wrap">
+                                        <div class="min-w-0">
+                                            <div class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                                                <span>${escapeHtml(o.buyerNickname || o.buyerEmail || '玩家')}</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px] font-mono">${escapeHtml(o.platform)}</span>
+                                                ${o.isFirstDiscountApplied ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300 text-[10px] font-bold">首購 9 折</span>' : '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 text-[10px] font-bold">續購歸因</span>'}
+                                                ${o.isRefunded ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold">已退款扣回</span>' : ''}
+                                            </div>
+                                            <div class="text-[10.5px] text-slate-500 mt-0.5 font-mono">
+                                                ${escapeHtml(o.productId)} · ${formatDateTime(o.createdAt)}${o.bonusNote ? ` · ${escapeHtml(o.bonusNote)}` : ''}
+                                            </div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <div class="font-black text-emerald-600 dark:text-emerald-400">實收 NT$ ${o.grossAmountNtd}</div>
+                                            <div class="text-[10px] text-slate-400">淨利 NT$ ${o.netRevenueNtd} · 分潤 NT$ ${o.estimatedCommissionNtd}</div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div class="font-black text-slate-800 dark:text-slate-100">👥 透過此連結登入之玩家（${dUsers.length} 人）</div>
+                        ${dUsers.length === 0 ? `<div class="text-slate-400 py-3 text-center">尚未有玩家透過此連結綁定登入</div>` : `
+                            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                                ${dUsers.map((u) => `
+                                    <div class="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap">
+                                        <div class="min-w-0">
+                                            <span class="font-extrabold text-slate-800 dark:text-slate-100">${escapeHtml(u.nickname)}</span>
+                                            <span class="ml-1.5 text-[10.5px] text-slate-400 font-mono">${escapeHtml(u.email || u.uid)}</span>
+                                            <div class="text-[10px] text-slate-400">綁定時間：${formatDateTime(u.boundAt)} · 來源：${escapeHtml(u.platform)}</div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${u.totalGrossNtd > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300'}">
+                                                ${u.totalGrossNtd > 0 ? `已消費 NT$ ${u.totalGrossNtd} (${u.orderCount} 筆)` : '尚未付費'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        const createForm = `
+            <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div class="font-black text-slate-900 dark:text-white">✨ 建立自訂網紅專屬優惠連結（會員 & 儲值首次 9 折）</div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" id="adminRefRefreshBtn" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-700 text-[11px] font-bold cursor-pointer">🔄 重新整理</button>
+                        <button type="button" id="adminRefExportCsvBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer">📥 匯出談判 CSV</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="adminRefCodeInput" maxlength="40" placeholder="自訂連結代碼（例：KOL_MINA）" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                    <input type="text" id="adminRefNameInput" maxlength="120" placeholder="網紅／合作方名稱（例：米娜學英文）" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold outline-none focus:ring-2 focus:ring-brand-500">
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] font-bold text-slate-500 shrink-0">首購折扣 %</label>
+                        <input type="number" id="adminRefDiscountInput" min="1" max="50" value="10" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-center">
+                        <label class="text-[11px] font-bold text-slate-500 shrink-0 ml-1">分潤比例 %</label>
+                        <input type="number" id="adminRefCommissionInput" min="0" max="100" step="0.5" value="15" class="w-20 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-center">
+                    </div>
+                    <input type="text" id="adminRefNoteInput" maxlength="300" placeholder="合作備註（檔期／影片連結／談判條件）" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <div id="adminRefPreviewUrl" class="text-[10.5px] font-mono text-slate-400 truncate">預覽連結：https://flashcards-5f514.web.app/?ref=你的自訂代碼</div>
+                    <button type="button" id="adminRefCreateBtn" class="min-h-[38px] px-4 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold cursor-pointer shrink-0">
+                        ＋ 立即建立網紅連結
+                    </button>
+                </div>
+            </div>
+        `;
+
+        if (isLoadingReferrals && adminReferralsList.length === 0) {
+            return `<div class="space-y-3 text-xs">${kpiCards}${createForm}<div class="py-8 text-center text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>正在讀取網紅優惠與收益報表...</div></div>`;
+        }
+        if (adminReferralsError && adminReferralsList.length === 0) {
+            return `<div class="space-y-3 text-xs">${kpiCards}${createForm}<div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-300 font-bold">⚠️ ${escapeHtml(adminReferralsError)}</div></div>`;
+        }
+
+        const listHtml = adminReferralsList.length === 0
+            ? `<div class="py-8 text-center text-slate-400">尚未建立任何網紅優惠連結，請從上方表單建立第一組自訂連結！</div>`
+            : `<div class="space-y-2.5">${adminReferralsList.map((l) => {
+                const stagingUrl = `https://flashcards-5f514--staging-wbsphgxf.web.app/?ref=${encodeURIComponent(l.code)}`;
+                return `
+                    <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900/70 border ${l.hasGeneratedRevenue ? 'border-emerald-300 dark:border-emerald-700' : 'border-slate-200 dark:border-slate-700'} space-y-2.5">
+                        <div class="flex items-start justify-between gap-2 flex-wrap">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-black text-sm text-slate-900 dark:text-white">${escapeHtml(l.influencerName)}</span>
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 font-mono text-[10.5px] font-black text-brand-600 dark:text-brand-400">?ref=${escapeHtml(l.code)}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${l.isActive ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">${l.isActive ? '啟用中' : '已停用'}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${l.hasGeneratedRevenue ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}">
+                                        ${l.hasGeneratedRevenue ? `💰 已產生收益 NT$ ${l.grossRevenueNtd.toLocaleString()}` : '尚未產生收益'}
+                                    </span>
+                                </div>
+                                ${l.note ? `<div class="text-[10.5px] text-slate-500 mt-0.5">📝 ${escapeHtml(l.note)}</div>` : ''}
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-[11px] font-extrabold text-amber-600 dark:text-amber-400">預估分潤 NT$ ${l.estimatedCommissionNtd.toLocaleString()}</div>
+                                <div class="text-[10px] text-slate-400">首購 -${l.discountPercent}% · 分潤 ${l.commissionRate}%</div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center">
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">點擊</div><div class="font-black">${l.clicks}</div></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">登入綁定</div><div class="font-black text-indigo-600 dark:text-indigo-400">${l.boundUsers}</div></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">付費人數</div><div class="font-black text-emerald-600 dark:text-emerald-400">${l.payingUsers}</div></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">轉換率</div><div class="font-black">${l.conversionRate}%</div></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">總營收</div><div class="font-black text-emerald-600 dark:text-emerald-400">$${l.grossRevenueNtd}</div></div>
+                            <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800/70"><div class="text-[9.5px] text-slate-400">預估淨利</div><div class="font-black">$${l.netRevenueNtd}</div></div>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            <button type="button" data-ref-copy="${escapeHtml(l.shareUrl)}" class="px-2.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-extrabold cursor-pointer">📋 複製正式連結</button>
+                            <button type="button" data-ref-copy="${escapeHtml(stagingUrl)}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold cursor-pointer">🧪 複製測試連結</button>
+                            <button type="button" data-ref-detail="${escapeHtml(l.id)}" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-[11px] font-extrabold cursor-pointer">📊 玩家與訂單明細 (${l.orderCount})</button>
+                            <button type="button" data-ref-comm="${escapeHtml(l.id)}" data-ref-comm-cur="${l.commissionRate}" class="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-bold cursor-pointer">⚙️ 改分潤</button>
+                            <button type="button" data-ref-toggle="${escapeHtml(l.id)}" data-ref-active="${l.isActive ? '1' : '0'}" class="ml-auto px-2.5 py-1.5 rounded-xl ${l.isActive ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300' : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'} text-[11px] font-bold cursor-pointer">${l.isActive ? '⏸ 停用' : '▶ 重新啟用'}</button>
+                        </div>
+                    </div>
+                `;
+            }).join('')}</div>`;
+
+        return `<div class="space-y-3.5 text-xs">${kpiCards}${createForm}${listHtml}</div>`;
+    }
+
+    function bindAdminReferralsEvents() {
+        const backBtn = document.getElementById('adminRefBackBtn');
+        if (backBtn) {
+            backBtn.onclick = () => {
+                selectedReferralDetail = null;
+                renderAdminBody();
+            };
+            return;
+        }
+
+        const codeInput = document.getElementById('adminRefCodeInput');
+        const previewEl = document.getElementById('adminRefPreviewUrl');
+        if (codeInput && previewEl) {
+            codeInput.oninput = () => {
+                const v = String(codeInput.value || '').trim() || '你的自訂代碼';
+                previewEl.textContent = `預覽連結：https://flashcards-5f514.web.app/?ref=${v}`;
+            };
+        }
+
+        const refreshBtn = document.getElementById('adminRefRefreshBtn');
+        if (refreshBtn) refreshBtn.onclick = () => fetchAdminReferrals().then(renderAdminBody);
+
+        const exportBtn = document.getElementById('adminRefExportCsvBtn');
+        if (exportBtn) exportBtn.onclick = exportReferralsCsv;
+
+        const createBtn = document.getElementById('adminRefCreateBtn');
+        if (createBtn) {
+            createBtn.onclick = async () => {
+                const code = String(document.getElementById('adminRefCodeInput')?.value || '').trim();
+                const influencerName = String(document.getElementById('adminRefNameInput')?.value || '').trim();
+                const discountPercent = Math.max(1, Math.min(50, Math.round(Number(document.getElementById('adminRefDiscountInput')?.value) || 10)));
+                const commissionRate = Math.max(0, Math.min(100, Number(document.getElementById('adminRefCommissionInput')?.value) || 15));
+                const note = String(document.getElementById('adminRefNoteInput')?.value || '').trim();
+                if (!code || !influencerName) {
+                    toast('請填寫自訂優惠代碼與網紅名稱', 'warning');
+                    return;
+                }
+                createBtn.disabled = true;
+                try {
+                    const res = await adminApiFetch('/v1/admin/referrals', {
+                        method: 'POST',
+                        body: { code, influencerName, discountPercent, commissionRate, note, isActive: true }
+                    });
+                    toast(`✅ 已建立「${influencerName}」專屬優惠連結（?ref=${res.code || code}）`, 'success');
+                    await fetchAdminReferrals();
+                    renderAdminBody();
+                } catch (err) {
+                    toast(err.message || '建立網紅連結失敗', 'error');
+                } finally {
+                    createBtn.disabled = false;
+                }
+            };
+        }
+
+        document.querySelectorAll('[data-ref-copy]').forEach((btn) => {
+            btn.onclick = () => copyTextToClipboard(btn.getAttribute('data-ref-copy') || '', '📋 已複製專屬優惠連結！');
+        });
+
+        document.querySelectorAll('[data-ref-detail]').forEach((btn) => {
+            btn.onclick = () => fetchReferralDetail(btn.getAttribute('data-ref-detail'));
+        });
+
+        document.querySelectorAll('[data-ref-toggle]').forEach((btn) => {
+            btn.onclick = async () => {
+                const id = btn.getAttribute('data-ref-toggle');
+                const currentlyActive = btn.getAttribute('data-ref-active') === '1';
+                btn.disabled = true;
+                try {
+                    await adminApiFetch(`/v1/admin/referrals/${encodeURIComponent(id)}`, {
+                        method: 'PATCH',
+                        body: { isActive: !currentlyActive }
+                    });
+                    toast(currentlyActive ? '已停用此網紅連結（歷史營收仍完整保留）' : '已重新啟用此網紅連結', 'success');
+                    await fetchAdminReferrals();
+                    renderAdminBody();
+                } catch (err) {
+                    toast(err.message || '切換狀態失敗', 'error');
+                } finally {
+                    btn.disabled = false;
+                }
+            };
+        });
+
+        document.querySelectorAll('[data-ref-comm]').forEach((btn) => {
+            btn.onclick = async () => {
+                const id = btn.getAttribute('data-ref-comm');
+                const cur = btn.getAttribute('data-ref-comm-cur') || '15';
+                const valStr = typeof global.prompt === 'function'
+                    ? global.prompt('請輸入新的談判分潤比例（0 ~ 100，例如 20 代表 20%）：', cur)
+                    : null;
+                if (valStr === null) return;
+                const nextRate = Number(valStr);
+                if (!Number.isFinite(nextRate) || nextRate < 0 || nextRate > 100) {
+                    toast('請輸入 0 ~ 100 之間的有效百分比數字', 'warning');
+                    return;
+                }
+                btn.disabled = true;
+                try {
+                    await adminApiFetch(`/v1/admin/referrals/${encodeURIComponent(id)}`, {
+                        method: 'PATCH',
+                        body: { commissionRate: nextRate }
+                    });
+                    toast(`已更新分潤比例為 ${nextRate}%`, 'success');
+                    await fetchAdminReferrals();
+                    renderAdminBody();
+                } catch (err) {
+                    toast(err.message || '更新分潤失敗', 'error');
+                } finally {
+                    btn.disabled = false;
+                }
+            };
+        });
     }
 
     async function fetchAdminTelemetry() {

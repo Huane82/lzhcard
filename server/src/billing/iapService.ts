@@ -12,6 +12,8 @@ const APPLE_VERIFY_RECEIPT_SANDBOX = 'https://sandbox.itunes.apple.com/verifyRec
 
 export type CoinSkuItem = {
   sku: string;
+  baseSku?: string;
+  isPromo90?: boolean;
   kind: 'coins';
   priceNtd: number;
   coins: number;
@@ -21,6 +23,8 @@ export type CoinSkuItem = {
 
 export type MembershipSkuItem = {
   sku: string;
+  baseSku?: string;
+  isPromo90?: boolean;
   kind: 'membership';
   tier: Exclude<MembershipTier, 'free'>;
   cycle: 'monthly';
@@ -35,7 +39,7 @@ export type MembershipSkuItem = {
 
 export type BillingSkuItem = CoinSkuItem | MembershipSkuItem;
 
-export const BILLING_SKU_CATALOG: Record<string, BillingSkuItem> = {
+const BASE_BILLING_SKU_CATALOG: Record<string, BillingSkuItem> = {
   lzhcard_coins_120: {
     sku: 'lzhcard_coins_120',
     kind: 'coins',
@@ -122,6 +126,24 @@ export const BILLING_SKU_CATALOG: Record<string, BillingSkuItem> = {
   }
 };
 
+// v15.5.0：自動為所有 8 組商品生成對應之「網紅首購 9 折專屬促銷 SKU (*_promo90)」
+export const BILLING_SKU_CATALOG: Record<string, BillingSkuItem> = Object.values(BASE_BILLING_SKU_CATALOG).reduce(
+  (acc, item) => {
+    acc[item.sku] = item;
+    const promoSku = `${item.sku}_promo90`;
+    acc[promoSku] = {
+      ...item,
+      sku: promoSku,
+      baseSku: item.sku,
+      isPromo90: true,
+      priceNtd: Math.max(1, Math.round(item.priceNtd * 0.9)),
+      title: `${item.title}（網紅首購 9 折）`
+    };
+    return acc;
+  },
+  {} as Record<string, BillingSkuItem>
+);
+
 export const IOS_PRICE_NTD_BY_SKU: Record<string, number> = {
   lzhcard_coins_120: 33,
   lzhcard_coins_360: 99,
@@ -130,7 +152,15 @@ export const IOS_PRICE_NTD_BY_SKU: Record<string, number> = {
   lzhcard_mem_starter_30d: 43,
   lzhcard_mem_plus_30d: 109,
   lzhcard_mem_pro_30d: 219,
-  lzhcard_mem_teacher_30d: 539
+  lzhcard_mem_teacher_30d: 539,
+  lzhcard_coins_120_promo90: 30,
+  lzhcard_coins_360_promo90: 89,
+  lzhcard_coins_720_promo90: 178,
+  lzhcard_coins_1200_promo90: 297,
+  lzhcard_mem_starter_30d_promo90: 39,
+  lzhcard_mem_plus_30d_promo90: 98,
+  lzhcard_mem_pro_30d_promo90: 197,
+  lzhcard_mem_teacher_30d_promo90: 485
 };
 
 export function getSkuPriceNtd(skuId: string, platform = 'android'): number {
@@ -177,6 +207,8 @@ export async function grantVerifiedPurchasePg(
     environment?: string;
     purchaseDateMs?: number;
     skipActiveTierCheck?: boolean;
+    paidAmountNtdOverride?: number;
+    referralDiscountApplied?: boolean;
     rawPayload?: Record<string, unknown>;
   }
 ) {
@@ -195,7 +227,12 @@ export async function grantVerifiedPurchasePg(
     ? String(params.externalOrderId).replace(/[^a-zA-Z0-9_.-]/g, '_').slice(0, 120)
     : safeTxDocId;
   const nowMs = Date.now();
-  const effectivePriceNtd = getSkuPriceNtd(params.productId, params.platform);
+  const baseSkuId = skuMeta.baseSku || skuMeta.sku;
+  const listPriceNtd = getSkuPriceNtd(baseSkuId, params.platform);
+  const effectivePriceNtd =
+    typeof params.paidAmountNtdOverride === 'number' && params.paidAmountNtdOverride > 0
+      ? Math.round(params.paidAmountNtdOverride)
+      : getSkuPriceNtd(params.productId, params.platform);
 
   const client = await pool.connect();
   try {
@@ -333,6 +370,59 @@ export async function grantVerifiedPurchasePg(
       }
     }
 
+    // v15.5.0：檢查網紅歸因與首購 9 折資格（Web 直接折價；iOS/Android 若走原價 SKU 則自動發放等值 +11% 金幣／+3 天會員）
+    let attrRow: {
+      link_id: string;
+      code_snapshot: string;
+      discount_percent: number;
+      commission_rate: string;
+      first_membership_discount_used_at: Date | null;
+      first_topup_discount_used_at: Date | null;
+    } | null = null;
+    try {
+      await client.query('SAVEPOINT sp_ref_check');
+      const aRes = await client.query<{
+        link_id: string;
+        code_snapshot: string;
+        discount_percent: number;
+        commission_rate: string;
+        first_membership_discount_used_at: Date | null;
+        first_topup_discount_used_at: Date | null;
+      }>(
+        `SELECT a.link_id, a.code_snapshot, l.discount_percent, l.commission_rate,
+                a.first_membership_discount_used_at, a.first_topup_discount_used_at
+         FROM influencer_attributions a
+         JOIN influencer_links l ON l.id = a.link_id
+         WHERE a.user_id = $1
+         FOR UPDATE OF a`,
+        [params.userId]
+      );
+      attrRow = aRes.rows[0] || null;
+      await client.query('RELEASE SAVEPOINT sp_ref_check');
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT sp_ref_check').catch(() => {});
+      attrRow = null;
+    }
+
+    const firstDiscountEligible = Boolean(
+      attrRow &&
+        ((skuMeta.kind === 'membership' && !attrRow.first_membership_discount_used_at) ||
+          (skuMeta.kind === 'coins' && !attrRow.first_topup_discount_used_at))
+    );
+    const isDirectPriceDiscount = Boolean(skuMeta.isPromo90 || params.referralDiscountApplied || effectivePriceNtd < listPriceNtd);
+    const applyEquivalentBonus = Boolean(
+      firstDiscountEligible && !isDirectPriceDiscount && (params.platform === 'ios' || params.platform === 'android')
+    );
+    const firstDiscountConsumed = Boolean(firstDiscountEligible && (isDirectPriceDiscount || applyEquivalentBonus));
+
+    const bonusCoins = skuMeta.kind === 'coins' && applyEquivalentBonus ? Math.max(1, Math.ceil(skuMeta.coins / 9)) : 0;
+    const totalCoinsToGrant = skuMeta.kind === 'coins' ? skuMeta.coins + bonusCoins : 0;
+    const bonusDays = skuMeta.kind === 'membership' && applyEquivalentBonus ? 3 : 0;
+    const totalMembershipDays = skuMeta.kind === 'membership' ? skuMeta.days + bonusDays : 0;
+    const bonusEquivalentNote = applyEquivalentBonus
+      ? (skuMeta.kind === 'coins' ? `首購9折等值加贈 +${bonusCoins} 金幣` : `首購9折等值加贈 +${bonusDays} 天會員`)
+      : '';
+
     await client.query(
       `INSERT INTO iap_transactions (
          user_id, firebase_uid_snapshot, platform, tx_doc_id,
@@ -357,10 +447,17 @@ export async function grantVerifiedPurchasePg(
         params.productId,
         skuMeta.kind,
         effectivePriceNtd,
-        skuMeta.kind === 'coins' ? skuMeta.coins : 0,
+        totalCoinsToGrant,
         skuMeta.kind === 'membership' ? skuMeta.tier : '',
         params.environment || 'Production',
-        JSON.stringify(sanitizeJsonValue(params.rawPayload || {}) || {})
+        JSON.stringify(
+          sanitizeJsonValue({
+            ...(params.rawPayload || {}),
+            referralCode: attrRow?.code_snapshot || '',
+            firstDiscountConsumed,
+            bonusEquivalentNote
+          }) || {}
+        )
       ]
     );
 
@@ -380,16 +477,22 @@ export async function grantVerifiedPurchasePg(
     if (skuMeta.kind === 'coins') {
       const ledgerRes = await applyCoinDeltaTx(client, {
         userId: params.userId,
-        delta: skuMeta.coins,
+        delta: totalCoinsToGrant,
         reason: 'iap_grant',
         refType: 'iap_transaction',
         refId: safeTxDocId,
         idempotencyKey: `iap:grant:${safeTxDocId}`,
-        metadata: { productId: params.productId, platform: params.platform, priceNtd: effectivePriceNtd }
+        metadata: {
+          productId: params.productId,
+          platform: params.platform,
+          priceNtd: effectivePriceNtd,
+          bonusCoins,
+          referralCode: attrRow?.code_snapshot || ''
+        }
       });
       nextCoins = ledgerRes.balanceAfter;
     } else {
-      const durationMs = skuMeta.days * DAY_MS;
+      const durationMs = totalMembershipDays * DAY_MS;
       const baseStart =
         params.purchaseDateMs && params.purchaseDateMs > 0 ? params.purchaseDateMs : nowMs;
       const newExpiresAt = Math.max(nowMs + 60_000, baseStart + durationMs);
@@ -479,6 +582,73 @@ export async function grantVerifiedPurchasePg(
       };
     }
 
+    // v15.5.0：寫入網紅收益歸因事件（含首購與後續所有複購）並標記首購 9 折已核銷
+    if (attrRow && effectivePriceNtd > 0) {
+      try {
+        await client.query('SAVEPOINT sp_ref_rev');
+        const storeFeeRate = params.platform === 'web' ? 0.03 : 0.15;
+        const discountNtd = Math.max(0, listPriceNtd - effectivePriceNtd);
+        const netRevenueNtd = Math.max(0, Math.round(effectivePriceNtd * (1 - storeFeeRate)));
+        const commRate = Math.max(0, Math.min(100, Number(attrRow.commission_rate) || 0));
+        const estCommNtd = Math.max(0, Math.round((netRevenueNtd * commRate) / 100));
+
+        await client.query(
+          `INSERT INTO influencer_revenue_events (
+             link_id, code_snapshot, user_id, tx_doc_id, platform, product_id, kind,
+             list_price_ntd, gross_amount_ntd, discount_ntd, store_fee_rate, net_revenue_ntd,
+             commission_rate_snapshot, estimated_commission_ntd,
+             is_first_discount_applied, bonus_equivalent_note
+           ) VALUES (
+             $1, $2, $3, $4, $5, $6, $7,
+             $8, $9, $10, $11, $12,
+             $13, $14, $15, $16
+           )
+           ON CONFLICT (tx_doc_id) DO NOTHING`,
+          [
+            attrRow.link_id,
+            attrRow.code_snapshot,
+            params.userId,
+            safeTxDocId,
+            params.platform,
+            params.productId,
+            skuMeta.kind,
+            listPriceNtd,
+            effectivePriceNtd,
+            discountNtd,
+            storeFeeRate,
+            netRevenueNtd,
+            commRate,
+            estCommNtd,
+            firstDiscountConsumed,
+            bonusEquivalentNote
+          ]
+        );
+
+        if (firstDiscountConsumed) {
+          if (skuMeta.kind === 'membership') {
+            await client.query(
+              `UPDATE influencer_attributions
+               SET first_membership_discount_used_at = COALESCE(first_membership_discount_used_at, now()),
+                   first_membership_tx_id = COALESCE(first_membership_tx_id, $2)
+               WHERE user_id = $1`,
+              [params.userId, safeTxDocId]
+            );
+          } else {
+            await client.query(
+              `UPDATE influencer_attributions
+               SET first_topup_discount_used_at = COALESCE(first_topup_discount_used_at, now()),
+                   first_topup_tx_id = COALESCE(first_topup_tx_id, $2)
+               WHERE user_id = $1`,
+              [params.userId, safeTxDocId]
+            );
+          }
+        }
+        await client.query('RELEASE SAVEPOINT sp_ref_rev');
+      } catch {
+        await client.query('ROLLBACK TO SAVEPOINT sp_ref_rev').catch(() => {});
+      }
+    }
+
     const histRes = await client.query(
       `SELECT tier, price_ntd, billing_cycle, started_at, expires_at, source, order_id
        FROM membership_history WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20`,
@@ -507,10 +677,11 @@ export async function grantVerifiedPurchasePg(
         orderId: h.order_id
       })),
       cosmetics: nextCosmetics,
+      referralBonusNote: bonusEquivalentNote,
       message:
         skuMeta.kind === 'coins'
-          ? `🎉 儲值成功！已發放 ${skuMeta.coins} 金幣`
-          : `🎉 購買驗證成功！已開通「${skuMeta.title}」`
+          ? `🎉 儲值成功！已發放 ${totalCoinsToGrant} 金幣${bonusCoins > 0 ? `（含首購優惠加贈 +${bonusCoins}）` : ''}`
+          : `🎉 購買驗證成功！已開通「${skuMeta.title}」${bonusDays > 0 ? `（含首購優惠加贈 +${bonusDays} 天）` : ''}`
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
@@ -608,6 +779,20 @@ export async function processRefundClawbackPg(
         );
         membershipRevoked = (upd.rowCount || 0) > 0;
       }
+    }
+
+    // 同步標記網紅歸因收益為已退款，避免計算分潤時灌水
+    try {
+      await client.query('SAVEPOINT sp_ref_refund');
+      await client.query(
+        `UPDATE influencer_revenue_events
+         SET is_refunded = TRUE, refunded_at = now()
+         WHERE tx_doc_id = $1`,
+        [tx.tx_doc_id]
+      );
+      await client.query('RELEASE SAVEPOINT sp_ref_refund');
+    } catch {
+      await client.query('ROLLBACK TO SAVEPOINT sp_ref_refund').catch(() => {});
     }
 
     await client.query('COMMIT');

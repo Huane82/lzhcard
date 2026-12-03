@@ -66,13 +66,31 @@
     return detectEnvironment() === 'staging' ? STAGING_API_BASE : PROD_API_BASE;
   }
 
-  function mountStagingBannerIfNeeded() {
-    if (detectEnvironment() !== 'staging' || typeof document === 'undefined' || !document.body) return;
-    if (document.getElementById('lzhStagingBanner')) return;
-    const bar = document.createElement('div');
-    bar.id = 'lzhStagingBanner';
-    bar.innerHTML = '🧪 目前位於 <strong>測試服（Staging）</strong>・資料與正式服完全隔離 <button type="button" id="lzhSwitchToProdBtn" style="margin-left:8px;text-decoration:underline;cursor:pointer;background:none;border:none;color:inherit;font-weight:800;">切回正式服</button>';
-    document.body.insertBefore(bar, document.body.firstChild);
+  function getBannerLang() {
+    try {
+      const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+        || localStorage.getItem('lzhcard_native_lang')
+        || localStorage.getItem('user_native_lang')
+        || localStorage.getItem('lzhcard_ui_lang')
+        || (typeof navigator !== 'undefined' ? navigator.language : '')
+        || 'zh-TW';
+      const low = String(raw || '').toLowerCase();
+      if (low.startsWith('ja')) return 'ja';
+      if (low.startsWith('en') || !low.startsWith('zh')) return 'en';
+    } catch (_) {}
+    return 'zh-TW';
+  }
+
+  function renderStagingBannerContent(bar) {
+    if (!bar) return;
+    const lang = getBannerLang();
+    if (lang === 'en') {
+      bar.innerHTML = '🧪 <strong>Staging Preview</strong> · Isolated from production data <button type="button" id="lzhSwitchToProdBtn" style="margin-left:8px;text-decoration:underline;cursor:pointer;background:none;border:none;color:inherit;font-weight:800;">Switch to Production</button>';
+    } else if (lang === 'ja') {
+      bar.innerHTML = '🧪 <strong>テスト環境（Staging）</strong>・本番データと完全分離 <button type="button" id="lzhSwitchToProdBtn" style="margin-left:8px;text-decoration:underline;cursor:pointer;background:none;border:none;color:inherit;font-weight:800;">本番環境へ戻る</button>';
+    } else {
+      bar.innerHTML = '🧪 目前位於 <strong>測試服（Staging）</strong>・資料與正式服完全隔離 <button type="button" id="lzhSwitchToProdBtn" style="margin-left:8px;text-decoration:underline;cursor:pointer;background:none;border:none;color:inherit;font-weight:800;">切回正式服</button>';
+    }
     const btn = document.getElementById('lzhSwitchToProdBtn');
     if (btn) {
       btn.onclick = () => {
@@ -83,9 +101,23 @@
       };
     }
   }
+
+  function mountStagingBannerIfNeeded() {
+    if (detectEnvironment() !== 'staging' || typeof document === 'undefined' || !document.body) return;
+    let bar = document.getElementById('lzhStagingBanner');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'lzhStagingBanner';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    renderStagingBannerContent(bar);
+  }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountStagingBannerIfNeeded);
     else mountStagingBannerIfNeeded();
+  }
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('lzh:language-changed', mountStagingBannerIfNeeded);
   }
   global.LZH_ENV = detectEnvironment();
 

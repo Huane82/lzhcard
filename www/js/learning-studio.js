@@ -179,6 +179,27 @@
   // =========================================================================
   // 2. Dynamic Home Learning Hub (#homeLearningHubContainer)
   // =========================================================================
+  function getStudioLang() {
+    try {
+      const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+        || localStorage.getItem('lzhcard_native_lang')
+        || localStorage.getItem('user_native_lang')
+        || localStorage.getItem('lzhcard_ui_lang')
+        || 'zh-TW';
+      const low = String(raw || '').toLowerCase();
+      if (low.startsWith('ja')) return 'ja';
+      if (low.startsWith('en')) return 'en';
+    } catch (_) {}
+    return 'zh-TW';
+  }
+
+  function trStudio(zh, en, ja) {
+    const lang = getStudioLang();
+    if (lang === 'en') return en;
+    if (lang === 'ja') return ja;
+    return zh;
+  }
+
   function renderHomeHub() {
     const container = document.getElementById('homeLearningHubContainer');
     if (!container) return;
@@ -194,11 +215,15 @@
     const sugRev = Number(prefs.suggestedReviewCards) || 0;
 
     const summaryChips = [
-      totalSubjects > 0 ? `${totalSubjects} 科目 · ${totalDueKnowledge} 待複習` : '六大專業模式',
+      totalSubjects > 0
+        ? trStudio(`${totalSubjects} 科目 · ${totalDueKnowledge} 待複習`, `${totalSubjects} Subjects · ${totalDueKnowledge} Due`, `${totalSubjects} 科目 · ${totalDueKnowledge} 復習待ち`)
+        : trStudio('六大專業模式', '6 Study Modes', '6大専門モード'),
       nextExam
-        ? (nextExamDays !== null && nextExamDays >= 0 ? `${esc(nextExam.name)} 倒數 ${nextExamDays} 天` : `${totalExams} 個考試專案`)
-        : '獨立考試專案',
-      'AI 智慧製卡'
+        ? (nextExamDays !== null && nextExamDays >= 0
+          ? trStudio(`${esc(nextExam.name)} 倒數 ${nextExamDays} 天`, `${esc(nextExam.name)} in ${nextExamDays}d`, `${esc(nextExam.name)} あと${nextExamDays}日`)
+          : trStudio(`${totalExams} 個考試專案`, `${totalExams} Exam Plans`, `${totalExams} 件の試験計画`))
+        : trStudio('獨立考試專案', 'Exam Countdowns', '試験カウントダウン'),
+      trStudio('AI 智慧製卡', 'AI Card Builder', 'AI スマート作成')
     ];
 
     container.innerHTML = `
@@ -211,10 +236,10 @@
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">專業學習工坊</h4>
-                  ${dailyMin > 0 ? `<span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">每日 ${dailyMin} 分 · 新 ${sugNew} / 複 ${sugRev}</span>` : ''}
+                  <h4 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">${trStudio('專業學習工坊', 'Study Studio', '専門学習スタジオ')}</h4>
+                  ${dailyMin > 0 ? `<span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">${trStudio(`每日 ${dailyMin} 分 · 新 ${sugNew} / 複 ${sugRev}`, `${dailyMin}m/day · New ${sugNew} / Rev ${sugRev}`, `毎日 ${dailyMin}分 · 新 ${sugNew} / 復 ${sugRev}`)}</span>` : ''}
                 </div>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">專業科目字卡、考試倒數專案與 AI 智慧製卡</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">${trStudio('專業科目字卡、考試倒數專案與 AI 智慧製卡', 'Multi-subject cards, exam countdowns & AI card builder', '専門科目カード・試験カウントダウン・AIスマート作成')}</p>
                 <div class="flex items-center flex-wrap gap-1.5 mt-2">
                   ${summaryChips.map((chip) => `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">${chip}</span>`).join('')}
                 </div>
@@ -223,8 +248,8 @@
             <i class="fa-solid fa-chevron-right text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0 text-sm"></i>
           </button>
           <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-            <span>點擊開啟工作坊，內建分頁自由切換三項功能</span>
-            <button type="button" onclick="LearningStudio.openPersonalizationWizard(true)" class="text-[#007AFF] dark:text-[#0A84FF] font-semibold hover:underline cursor-pointer shrink-0">學習偏好設定</button>
+            <span>${trStudio('點擊開啟工作坊，內建分頁自由切換三項功能', 'Tap to open the workspace and switch between all three tools', 'タップしてスタジオを開き、3つの機能を自由に切替')}</span>
+            <button type="button" onclick="LearningStudio.openPersonalizationWizard(true)" class="text-[#007AFF] dark:text-[#0A84FF] font-semibold hover:underline cursor-pointer shrink-0">${trStudio('學習偏好設定', 'Preferences', '学習設定')}</button>
           </div>
         </div>
       </div>`;
@@ -1405,6 +1430,11 @@
   // Render initial hub once DOM is ready
   if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
+      renderHomeHub();
+    });
+  }
+  if (typeof global.addEventListener === 'function') {
+    global.addEventListener('lzh:language-changed', () => {
       renderHomeHub();
     });
   }

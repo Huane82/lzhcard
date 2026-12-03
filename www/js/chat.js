@@ -1377,12 +1377,152 @@ if (typeof window !== 'undefined') {
     window.registerCreatedChatThread = registerCreatedChatThread;
 }
 
-function openChatDrawer(options = {}) {
-    const isTourPreview = Boolean(options && options.tourPreview);
-    if (!isTourPreview && isGuestUser()) {
-        if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('toastLoginRequiredChat') : '請先登入帳號才能使用聊天功能！', 'warning');
-        return;
+function getGuestChatUiLang() {
+    try {
+        const raw = (typeof window.getCurrentLanguage === 'function' ? window.getCurrentLanguage() : '')
+            || localStorage.getItem('lzhcard_native_lang')
+            || localStorage.getItem('user_native_lang')
+            || localStorage.getItem('lzhcard_ui_lang')
+            || 'zh-TW';
+        const low = String(raw || '').toLowerCase();
+        if (low.startsWith('ja')) return 'ja';
+        if (low.startsWith('en')) return 'en';
+    } catch (_) {}
+    return 'zh-TW';
+}
+
+function buildGuestSocialLockCardHtml(kind = 'chats') {
+    const lang = getGuestChatUiLang();
+    const isFriends = kind === 'friends';
+    const copy = {
+        'zh-TW': {
+            title: isFriends ? '登入後解鎖好友名單與加好友' : '登入後解鎖即時聊天與學習群組',
+            desc: isFriends
+                ? '訪客模式目前可自由瀏覽「系統公告」；登入帳號後即可加好友、發送組隊邀請並同步學習進度！'
+                : '訪客模式目前可自由瀏覽「系統公告」；登入帳號後即可使用公開討論區、好友私聊與班級群組！',
+            loginBtn: '立即登入帳號',
+            noticeBtn: '查看系統公告'
+        },
+        en: {
+            title: isFriends ? 'Sign In to Add Friends' : 'Sign In to Unlock Chat & Groups',
+            desc: isFriends
+                ? 'You can freely read Official Announcements in Guest mode. Sign in to add friends, send invites, and sync progress!'
+                : 'You can freely read Official Announcements in Guest mode. Sign in to join public chat, private messages, and study groups!',
+            loginBtn: 'Sign In Now',
+            noticeBtn: 'View Announcements'
+        },
+        ja: {
+            title: isFriends ? 'ログインしてフレンド機能を解放' : 'ログインしてチャット・グループを解放',
+            desc: isFriends
+                ? 'ゲストモードでも「お知らせ」は自由に閲覧できます。ログインするとフレンド追加や招待機能が利用できます！'
+                : 'ゲストモードでも「お知らせ」は自由に閲覧できます。ログインするとチャットや学習グループに参加できます！',
+            loginBtn: '今すぐログイン',
+            noticeBtn: 'お知らせを見る'
+        }
+    }[lang];
+
+    const isIos = typeof window.getPaymentPlatform === 'function' && window.getPaymentPlatform() === 'ios';
+    return `
+        <div id="guestChatLockCard" class="p-5 my-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 text-center space-y-3">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-brand-100 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center text-xl shadow-2xs">
+                <i class="fa-solid ${isFriends ? 'fa-user-lock' : 'fa-comments'}"></i>
+            </div>
+            <div class="space-y-1">
+                <h4 class="font-extrabold text-sm text-slate-900 dark:text-white">${escapeHTML(copy.title)}</h4>
+                <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${escapeHTML(copy.desc)}</p>
+            </div>
+            <div class="flex flex-col gap-2 pt-1 max-w-[240px] mx-auto">
+                ${isIos ? `
+                    <button type="button" onclick="closeChatDrawer(); if(typeof loginWithApple==='function') loginWithApple();" class="w-full min-h-[40px] py-2 px-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-extrabold cursor-pointer flex items-center justify-center gap-1.5">
+                        <i class="fa-brands fa-apple"></i>
+                        <span>Apple Sign In</span>
+                    </button>
+                ` : ''}
+                <button type="button" onclick="closeChatDrawer(); if(typeof loginWithGoogle==='function') loginWithGoogle();" class="w-full min-h-[40px] py-2 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold cursor-pointer transition shadow-xs">
+                    ${escapeHTML(copy.loginBtn)}
+                </button>
+                <button type="button" onclick="switchChatTab('notice')" class="w-full min-h-[36px] py-1.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                    📢 ${escapeHTML(copy.noticeBtn)}
+                </button>
+            </div>
+        </div>
+    `;
+}
+
+let _guestAnnouncementsPromise = null;
+async function loadPublicAnnouncementsForGuest(force = false) {
+    if (!force && Array.isArray(window.appAnnouncements) && window.appAnnouncements.length > 0) {
+        return window.appAnnouncements;
     }
+    if (_guestAnnouncementsPromise && !force) return _guestAnnouncementsPromise;
+
+    _guestAnnouncementsPromise = (async () => {
+        const mergedMap = new Map();
+        const addAnn = (item) => {
+            if (!item || !item.title) return;
+            const id = String(item.id || `ann_${item.createdAt || Date.now()}`);
+            if (!mergedMap.has(id)) {
+                mergedMap.set(id, {
+                    id,
+                    title: String(item.title || ''),
+                    content: String(item.content || ''),
+                    author: String(item.author || item.authorName || (typeof t === 'function' ? t('defaultAdminAuthor') : '官方管理員')),
+                    time: String(item.time || (item.publishedAt || item.createdAt ? new Date(Number(item.publishedAt || item.createdAt)).toLocaleString() : '')),
+                    createdAt: Number(item.publishedAt || item.createdAt) || 0
+                });
+            }
+        };
+
+        // 1. 嘗試公開讀取 Firebase RTDB announcements (database.rules.json 允許 .read: true)
+        try {
+            const rtdb = getRtdb();
+            if (rtdb) {
+                const snap = await rtdb.ref('announcements').once('value');
+                const val = snap.val() || {};
+                Object.keys(val).forEach((key) => {
+                    if (val[key]) addAnn({ id: key, ...val[key] });
+                });
+            }
+        } catch (_) {}
+
+        // 2. 合併自架伺服器公開 API (/v1/announcements) 作為雙源備援
+        try {
+            const apiBase = (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE)
+                ? window.LZH_API_BASE.replace(/\/+$/, '')
+                : 'https://lzhcard-server.tailee5605.ts.net';
+            const res = await fetch(`${apiBase}/v1/announcements`, { method: 'GET' });
+            if (res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (data && Array.isArray(data.announcements)) {
+                    data.announcements.forEach((a) => addAnn(a));
+                }
+            }
+        } catch (_) {}
+
+        const list = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (list.length > 0 || !Array.isArray(window.appAnnouncements)) {
+            cloudAnnouncements = list;
+            window.appAnnouncements = list;
+        }
+        updateUnreadBadgeUI();
+        const noticeView = document.getElementById('noticeView');
+        if (noticeView && !noticeView.classList.contains('hidden')) {
+            renderAnnouncements();
+        }
+        return window.appAnnouncements || [];
+    })().finally(() => {
+        _guestAnnouncementsPromise = null;
+    });
+
+    return _guestAnnouncementsPromise;
+}
+
+if (typeof window !== 'undefined') {
+    window.loadPublicAnnouncementsForGuest = loadPublicAnnouncementsForGuest;
+}
+
+function openChatDrawer(options = {}) {
+    const isGuest = isGuestUser();
 
     const drawer = document.getElementById('chatDrawer');
     if (drawer) {
@@ -1390,7 +1530,7 @@ function openChatDrawer(options = {}) {
         document.getElementById('activeChatWindow')?.classList.add('hidden');
         drawer.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
         document.getElementById('chatDesktopEmptyState')?.classList.remove('hidden');
-        const currentUid = firebase.auth()?.currentUser ? firebase.auth().currentUser.uid : '';
+        const currentUid = (!isGuest && firebase.auth()?.currentUser) ? firebase.auth().currentUser.uid : '';
         if (currentUid) {
             userChatThreads = mergeLocalCachedGroups(userChatThreads, currentUid);
         }
@@ -1399,12 +1539,23 @@ function openChatDrawer(options = {}) {
         syncChatNotificationMuteIndicators();
         if (typeof updateUserCoinsUI === 'function') updateUserCoinsUI();
         checkAdminPermissions();
-        if (!isGuestUser()) {
-            writeCurrentUserOnlineStatus();
+
+        const onlineToggleBtn = document.getElementById('chatOnlineToggleBtn');
+        const onlineBar = onlineToggleBtn ? onlineToggleBtn.parentElement : null;
+        if (onlineBar) {
+            onlineBar.classList.toggle('hidden', isGuest);
         }
-        renderOnlineStatusUI();
-        switchChatTab((options && options.initialTab) ? options.initialTab : 'chats');
-        renderChatThreads(false);
+
+        if (!isGuest) {
+            writeCurrentUserOnlineStatus();
+            renderOnlineStatusUI();
+            switchChatTab((options && options.initialTab) ? options.initialTab : 'chats');
+            renderChatThreads(false);
+        } else {
+            const requestedTab = (options && options.initialTab) ? options.initialTab : 'notice';
+            loadPublicAnnouncementsForGuest(false);
+            switchChatTab(requestedTab);
+        }
     }
 }
 
@@ -1673,6 +1824,9 @@ function switchChatTab(tab) {
         if (tabNoticeBtn) tabNoticeBtn.className = "flex-1 py-3 text-center border-b-2 border-brand-600 text-brand-600 font-bold text-xs";
         localStorage.setItem('lzhcard_last_read_announcements', Date.now().toString());
         updateUnreadBadgeUI();
+        if (isGuestUser() && (!Array.isArray(window.appAnnouncements) || window.appAnnouncements.length === 0)) {
+            loadPublicAnnouncementsForGuest(false).then(() => renderAnnouncements());
+        }
         renderAnnouncements();
     } else if (tab === 'leaderboard') {
         if (leaderboardView) leaderboardView.classList.remove('hidden');
@@ -1685,6 +1839,8 @@ function switchChatTab(tab) {
     } else if (tab === 'friends') {
         if (friendsView) friendsView.classList.remove('hidden');
         if (tabFriendsBtn) tabFriendsBtn.className = "flex-1 py-3 text-center border-b-2 border-brand-600 text-brand-600 font-bold text-xs";
+        const friendsBar = document.getElementById('friendsHeaderLongPressBar');
+        if (friendsBar) friendsBar.classList.toggle('hidden', isGuestUser());
         renderFriendsList();
     } else if (tab === 'admin') {
         if (isAdmin) {
@@ -1755,6 +1911,11 @@ if (typeof window !== 'undefined') {
 async function renderFriendsList() {
     const container = document.getElementById('friendsListContainer');
     if (!container) return;
+
+    if (isGuestUser()) {
+        container.innerHTML = buildGuestSocialLockCardHtml('friends');
+        return;
+    }
 
     const friends = (window.userData && window.userData.friends) ? window.userData.friends : [];
     const currentUid = firebase.auth()?.currentUser?.uid || '';
@@ -2615,6 +2776,11 @@ async function renderChatThreads(isAdminInspector = false) {
     const container = document.getElementById('chatThreadsList');
     if (!container) return;
 
+    if (isGuestUser()) {
+        container.innerHTML = buildGuestSocialLockCardHtml('chats');
+        return;
+    }
+
     const currentUid = firebase.auth()?.currentUser ? firebase.auth().currentUser.uid : '';
     const isAdmin = isChatUserAdmin();
     const query = chatSearchQuery;
@@ -2907,7 +3073,10 @@ function backToChatThreads() {
     const drawer = document.getElementById('chatDrawer');
     if (drawer) drawer.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
     const lblFull = document.getElementById('lblToggleChatRoomFull');
-    if (lblFull) lblFull.textContent = '滿版';
+    if (lblFull) {
+        const curLang = (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'zh-TW');
+        lblFull.textContent = curLang === 'en' ? 'Full' : (curLang === 'ja' ? '全画面' : '滿版');
+    }
     document.getElementById('chatsView')?.classList.remove('hidden');
     
     const isAdmin = isChatUserAdmin();
@@ -2922,7 +3091,12 @@ function toggleChatRoomFullscreen() {
     const isNowFull = drawer.classList.toggle('lzh-chat-room-fullscreen');
     const btn = document.getElementById('btnToggleChatRoomFull');
     const lbl = document.getElementById('lblToggleChatRoomFull');
-    if (lbl) lbl.textContent = isNowFull ? '雙欄' : '滿版';
+    if (lbl) {
+        const curLang = (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : 'zh-TW');
+        lbl.textContent = isNowFull
+            ? (curLang === 'en' ? 'Split' : (curLang === 'ja' ? '2画面' : '雙欄'))
+            : (curLang === 'en' ? 'Full' : (curLang === 'ja' ? '全画面' : '滿版'));
+    }
     if (btn) {
         const icon = btn.querySelector('i');
         if (icon) icon.className = isNowFull ? 'fa-solid fa-compress text-xs' : 'fa-solid fa-expand text-xs';
@@ -4403,6 +4577,11 @@ if (typeof document !== 'undefined') {
     document.addEventListener('DOMContentLoaded', () => {
         initStaticLongPressBindings();
         syncChatNotificationMuteIndicators();
+        setTimeout(() => {
+            if (isGuestUser()) {
+                loadPublicAnnouncementsForGuest(false);
+            }
+        }, 1200);
     });
 }
 

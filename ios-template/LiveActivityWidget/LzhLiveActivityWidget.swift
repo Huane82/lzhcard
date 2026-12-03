@@ -104,6 +104,7 @@ private struct LzhWidgetText {
     var angryBadge: String { isEn ? "Pouting" : (isJa ? "ぷんぷん" : "生氣中") }
     var doneBadge: String { isEn ? "Done!" : (isJa ? "達成!" : "已達標") }
     var companionModeLabel: String { isEn ? "Companion" : (isJa ? "パートナー" : "專屬伴侶") }
+    var pokeBurstLabel: String { isEn ? "💕 +2 Bond!" : (isJa ? "💕 好感+2!" : "💕 好感 +2！") }
 }
 
 // MARK: - Live Activity 1: Realtime Bilingual Subtitle + Dynamic Island
@@ -440,6 +441,13 @@ struct LzhCompanionLiveActivityWidget: Widget {
 struct LzhCompanionEntry: TimelineEntry {
     let date: Date
     let snapshot: LzhSharedEcosystemStore.CompanionSnapshot
+    let isRecentPoke: Bool
+
+    init(date: Date, snapshot: LzhSharedEcosystemStore.CompanionSnapshot, isRecentPoke: Bool = false) {
+        self.date = date
+        self.snapshot = snapshot
+        self.isRecentPoke = isRecentPoke
+    }
 }
 
 struct LzhCompanionTimelineProvider: TimelineProvider {
@@ -462,17 +470,30 @@ struct LzhCompanionTimelineProvider: TimelineProvider {
                 featuredMeaning: "有韌性的",
                 greeting: "今天再刷 8 張就能達標囉！加油～",
                 lang: "zh-TW"
-            )
+            ),
+            isRecentPoke: false
         )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (LzhCompanionEntry) -> Void) {
-        completion(LzhCompanionEntry(date: Date(), snapshot: LzhSharedEcosystemStore.loadCompanionSnapshot()))
+        let snap = LzhSharedEcosystemStore.loadCompanionSnapshot()
+        let recent = snap.lastPokeAt > 0 && (Date().timeIntervalSince1970 - snap.lastPokeAt) < 7.5
+        completion(LzhCompanionEntry(date: Date(), snapshot: snap, isRecentPoke: recent))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<LzhCompanionEntry>) -> Void) {
-        let entry = LzhCompanionEntry(date: Date(), snapshot: LzhSharedEcosystemStore.loadCompanionSnapshot())
-        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: Date()) ?? Date().addingTimeInterval(900)
+        let now = Date()
+        let snap = LzhSharedEcosystemStore.loadCompanionSnapshot()
+        let nextRefresh = Calendar.current.date(byAdding: .minute, value: 15, to: now) ?? now.addingTimeInterval(900)
+        let elapsed = now.timeIntervalSince1970 - snap.lastPokeAt
+        if snap.lastPokeAt > 0 && elapsed >= -1.0 && elapsed < 7.5 {
+            let calmAt = Date(timeIntervalSince1970: snap.lastPokeAt + 7.5)
+            let burstEntry = LzhCompanionEntry(date: now, snapshot: snap, isRecentPoke: true)
+            let calmEntry = LzhCompanionEntry(date: calmAt > now ? calmAt : now.addingTimeInterval(6), snapshot: snap, isRecentPoke: false)
+            completion(Timeline(entries: [burstEntry, calmEntry], policy: .after(nextRefresh)))
+            return
+        }
+        let entry = LzhCompanionEntry(date: now, snapshot: snap, isRecentPoke: false)
         completion(Timeline(entries: [entry], policy: .after(nextRefresh)))
     }
 }
@@ -567,13 +588,30 @@ struct LzhCompanionWidgetEntryView: View {
                     }
                 }
 
-                Text("「\(s.greeting)」")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white.opacity(0.92))
-                    .padding(12)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
-                    .lineLimit(3)
+                VStack(alignment: .leading, spacing: 5) {
+                    if entry.isRecentPoke {
+                        Text(txt.pokeBurstLabel)
+                            .font(.caption2.weight(.black))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.pink.opacity(0.32), in: Capsule())
+                            .foregroundColor(.pink)
+                    }
+                    Text("「\(s.greeting)」")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.white.opacity(0.95))
+                        .lineLimit(3)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    (entry.isRecentPoke ? Color.pink.opacity(0.20) : Color.white.opacity(0.09)),
+                    in: RoundedRectangle(cornerRadius: 14)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(entry.isRecentPoke ? Color.pink.opacity(0.75) : Color.clear, lineWidth: 1.5)
+                )
 
                 if !s.featuredWord.isEmpty {
                     HStack {
@@ -668,10 +706,33 @@ struct LzhCompanionWidgetEntryView: View {
                     ProgressView(value: progress)
                         .tint(s.isAngry ? .pink : (goalDone ? .yellow : .mint))
 
-                    Text("「\(s.greeting)」")
-                        .font(.caption)
-                        .foregroundColor(.white.opacity(0.88))
-                        .lineLimit(2)
+                    if entry.isRecentPoke {
+                        HStack(spacing: 5) {
+                            Text(txt.pokeBurstLabel)
+                                .font(.system(size: 10, weight: .black))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.pink.opacity(0.32), in: Capsule())
+                                .foregroundColor(.pink)
+                            Text("「\(s.greeting)」")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(.white)
+                                .lineLimit(2)
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.pink.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(Color.pink.opacity(0.70), lineWidth: 1)
+                        )
+                    } else {
+                        Text("「\(s.greeting)」")
+                            .font(.caption)
+                            .foregroundColor(.white.opacity(0.88))
+                            .lineLimit(2)
+                    }
 
                     Spacer(minLength: 0)
 
@@ -717,40 +778,62 @@ struct LzhCompanionWidgetEntryView: View {
 
         default:
             // .systemSmall
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 42)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 7) {
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 38)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.companionName)
                             .font(.caption.weight(.black))
                             .foregroundColor(.white)
                             .lineLimit(1)
-                        Text(s.isAngry ? "💢 \(txt.angryBadge)" : "❤️ Lv.\(s.affectionLevel)")
+                        Text(entry.isRecentPoke ? txt.pokeBurstLabel : (s.isAngry ? "💢 \(txt.angryBadge)" : "❤️ Lv.\(s.affectionLevel)"))
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(s.isAngry ? .pink : .mint)
+                            .foregroundColor(entry.isRecentPoke ? .pink : (s.isAngry ? .pink : .mint))
+                            .lineLimit(1)
                     }
                 }
 
                 Text(s.greeting)
-                    .font(.caption2)
-                    .foregroundColor(.white.opacity(0.84))
+                    .font(.caption2.weight(entry.isRecentPoke ? .semibold : .regular))
+                    .foregroundColor(entry.isRecentPoke ? .white : .white.opacity(0.84))
+                    .padding(entry.isRecentPoke ? 5 : 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(entry.isRecentPoke ? Color.pink.opacity(0.22) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
                     .lineLimit(2)
 
                 Spacer(minLength: 0)
 
-                HStack {
+                HStack(spacing: 4) {
                     Text("\(s.todayReviews)/\(target)")
                         .font(.caption2.weight(.black))
                         .foregroundColor(goalDone ? .yellow : .mint)
                     Spacer()
+                    #if canImport(AppIntents)
+                    if #available(iOS 17.0, *) {
+                        Button(intent: PokeCompanionIntent()) {
+                            Label(txt.patBtn, systemImage: "heart.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Color.pink.opacity(0.28), in: Capsule())
+                                .foregroundColor(.pink)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text("🔥 \(s.streakDays)d")
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.orange)
+                    }
+                    #else
                     Text("🔥 \(s.streakDays)d")
                         .font(.caption2.weight(.bold))
                         .foregroundColor(.orange)
+                    #endif
                 }
                 ProgressView(value: progress)
                     .tint(s.isAngry ? .pink : (goalDone ? .yellow : .mint))
             }
-            .padding(12)
+            .padding(11)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .lzhCompanionWidgetBackground(isAngry: s.isAngry)
             .widgetURL(URL(string: "lzhcard://companion"))

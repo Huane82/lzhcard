@@ -12,10 +12,12 @@
 
     // 維持小彈窗的 Alert / 確認對話框白名單
     const COMPACT_ALERT_IDS = new Set([
+        'firstLaunchLangModal',
         'welcomeModal',
         'onboardingSetupModal',
         'lzhConfirmModal',
         'lzhGuestHandoverModal',
+        'lzhGuestWeeklyLoginModal',
         'chatDeleteConfirmModal',
         'deleteAccountModal',
         'sessionKickedModal',
@@ -24,44 +26,72 @@
         'banNoticeModal'
     ]);
 
+    function getUiLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function pickTitle(entry) {
+        if (!entry) return '';
+        if (typeof entry === 'string') return entry;
+        const lang = getUiLang();
+        return entry[lang] || entry['zh-TW'] || entry.en || '';
+    }
+
+    function getBackLabel() {
+        const lang = getUiLang();
+        if (lang === 'en') return 'Back';
+        if (lang === 'ja') return '戻る';
+        return '返回';
+    }
+
     // 抽屜結構（含背景遮罩 + 滑出面板）
     const DRAWER_TITLES = {
-        chatDrawer: '好友與聊天室',
-        settingsDrawer: '設定',
-        storeDrawer: '社群字庫商店'
+        chatDrawer: { 'zh-TW': '好友與聊天室', en: 'Friends & Chat', ja: 'フレンド・チャット' },
+        settingsDrawer: { 'zh-TW': '設定', en: 'Settings', ja: '設定' },
+        storeDrawer: { 'zh-TW': '社群字庫商店', en: 'Deck Store', ja: '単語帳ストア' }
     };
 
     // 主要全螢幕 Modal 與標題對應
     const FULLSCREEN_TITLES = {
-        cardModal: '編輯單字卡',
-        batchModal: '批次匯入單字',
-        backupModal: '備份與還原',
-        splitModal: '字庫整理與拆分',
-        quickAddModal: '快速新增單字',
-        publishModal: '發佈字庫至商店',
-        authorModal: '創作者主頁',
-        playerProfileModal: '個人檔案',
-        announceModal: '系統公告',
-        announcementDetailModal: '公告詳情',
-        membershipModal: '會員與晶石方案',
-        overlayPermissionGuideModal: '系統懸浮翻譯設定',
-        desktopWidgetGuideModal: '電腦版狐狸桌寵',
-        helpManualModal: '使用說明與教學',
-        storePreviewModal: '字庫預覽',
-        gameArenaModal: '冒險挑戰中心',
-        multiplayerModal: '多人對戰與好友競技',
-        privacyPolicyModal: '隱私權政策',
-        adminConsoleModal: '管理員控制台',
-        teamInviteFriendsModal: '邀請好友加入團隊',
-        photoOcrModal: '拍照快速收入字庫',
-        learningStudioWorkspaceModal: '專業學習工坊',
-        learningStudioWizardModal: '個人化學習偏好',
-        companionModal: '嚮導與伴侶中心',
-        dialogueModal: '情境對話練習',
-        world3dModal: '3D 單字冒險世界',
-        dailyMissionsModal: '每日目標、任務與道具',
-        resourceManagerModal: '離線資源與語音包管理',
-        interactiveTourModal: '快速上手互動教學'
+        cardModal: { 'zh-TW': '編輯單字卡', en: 'Edit Flashcard', ja: 'カード編集' },
+        batchModal: { 'zh-TW': '批次匯入單字', en: 'Batch Import', ja: '一括インポート' },
+        backupModal: { 'zh-TW': '備份與還原', en: 'Backup & Restore', ja: 'バックアップと復元' },
+        splitModal: { 'zh-TW': '字庫整理與拆分', en: 'Split & Organize Decks', ja: '単語帳の分割・整理' },
+        quickAddModal: { 'zh-TW': '快速新增單字', en: 'Quick Add Words', ja: 'クイック追加' },
+        publishModal: { 'zh-TW': '發佈字庫至商店', en: 'Publish to Store', ja: 'ストアへ公開' },
+        authorModal: { 'zh-TW': '創作者主頁', en: 'Creator Profile', ja: '作成者プロフィール' },
+        playerProfileModal: { 'zh-TW': '個人檔案', en: 'Player Profile', ja: 'プロフィール' },
+        announceModal: { 'zh-TW': '系統公告', en: 'Announcements', ja: 'お知らせ' },
+        announcementDetailModal: { 'zh-TW': '公告詳情', en: 'Announcement', ja: 'お知らせ詳細' },
+        membershipModal: { 'zh-TW': '會員與晶石方案', en: 'Membership & Plans', ja: 'メンバーシップ・プラン' },
+        overlayPermissionGuideModal: { 'zh-TW': '系統懸浮翻譯設定', en: 'Overlay Translation Setup', ja: 'オーバーレイ翻訳設定' },
+        desktopWidgetGuideModal: { 'zh-TW': '電腦版狐狸桌寵', en: 'Desktop Fox Pet', ja: 'PC デスクトップペット' },
+        helpManualModal: { 'zh-TW': '使用說明與教學', en: 'Help & Guide', ja: 'ヘルプ・ガイド' },
+        storePreviewModal: { 'zh-TW': '字庫預覽', en: 'Deck Preview', ja: '単語帳プレビュー' },
+        gameArenaModal: { 'zh-TW': '冒險挑戰中心', en: 'Adventure Arena', ja: 'チャレンジアリーナ' },
+        multiplayerModal: { 'zh-TW': '多人對戰與好友競技', en: 'Multiplayer Arena', ja: 'マルチプレイ対戦' },
+        privacyPolicyModal: { 'zh-TW': '隱私權政策', en: 'Privacy Policy', ja: 'プライバシーポリシー' },
+        adminConsoleModal: { 'zh-TW': '管理員控制台', en: 'Admin Console', ja: '管理コンソール' },
+        teamInviteFriendsModal: { 'zh-TW': '邀請好友加入團隊', en: 'Invite Friends', ja: 'フレンド招待' },
+        photoOcrModal: { 'zh-TW': '拍照快速收入字庫', en: 'Photo OCR & Capture', ja: '写真 OCR・単語取込' },
+        learningStudioWorkspaceModal: { 'zh-TW': '專業學習工坊', en: 'Study Studio', ja: '専門学習スタジオ' },
+        learningStudioWizardModal: { 'zh-TW': '個人化學習偏好', en: 'Study Preferences', ja: '学習プリファレンス' },
+        companionModal: { 'zh-TW': '嚮導與伴侶中心', en: 'Guide & Companion', ja: 'ガイド＆パートナー' },
+        dialogueModal: { 'zh-TW': '情境對話練習', en: 'Dialogue Practice', ja: 'シチュエーション会話' },
+        world3dModal: { 'zh-TW': '3D 單字冒險世界', en: '3D Adventure World', ja: '3D アドベンチャー' },
+        dailyMissionsModal: { 'zh-TW': '每日目標、任務與道具', en: 'Daily Goals, Missions & Items', ja: 'デイリー目標・ミッション' },
+        resourceManagerModal: { 'zh-TW': '離線資源與語音包管理', en: 'Offline Packs & Resources', ja: 'オフラインリソース管理' },
+        interactiveTourModal: { 'zh-TW': '快速上手互動教學', en: 'Quick Interactive Guide', ja: 'インタラクティブガイド' }
     };
 
     function getCustomCloseAction(id, modalEl) {
@@ -89,16 +119,18 @@
         };
     }
 
-    function createTopBar(title, onBack) {
+    function createTopBar(title, onBack, ownerId = '') {
         const bar = document.createElement('div');
         bar.className = 'lzh-fs-topbar';
         bar.setAttribute('data-lzh-fs-topbar', '1');
+        if (ownerId) bar.setAttribute('data-lzh-fs-owner', ownerId);
 
+        const backLabel = getBackLabel();
         const backBtn = document.createElement('button');
         backBtn.type = 'button';
         backBtn.className = 'lzh-fs-back-btn';
-        backBtn.setAttribute('aria-label', '返回');
-        backBtn.innerHTML = '<i class="fa-solid fa-chevron-left text-base"></i><span>返回</span>';
+        backBtn.setAttribute('aria-label', backLabel);
+        backBtn.innerHTML = `<i class="fa-solid fa-chevron-left text-base"></i><span class="lzh-fs-back-text">${backLabel}</span>`;
         backBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             onBack();
@@ -117,13 +149,29 @@
         return bar;
     }
 
+    function refreshTopBars() {
+        const backLabel = getBackLabel();
+        document.querySelectorAll('[data-lzh-fs-topbar="1"]').forEach((bar) => {
+            const backBtn = bar.querySelector('.lzh-fs-back-btn');
+            if (backBtn) backBtn.setAttribute('aria-label', backLabel);
+            const backText = bar.querySelector('.lzh-fs-back-text');
+            if (backText) backText.textContent = backLabel;
+            const ownerId = bar.getAttribute('data-lzh-fs-owner') || '';
+            const titleEl = bar.querySelector('.lzh-fs-title');
+            if (ownerId && titleEl) {
+                const mapped = pickTitle(DRAWER_TITLES[ownerId] || FULLSCREEN_TITLES[ownerId]);
+                if (mapped) titleEl.textContent = mapped;
+            }
+        });
+    }
+
     function inferModalTitle(modalEl, fallback) {
         if (fallback) return fallback;
         const heading = modalEl.querySelector('h1, h2, h3');
         if (heading && heading.textContent) {
             return heading.textContent.trim().slice(0, 28);
         }
-        return '返回';
+        return getBackLabel();
     }
 
     function enhanceDrawer(el) {
@@ -158,8 +206,8 @@
 
         // 若面板頂部尚未有統一「‹ 返回」列，於真正的 flex-col 面板最上方插入
         if (!innerPanel.querySelector('[data-lzh-fs-topbar="1"]')) {
-            const title = DRAWER_TITLES[id] || inferModalTitle(innerPanel, '');
-            const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
+            const title = pickTitle(DRAWER_TITLES[id]) || inferModalTitle(innerPanel, '');
+            const topBar = createTopBar(title, () => getCustomCloseAction(id, el)(), id);
             innerPanel.insertBefore(topBar, innerPanel.firstChild);
         }
     }
@@ -198,7 +246,7 @@
         // 統一建立獨立外層 .lzh-fs-panel 殼層，確保左上角「‹ 返回」永不被內部 renderModal 洗掉！
         if (!el.querySelector(':scope > .lzh-fs-panel')) {
             const isFullBleedGame = id === 'world3dModal';
-            const title = FULLSCREEN_TITLES[id] || inferModalTitle(el, '');
+            const title = pickTitle(FULLSCREEN_TITLES[id]) || inferModalTitle(el, '');
             const shell = document.createElement('div');
             shell.className = isFullBleedGame ? 'lzh-fs-panel lzh-fs-fullbleed' : 'lzh-fs-panel';
 
@@ -206,7 +254,7 @@
             el.innerHTML = '';
 
             if (!isFullBleedGame) {
-                const topBar = createTopBar(title, () => getCustomCloseAction(id, el)());
+                const topBar = createTopBar(title, () => getCustomCloseAction(id, el)(), id);
                 const scrollWrap = document.createElement('div');
                 scrollWrap.className = 'lzh-fs-body-scroll';
                 const inner = document.createElement('div');
@@ -345,14 +393,20 @@
         init();
     }
 
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:language-changed', refreshTopBars);
+    }
+
     global.LZHFullScreenSheet = {
         enhance: enhanceModal,
         scanAll,
+        refreshTopBars,
         closeTopmost: closeTopmostSheet,
         registerTitle(id, title) {
             FULLSCREEN_TITLES[id] = title;
             const el = document.getElementById(id);
             if (el) enhanceModal(el);
+            refreshTopBars();
         }
     };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,6 +5,9 @@ import ActivityKit
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
+#if canImport(UserNotifications)
+import UserNotifications
+#endif
 #if canImport(AppIntents)
 import AppIntents
 
@@ -67,13 +70,26 @@ public struct PokeCompanionIntent: LiveActivityIntent {
 
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let updated = LzhSharedEcosystemStore.recordWidgetCompanionPoke()
+        let langLower = updated.lang.lowercased()
+        let isEn = langLower.hasPrefix("en")
+        let isJa = langLower.hasPrefix("ja")
+        let alertTitle = isEn
+            ? "💕 \(updated.companionName) · Bond +\(updated.lastPokeDelta) (Lv.\(updated.affectionLevel))"
+            : (isJa
+                ? "💕 \(updated.companionName)・好感度 +\(updated.lastPokeDelta) (Lv.\(updated.affectionLevel))"
+                : "💕 \(updated.companionName) · 好感 +\(updated.lastPokeDelta)（Lv.\(updated.affectionLevel)）")
 
+        // 1. 立即刷新主畫面伴侶小工具顯示發光互動氣泡與「💕 +2」標記
         #if canImport(WidgetKit)
+        WidgetCenter.shared.reloadTimelines(ofKind: "LzhCompanionWidget")
         WidgetCenter.shared.reloadAllTimelines()
         #endif
 
+        // 2. 若動態島（Live Activity）正在執行，直接以 AlertConfiguration 展開橫幅回饋
+        var updatedDynamicIsland = false
         #if canImport(ActivityKit)
-        for act in Activity<LzhCompanionActivityAttributes>.activities {
+        let activeActivities = Activity<LzhCompanionActivityAttributes>.activities
+        for act in activeActivities {
             let nextState = LzhCompanionActivityAttributes.ContentState(
                 companionName: updated.companionName,
                 mode: updated.mode,
@@ -87,7 +103,27 @@ public struct PokeCompanionIntent: LiveActivityIntent {
                 lang: updated.lang,
                 updatedAt: updated.updatedAt
             )
-            await act.update(using: nextState)
+            let alertCfg = AlertConfiguration(
+                title: LocalizedStringResource(stringLiteral: alertTitle),
+                body: LocalizedStringResource(stringLiteral: updated.greeting),
+                sound: .default
+            )
+            await act.update(ActivityContent(state: nextState, staleDate: nil), alertConfiguration: alertCfg)
+            updatedDynamicIsland = true
+        }
+        #endif
+
+        // 3. 若未開啟動態島，立即發送一則輕量本機通知橫幅（固定 ID 覆蓋不洗版）
+        #if canImport(UserNotifications)
+        if !updatedDynamicIsland {
+            let content = UNMutableNotificationContent()
+            content.title = alertTitle
+            content.body = updated.greeting
+            content.sound = .default
+            content.userInfo = ["action": "open_companion"]
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.15, repeats: false)
+            let req = UNNotificationRequest(identifier: "lzh_widget_poke_feedback", content: content, trigger: trigger)
+            try? await UNUserNotificationCenter.current().add(req)
         }
         #endif
 

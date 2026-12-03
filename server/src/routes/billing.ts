@@ -16,6 +16,7 @@ import {
   type VerifiedAppleTransaction
 } from '../billing/iapService.js';
 import type { createAuthenticateMiddleware } from '../middleware/authenticate.js';
+import { getUserReferralDiscountState } from './referrals.js';
 
 export interface BillingRoutesDeps {
   pool: pg.Pool;
@@ -277,17 +278,37 @@ export async function registerBillingRoutes(app: FastifyInstance, deps: BillingR
     const returnUrl = resolveAllowedReturnUrl(body.returnUrl, config);
     const sep = returnUrl.includes('?') ? '&' : '?';
     const userId = req.authUser!.userId;
+
+    // v15.5.0：若用戶透過網紅優惠連結登入且該類別尚未用過首購 9 折，Stripe 直接以 9 折建立結帳工作階段
+    const refState = await getUserReferralDiscountState(pool, userId);
+    const eligibleForDiscount = Boolean(
+      refState &&
+        !skuMeta.isPromo90 &&
+        ((skuMeta.kind === 'membership' && refState.membershipFirstDiscountAvailable) ||
+          (skuMeta.kind === 'coins' && refState.topupFirstDiscountAvailable))
+    );
+    const discountPct = eligibleForDiscount ? (refState?.discountPercent || 10) : 0;
+    const chargedNtd = eligibleForDiscount
+      ? Math.max(1, Math.round((skuMeta.priceNtd * (100 - discountPct)) / 100))
+      : skuMeta.priceNtd;
+    const displayTitle = eligibleForDiscount
+      ? `${skuMeta.title}（${refState?.influencerName || '網紅'} 專屬首購 ${100 - discountPct} 折）`
+      : skuMeta.title;
+
     const params = new URLSearchParams({
       mode: 'payment',
       'line_items[0][price_data][currency]': 'twd',
-      'line_items[0][price_data][product_data][name]': skuMeta.title,
-      'line_items[0][price_data][unit_amount]': String(skuMeta.priceNtd * 100),
+      'line_items[0][price_data][product_data][name]': displayTitle,
+      'line_items[0][price_data][unit_amount]': String(chargedNtd * 100),
       'line_items[0][quantity]': '1',
       success_url: `${returnUrl}${sep}web_checkout=success&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${returnUrl}${sep}web_checkout=cancel`,
       'metadata[userId]': userId,
       'metadata[uid]': req.authUser!.firebaseUid || userId,
-      'metadata[productId]': productId
+      'metadata[productId]': productId,
+      'metadata[chargedNtd]': String(chargedNtd),
+      'metadata[discountApplied]': eligibleForDiscount ? '1' : '0',
+      'metadata[referralCode]': refState?.code || ''
     });
 
     const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
@@ -333,7 +354,13 @@ export async function registerBillingRoutes(app: FastifyInstance, deps: BillingR
         payment_intent?: string;
         currency?: string;
         amount_total?: number;
-        metadata?: { userId?: string; uid?: string; productId?: string };
+        metadata?: {
+          userId?: string;
+          uid?: string;
+          productId?: string;
+          chargedNtd?: string;
+          discountApplied?: string;
+        };
       };
       if (session.payment_status !== 'paid') {
         return reply.code(402).send({ ok: false, error: '此網頁訂單尚未完成付款' });
@@ -351,19 +378,28 @@ export async function registerBillingRoutes(app: FastifyInstance, deps: BillingR
       if (!skuMeta) {
         return reply.code(400).send({ ok: false, error: '訂單商品代碼無效' });
       }
+      const discountApplied = session.metadata?.discountApplied === '1';
+      const minExpectedNtd = discountApplied
+        ? Math.max(1, Math.round(skuMeta.priceNtd * 0.5))
+        : skuMeta.priceNtd;
       if (
         (session.currency && session.currency.toLowerCase() !== 'twd') ||
-        (typeof session.amount_total === 'number' && session.amount_total < skuMeta.priceNtd * 100)
+        (typeof session.amount_total === 'number' && session.amount_total < minExpectedNtd * 100)
       ) {
         return reply.code(400).send({ ok: false, error: '網頁結帳實付金額與商品價格不符' });
       }
+      const paidNtd = typeof session.amount_total === 'number'
+        ? Math.round(session.amount_total / 100)
+        : (Number(session.metadata?.chargedNtd) || skuMeta.priceNtd);
       const grantRes = await grantVerifiedPurchasePg(pool, {
         userId,
         productId: metaProductId,
         transactionId: session.payment_intent || session.id || sessionId,
         platform: 'web',
         externalOrderId: session.id || sessionId,
-        environment: 'WebStripe'
+        environment: 'WebStripe',
+        paidAmountNtdOverride: paidNtd,
+        referralDiscountApplied: discountApplied
       });
       return reply.code(grantRes.status).send(grantRes);
     }

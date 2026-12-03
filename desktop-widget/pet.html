@@ -60,6 +60,20 @@
     -webkit-user-drag: none;
   }
   .pet-img.poke { animation: petBounce 0.42s ease; }
+  .poke-float-tag {
+    position: absolute; top: 4px; right: 6px;
+    background: linear-gradient(135deg, #FF2D55, #FF6B8A);
+    color: #FFFFFF; font-size: 11px; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(255, 45, 85, 0.45);
+    pointer-events: none;
+    animation: pokeFloatUp 1.15s ease-out forwards;
+  }
+  @keyframes pokeFloatUp {
+    0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+    20% { opacity: 1; transform: translateY(0) scale(1.06); }
+    100% { opacity: 0; transform: translateY(-28px) scale(0.95); }
+  }
   @keyframes petBreathe {
     0%, 100% { transform: translateY(0) scale(1); }
     50% { transform: translateY(-6px) scale(1.02); }
@@ -149,35 +163,63 @@
 <script>
 (function () {
   const CFG_KEY = 'lzh_desktop_pet_v15_cfg';
+
+  function getPetLang() {
+    try {
+      const saved = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('user_native_lang') || localStorage.getItem('lzhcard_ui_lang') || '').toLowerCase();
+      if (saved.startsWith('ja')) return 'ja';
+      if (saved.startsWith('en')) return 'en';
+      if (saved.startsWith('zh')) return 'zh-TW';
+      const nav = String((navigator && navigator.language) || '').toLowerCase();
+      if (nav.startsWith('ja')) return 'ja';
+      if (nav.startsWith('zh')) return 'zh-TW';
+      return 'en';
+    } catch (e) { return 'zh-TW'; }
+  }
+  const PET_LANG = getPetLang();
+  const trP = (zh, en, ja) => PET_LANG === 'en' ? en : (PET_LANG === 'ja' ? ja : zh);
+
   const PRESETS = {
-    fox_pet: { name: '小藍圍巾狐狸', happy: '/images/companions/fox_pet_happy_cutout.png', angry: '/images/companions/fox_pet_angry_cutout.png' },
-    kohaku:  { name: '小狐嚮導', happy: '/images/companions/kohaku_happy.png', angry: '/images/companions/kohaku_angry.png' },
-    sakura:  { name: '櫻奈', happy: '/images/companions/sakura_happy.png', angry: '/images/companions/sakura_angry.png' },
-    soma:    { name: '蒼真', happy: '/images/companions/soma_happy.png', angry: '/images/companions/soma_angry.png' }
+    fox_pet: { name: trP('小藍圍巾狐狸', 'Blue-Scarf Fox', '青いマフラーのキツネ'), happy: '/images/companions/fox_pet_happy_cutout.png', angry: '/images/companions/fox_pet_angry_cutout.png' },
+    kohaku:  { name: trP('小狐嚮導', 'Kohaku (Fox Guide)', 'こはく（キツネガイド）'), happy: '/images/companions/kohaku_happy.png', angry: '/images/companions/kohaku_angry.png' },
+    sakura:  { name: trP('櫻奈', 'Sakura', '桜奈'), happy: '/images/companions/sakura_happy.png', angry: '/images/companions/sakura_angry.png' },
+    soma:    { name: trP('蒼真', 'Soma', '蒼真'), happy: '/images/companions/soma_happy.png', angry: '/images/companions/soma_angry.png' }
   };
 
-  const REMINDERS = [
+  const REMINDERS = PET_LANG === 'en' ? [
+    'You’ve been working hard! Take 1 minute to review 5 flashcards!',
+    'Caught you daydreaming~ Ready for a quick audio spelling challenge for coins?',
+    'Don’t forget today’s review goal, or I’ll puff my cheeks tomorrow!',
+    'Click "Avatar" below to put your own custom partner right on your desktop!',
+    'Tip: Just 10 minutes a day with FSRS locks thousands of words into long-term memory!'
+  ] : (PET_LANG === 'ja' ? [
+    'お疲れさま！1分だけ5枚の単語カードを復習してリフレッシュしよう！',
+    'ぼーっとしてたのバレたよ〜リスニング綴りクイズでコイン稼ぐ？',
+    '今日の復習目標を忘れないでね！サボったら明日ぷくーって怒るよ！',
+    '下の「キャラ変更」から推し画像をデスクトップに飾れるよ！',
+    '豆知識：毎日10分のFSRS復習で7000語もバッチリ定着するよ！'
+  ] : [
     '已經專心工作好一陣子啦，花 1 分鐘刷 5 張單字讓腦袋換換氣吧！',
     '偵測到你正在發呆～要挑戰一題聽音拼字領金幣嗎？',
     '今天的複習目標別忘記囉！不然明天我會鼓臉生氣的！',
     '點下方「換角/上傳」可以把你的專屬老婆／老公放到桌面上陪你讀書喔！',
     '小提示：每天只要 10 分鐘，FSRS 演算法會幫你記住七千單！'
-  ];
+  ]);
 
   const LISTEN_WORDS = [
-    { w: 'achieve', m: '達成；實現' },
-    { w: 'curious', m: '好奇的' },
-    { w: 'balance', m: '平衡' },
-    { w: 'resilient', m: '有韌性的' },
-    { w: 'explore', m: '探索' },
-    { w: 'strategy', m: '策略' },
-    { w: 'inspire', m: '啟發；鼓舞' },
-    { w: 'journey', m: '旅程' },
-    { w: 'grateful', m: '感激的' },
-    { w: 'confident', m: '有自信的' }
+    { w: 'achieve', m: trP('達成；實現', 'to succeed in reaching a goal', '達成する・成し遂げる') },
+    { w: 'curious', m: trP('好奇的', 'eager to know or learn', '好奇心旺盛な') },
+    { w: 'balance', m: trP('平衡', 'even distribution / stability', 'バランス・均衡') },
+    { w: 'resilient', m: trP('有韌性的', 'able to recover quickly', '回復力のある・しなやかな') },
+    { w: 'explore', m: trP('探索', 'to travel through & investigate', '探検する・調べる') },
+    { w: 'strategy', m: trP('策略', 'a plan of action', '戦略・作戦') },
+    { w: 'inspire', m: trP('啟發；鼓舞', 'to fill someone with motivation', '刺激する・鼓舞する') },
+    { w: 'journey', m: trP('旅程', 'an act of traveling from place to place', '旅・道のり') },
+    { w: 'grateful', m: trP('感激的', 'feeling or showing thanks', '感謝している') },
+    { w: 'confident', m: trP('有自信的', 'feeling sure of yourself', '自信のある') }
   ];
 
-  let cfg = { charId: 'fox_pet', customName: '我的專屬角色', customImg: '', coinsEarned: 0 };
+  let cfg = { charId: 'fox_pet', customName: trP('我的專屬角色', 'My Companion', 'マイパートナー'), customImg: '', coinsEarned: 0 };
   try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}') }; } catch (e) {}
 
   let drawerMode = ''; // '' | 'challenge' | 'chars'
@@ -191,6 +233,12 @@
   const drawerEl = document.getElementById('petDrawer');
   const dragZone = document.getElementById('petDragZone');
   const fileInput = document.getElementById('petCustomFileInput');
+
+  // 套用三語按鈕與初始氣泡
+  document.getElementById('btnQuickChallenge').textContent = trP('🎧 聽音挑戰', '🎧 Quiz', '🎧 クイズ');
+  document.getElementById('btnSwitchChar').textContent = trP('✨ 換角/上傳', '✨ Avatar', '✨ キャラ');
+  document.getElementById('btnOpenStudy').textContent = trP('📖 刷卡', '📖 Study', '📖 学習');
+  bubbleText.textContent = trP('嗨！今天準備好一起背單字了嗎？點我可以挑戰聽音拼字領金幣喔！', 'Hi! Ready to review words today? Tap me for an audio spelling challenge!', 'やっほー！今日も一緒に単語覚えよう！タップでクイズに挑戦できるよ！');
 
   function saveCfg() {
     try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
@@ -255,15 +303,15 @@
       if (!curQ) curQ = LISTEN_WORDS[Math.floor(Math.random() * LISTEN_WORDS.length)];
       drawerEl.innerHTML = `
         <div class="drawer-title">
-          <span>🎧 桌寵聽音拼字挑戰</span>
-          <span style="color:#007AFF;font-size:11px;">🪙 今日 +${cfg.coinsEarned}</span>
+          <span>${trP('🎧 桌寵聽音拼字挑戰', '🎧 Audio Spelling Quiz', '🎧 リスニング綴りクイズ')}</span>
+          <span style="color:#007AFF;font-size:11px;">🪙 ${trP('今日', 'Today', '今日')} +${cfg.coinsEarned}</span>
         </div>
-        <div style="font-size:11px;color:#636366;margin-bottom:6px;">中文提示：<strong>${curQ.m}</strong>（${curQ.w.length} 字母）</div>
-        <input id="petSpellInp" type="text" placeholder="輸入聽到的單字按 Enter..." autocomplete="off" />
+        <div style="font-size:11px;color:#636366;margin-bottom:6px;">${trP('提示：', 'Hint: ', 'ヒント：')}<strong>${curQ.m}</strong>（${trP(`${curQ.w.length} 字母`, `${curQ.w.length} letters`, `${curQ.w.length}文字`)}）</div>
+        <input id="petSpellInp" type="text" placeholder="${trP('輸入聽到的單字按 Enter...', 'Type the word & press Enter...', '聞こえた単語を入力してEnter...')}" autocomplete="off" />
         <div class="btn-row">
-          <button type="button" class="mini-btn" id="petPlayBtn">🔊 重播</button>
-          <button type="button" class="mini-btn blue" id="petCheckBtn">送出領金幣</button>
-          <button type="button" class="mini-btn" id="petCloseDrawer">收合</button>
+          <button type="button" class="mini-btn" id="petPlayBtn">${trP('🔊 重播', '🔊 Replay', '🔊 再生')}</button>
+          <button type="button" class="mini-btn blue" id="petCheckBtn">${trP('送出領金幣', 'Submit', '回答する')}</button>
+          <button type="button" class="mini-btn" id="petCloseDrawer">${trP('收合', 'Hide', '閉じる')}</button>
         </div>
       `;
       const inp = document.getElementById('petSpellInp');
@@ -273,10 +321,10 @@
         if (val === curQ.w) {
           cfg.coinsEarned += 20;
           saveCfg();
-          showBubble(`太棒了！答對「${curQ.w}」獲得 🪙 +20 金幣！再來一題嗎？`, false);
+          showBubble(trP(`太棒了！答對「${curQ.w}」獲得 🪙 +20 金幣！再來一題嗎？`, `Awesome! "${curQ.w}" is right — 🪙 +20 Coins! Ready for another?`, `すごい！「${curQ.w}」正解で 🪙 +20コイン獲得！もう1問いく？`), false);
           nextChallenge();
         } else {
-          showBubble(`差一點點！正確拼法是「${curQ.w}」（${curQ.m}），下次一定行！`, false);
+          showBubble(trP(`差一點點！正確拼法是「${curQ.w}」（${curQ.m}），下次一定行！`, `So close! The spelling is "${curQ.w}" (${curQ.m}). You’ve got the next one!`, `惜しい！正解は「${curQ.w}」（${curQ.m}）だよ。次はバッチリ！`), false);
           inp.value = '';
           inp.focus();
         }
@@ -288,17 +336,17 @@
     } else if (drawerMode === 'chars') {
       drawerEl.innerHTML = `
         <div class="drawer-title">
-          <span>✨ 桌寵形象與自訂圖片</span>
-          <button type="button" id="petCloseDrawer" style="border:none;background:none;color:#007AFF;font-weight:700;cursor:pointer;">完成</button>
+          <span>${trP('✨ 桌寵形象與自訂圖片', '✨ Companion Avatar', '✨ デスクトップ相棒変更')}</span>
+          <button type="button" id="petCloseDrawer" style="border:none;background:none;color:#007AFF;font-weight:700;cursor:pointer;">${trP('完成', 'Done', '完了')}</button>
         </div>
         <div class="char-grid">
-          <button type="button" class="char-chip ${cfg.charId==='fox_pet'?'active':''}" data-c="fox_pet">🦊 狐狸桌寵</button>
-          <button type="button" class="char-chip ${cfg.charId==='kohaku'?'active':''}" data-c="kohaku">🦊 小狐嚮導</button>
-          <button type="button" class="char-chip ${cfg.charId==='sakura'?'active':''}" data-c="sakura">🌸 美少女櫻奈</button>
-          <button type="button" class="char-chip ${cfg.charId==='soma'?'active':''}" data-c="soma">💙 美少男蒼真</button>
+          <button type="button" class="char-chip ${cfg.charId==='fox_pet'?'active':''}" data-c="fox_pet">🦊 ${PRESETS.fox_pet.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='kohaku'?'active':''}" data-c="kohaku">🦊 ${PRESETS.kohaku.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='sakura'?'active':''}" data-c="sakura">🌸 ${PRESETS.sakura.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='soma'?'active':''}" data-c="soma">💙 ${PRESETS.soma.name}</button>
         </div>
-        <input id="petCustomNameInp" type="text" value="${cfg.customName || ''}" placeholder="自訂角色名稱（例：我的老婆）" />
-        <button type="button" class="mini-btn blue" id="petUploadBtn" style="width:100%;">🖼️ 上傳自訂圖片 / GIF 作為桌寵</button>
+        <input id="petCustomNameInp" type="text" value="${cfg.customName || ''}" placeholder="${trP('自訂角色名稱（例：我的專屬伴侶）', 'Custom companion name', 'カスタムキャラ名')}" />
+        <button type="button" class="mini-btn blue" id="petUploadBtn" style="width:100%;">${trP('🖼️ 上傳自訂圖片 / GIF 作為桌寵', '🖼️ Upload Custom Image / GIF', '🖼️ カスタム画像 / GIF を設定')}</button>
       `;
       drawerEl.querySelectorAll('[data-c]').forEach((b) => {
         b.onclick = () => {
@@ -347,12 +395,19 @@
       window.LZHDesktopWidget.movePetBy(dx, dy);
     }
   });
+  let pokeSeq = 0;
   window.addEventListener('mouseup', () => {
     if (dragging && !moved) {
       imgEl.classList.remove('poke');
       void imgEl.offsetWidth;
       imgEl.classList.add('poke');
-      const line = REMINDERS[Math.floor(Math.random() * REMINDERS.length)];
+      const tag = document.createElement('div');
+      tag.className = 'poke-float-tag';
+      tag.textContent = trP('💕 +2 好感', '💕 +2 Bond', '💕 好感+2');
+      dragZone.appendChild(tag);
+      setTimeout(() => tag.remove(), 1200);
+      pokeSeq += 1;
+      const line = REMINDERS[pokeSeq % REMINDERS.length];
       showBubble(line, false);
     }
     dragging = false;

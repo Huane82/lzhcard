@@ -18,6 +18,86 @@
     const STATE_KEY = 'lzh_offline_pack_registry_v1';
     const WIFI_ONLY_KEY = 'lzh_offline_pack_wifi_only';
 
+    function getResLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trRes(zh, en, ja) {
+        const lang = getResLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
+    const PACK_I18N = {
+        'dict-en-core': {
+            cat: { en: 'Dictionary Packs (0 AI Quota)', ja: '辞書パック（AI枠消費0）' },
+            title: { en: 'Core 2,000 + High School 7,000 English Dictionary', ja: '基礎2000＋高校7000コア英和辞書' },
+            desc: { en: 'Offline meanings, IPA, POS, natural examples & translations for instant auto-fill.', ja: '意味・発音記号・品詞・例文を完全オフラインで自動入力。' }
+        },
+        'dict-en-exams': {
+            cat: { en: 'Dictionary Packs (0 AI Quota)', ja: '辞書パック（AI枠消費0）' },
+            title: { en: 'TOEIC + TOEFL / IELTS + GRE Advanced Dictionary', ja: 'TOEIC・TOEFL/IELTS・GRE 上級辞書' },
+            desc: { en: 'High-frequency business, academic & GRE exam vocabulary with example sentences.', ja: 'ビジネス・学術試験・GRE頻出語彙と自然な例文を収録。' }
+        },
+        'dict-ja-jlpt': {
+            cat: { en: 'Dictionary Packs (0 AI Quota)', ja: '辞書パック（AI枠消費0）' },
+            title: { en: 'Japanese JLPT N5–N1 Dictionary Pack', ja: '日本語 JLPT N5–N1 辞書パック' },
+            desc: { en: 'Includes hiragana readings, definitions, and natural Japanese example sentences.', ja: 'ひらがな読み・意味・自然な日本語例文を収録。' }
+        },
+        'audio-en-words': {
+            cat: { en: 'Audio Packs (Offline Pronunciation)', ja: '音声パック（オフライン発音）' },
+            title: { en: 'US English Voice · Offline Word Audio', ja: 'アメリカ英語・単語オフライン音声' },
+            desc: { en: 'Pre-cached word pronunciation for offline flashcard review.', ja: 'オフラインでも安定して単語発音を再生可能。' }
+        },
+        'audio-en-sentences': {
+            cat: { en: 'Audio Packs (Offline Pronunciation)', ja: '音声パック（オフライン発音）' },
+            title: { en: 'US English Voice · Example Sentence Audio', ja: 'アメリカ英語・例文朗読パック' },
+            desc: { en: 'Offline example sentence audio pack; delete anytime to free space.', ja: '例文のオフライン音声パック（いつでも削除可能）。' }
+        },
+        'voice-guide-zh': {
+            cat: { en: 'Kohaku Guide Packs (Optional)', ja: 'こはくガイド音声パック（任意）' },
+            title: { en: 'Kohaku Guide · Chinese Pack', ja: 'こはくガイド・中国語パック' },
+            desc: { en: 'Traditional Chinese guide voice data.', ja: '繁体字中国語ガイド音声データ。' }
+        },
+        'voice-guide-ja': {
+            cat: { en: 'Kohaku Guide Packs (Optional)', ja: 'こはくガイド音声パック（任意）' },
+            title: { en: 'Kohaku Guide · Japanese Pack', ja: 'こはくガイド・日本語パック' },
+            desc: { en: 'Japanese anime-style guide voice data.', ja: 'アニメ風日本語ガイド音声データ。' }
+        },
+        'voice-guide-en': {
+            cat: { en: 'Kohaku Guide Packs (Optional)', ja: 'こはくガイド音声パック（任意）' },
+            title: { en: 'Kohaku Guide · English Pack', ja: 'こはくガイド・英語パック' },
+            desc: { en: 'Lively US English guide voice data.', ja: '明るい英語ガイド音声データ。' }
+        },
+        'world-3d-pack': {
+            cat: { en: 'Game Expansion Pack', ja: 'ゲーム拡張パック' },
+            title: { en: '3D Adventure World Expansion', ja: '3D アドベンチャー拡張パック' },
+            desc: { en: 'Three.js 3D world assets & avatar loaders (Staging / Desktop & Mobile App).', ja: '3Dワールド描画アセットとキャラローダー（テスト版／アプリ向け）。' }
+        }
+    };
+
+    function getPackField(p, field) {
+        const lang = getResLang();
+        if (lang !== 'zh-TW' && PACK_I18N[p.id]) {
+            const key = field === 'category' ? 'cat' : field;
+            if (PACK_I18N[p.id][key] && PACK_I18N[p.id][key][lang]) {
+                return PACK_I18N[p.id][key][lang];
+            }
+        }
+        return p[field];
+    }
+
     const PACKS = [
         {
             id: 'dict-en-core',
@@ -290,8 +370,9 @@
         const visiblePacks = PACKS.filter((p) => p.id !== 'world-3d-pack' || world3dAllowed);
         const groups = new Map();
         visiblePacks.forEach((p) => {
-            if (!groups.has(p.category)) groups.set(p.category, []);
-            groups.get(p.category).push(p);
+            const cat = getPackField(p, 'category');
+            if (!groups.has(cat)) groups.set(cat, []);
+            groups.get(cat).push(p);
         });
 
         let groupsHtml = '';
@@ -305,17 +386,19 @@
                             const installed = Boolean(rec && rec.installed);
                             const dl = downloadingMap.get(p.id);
                             const lockedWeb = p.appOnly && !isNativeOrDesktop();
-                            const sizeText = installed && rec.bytes > 0 ? `已佔用 ${formatBytes(rec.bytes)}` : p.estSizeLabel;
+                            const sizeText = installed && rec.bytes > 0
+                                ? trRes(`已佔用 ${formatBytes(rec.bytes)}`, `Using ${formatBytes(rec.bytes)}`, `使用容量 ${formatBytes(rec.bytes)}`)
+                                : p.estSizeLabel;
                             return `
                                 <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex items-start justify-between gap-3">
                                     <div class="min-w-0 space-y-1">
                                         <div class="flex items-center gap-1.5 flex-wrap">
-                                            <span class="text-sm font-bold text-slate-900 dark:text-white">${p.title}</span>
-                                            ${p.recommended ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#007AFF]/10 text-[#007AFF]">推薦</span>' : ''}
-                                            ${installed ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">已下載</span>' : ''}
+                                            <span class="text-sm font-bold text-slate-900 dark:text-white">${getPackField(p, 'title')}</span>
+                                            ${p.recommended ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#007AFF]/10 text-[#007AFF]">${trRes('推薦', 'Recommended', 'おすすめ')}</span>` : ''}
+                                            ${installed ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">${trRes('已下載', 'Installed', '導入済')}</span>` : ''}
                                         </div>
-                                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${p.desc}</p>
-                                        <div class="text-[11px] font-mono text-slate-400">${sizeText}${lockedWeb ? ' · 僅限 App / 電腦版開啟' : ''}</div>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${getPackField(p, 'desc')}</p>
+                                        <div class="text-[11px] font-mono text-slate-400">${sizeText}${lockedWeb ? trRes(' · 僅限 App / 電腦版開啟', ' · App / Desktop only', ' · アプリ／PC版限定') : ''}</div>
                                         ${dl ? `
                                             <div class="pt-1 space-y-1">
                                                 <div class="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
@@ -327,10 +410,10 @@
                                     </div>
                                     <div class="shrink-0 flex items-center gap-1.5">
                                         ${dl
-                                            ? `<span class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400">下載中</span>`
+                                            ? `<span class="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-400">${trRes('下載中', 'Downloading', 'DL中')}</span>`
                                             : installed
-                                                ? `<button type="button" data-res-delete="${p.id}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 cursor-pointer">刪除</button>`
-                                                : `<button type="button" data-res-download="${p.id}" ${lockedWeb ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold apple-btn-primary cursor-pointer ${lockedWeb ? 'opacity-40 cursor-not-allowed' : ''}">下載</button>`
+                                                ? `<button type="button" data-res-delete="${p.id}" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 hover:bg-rose-100 cursor-pointer">${trRes('刪除', 'Delete', '削除')}</button>`
+                                                : `<button type="button" data-res-download="${p.id}" ${lockedWeb ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl text-xs font-semibold apple-btn-primary cursor-pointer ${lockedWeb ? 'opacity-40 cursor-not-allowed' : ''}">${trRes('下載', 'Download', 'ダウンロード')}</button>`
                                         }
                                     </div>
                                 </div>
@@ -345,14 +428,14 @@
             <div class="space-y-5">
                 <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                        <div class="text-sm font-bold text-slate-900 dark:text-white">離線資源與模組管理</div>
+                        <div class="text-sm font-bold text-slate-900 dark:text-white">${trRes('離線資源與模組管理', 'Offline Packs & Resource Manager', 'オフラインリソース管理')}</div>
                         <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            已安裝 <strong>${installedCount}</strong> 個資源包 · 本機快取 ${formatBytes(totalInstalledBytes)}（更新 App 不會清除）
+                            ${trRes(`已安裝 <strong>${installedCount}</strong> 個資源包 · 本機快取 ${formatBytes(totalInstalledBytes)}（更新 App 不會清除）`, `Installed <strong>${installedCount}</strong> pack(s) · Local cache ${formatBytes(totalInstalledBytes)} (kept across app updates)`, `<strong>${installedCount}</strong> パック導入済 · キャッシュ ${formatBytes(totalInstalledBytes)}（更新時も保持）`)}
                         </div>
                     </div>
                     <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
                         <input type="checkbox" id="lzhResWifiOnlyChk" ${isWifiOnly() ? 'checked' : ''} class="accent-[#007AFF] w-4 h-4">
-                        <span>僅在 Wi‑Fi 下載</span>
+                        <span>${trRes('僅在 Wi‑Fi 下載', 'Wi‑Fi only downloads', 'Wi‑Fi接続時のみDL')}</span>
                     </label>
                 </div>
 
@@ -397,6 +480,13 @@
         document.addEventListener('DOMContentLoaded', () => setTimeout(autoWarmCorePack, 2500));
     } else {
         setTimeout(autoWarmCorePack, 2500);
+    }
+
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:language-changed', () => {
+            const el = document.getElementById(MODAL_ID);
+            if (el && !el.classList.contains('hidden')) renderModal();
+        });
     }
 
     global.LZHOfflineResources = {

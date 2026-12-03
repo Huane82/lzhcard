@@ -937,6 +937,91 @@ function renderPreviewStatsBadge(deck, monthKey = getCurrentMonthKey()) {
     `;
 }
 
+function getStorePublicApiBase() {
+    if (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE) {
+        return window.LZH_API_BASE.replace(/\/+$/, '');
+    }
+    if (typeof SHARED_BACKEND_URL !== 'undefined' && SHARED_BACKEND_URL) {
+        return String(SHARED_BACKEND_URL).replace(/\/+$/, '');
+    }
+    return 'https://lzhcard-server.tailee5605.ts.net';
+}
+
+function normalizeApiStoreCard(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const word = String(raw.word || raw.front || '').trim();
+    if (!word) return null;
+    return {
+        word,
+        pos: String(raw.pos || '').trim(),
+        phonetic: String(raw.phonetic || raw.ipa || '').trim(),
+        meaning: String(raw.meaning || raw.back || raw.translation || '').trim(),
+        sentence: String(raw.sentence || raw.example || '').trim(),
+        translation: String(raw.translation || raw.sentenceTranslation || '').trim()
+    };
+}
+
+async function fetchPublicStoreDecksFallback() {
+    try {
+        const res = await fetch(`${getStorePublicApiBase()}/v1/store/decks?limit=80`, { method: 'GET' });
+        if (!res.ok) return [];
+        const data = await res.json().catch(() => ({}));
+        if (!data || !Array.isArray(data.decks)) return [];
+        return data.decks.map((d) => {
+            const previewWords = Array.isArray(d.cardsPreview)
+                ? d.cardsPreview.map(normalizeApiStoreCard).filter(Boolean)
+                : [];
+            const cardCount = Math.max(previewWords.length, Number(d.cardCount) || 0);
+            return {
+                id: String(d.id || d.uuid || ''),
+                title: String(d.title || '未命名字庫'),
+                desc: String(d.description || ''),
+                category: String(d.category || '通用'),
+                author: String(d.authorName || '匿名'),
+                authorId: String(d.authorUid || d.authorUserId || ''),
+                authorAvatar: String(d.authorAvatar || ''),
+                price: Math.max(0, Number(d.price) || 0),
+                cardCount,
+                words: previewWords,
+                needsFullWordsFetch: cardCount > previewWords.length || previewWords.length === 0,
+                views: Math.max(0, Number(d.viewsCount) || 0),
+                downloads: Math.max(0, Number(d.downloadsCount) || 0),
+                downloadCount: Math.max(0, Number(d.downloadsCount) || 0),
+                likesCount: Math.max(0, Number(d.likesCount) || 0),
+                favoritesCount: Math.max(0, Number(d.favoritesCount) || 0),
+                monthlyViews: Math.max(0, Number(d.monthlyViews) || 0),
+                monthlyDownloads: Math.max(0, Number(d.monthlyDownloads) || 0),
+                monthKey: String(d.statMonthKey || getCurrentMonthKey()),
+                createdAt: Number(d.createdAt) || Date.now()
+            };
+        }).filter((d) => d.id);
+    } catch (_) {
+        return [];
+    }
+}
+
+async function ensureFullDeckWordsLoaded(deck) {
+    if (!deck || !deck.id) return deck;
+    const curLen = Array.isArray(deck.words) ? deck.words.length : 0;
+    const expectedLen = Math.max(curLen, Number(deck.cardCount) || 0);
+    if (curLen > 0 && !deck.needsFullWordsFetch && curLen >= expectedLen) {
+        return deck;
+    }
+    try {
+        const res = await fetch(`${getStorePublicApiBase()}/v1/store/decks/${encodeURIComponent(deck.id)}`, { method: 'GET' });
+        if (res.ok) {
+            const data = await res.json().catch(() => ({}));
+            const rawCards = data && data.deck && Array.isArray(data.deck.cards) ? data.deck.cards : [];
+            if (rawCards.length > 0) {
+                deck.words = rawCards.map(normalizeApiStoreCard).filter(Boolean);
+                deck.cardCount = deck.words.length;
+                deck.needsFullWordsFetch = false;
+            }
+        }
+    } catch (_) {}
+    return deck;
+}
+
 async function renderStore(options = {}) {
     const container = document.getElementById('storeContainer');
     if (!container) return;
@@ -951,17 +1036,27 @@ async function renderStore(options = {}) {
     const monthKey = getCurrentMonthKey();
 
     if (!skipFetch || !Array.isArray(window.storeDecks) || window.storeDecks.length === 0) {
+        let fetchedFromFirestore = false;
         try {
-            if (typeof db !== 'undefined') {
+            if (typeof db !== 'undefined' && db) {
                 const snapshot = await db.collection('storeDecks').orderBy('createdAt', 'desc').get();
-                window.storeDecks = snapshot.docs.map(doc => ({
-                    id: doc.id,
-                    ...doc.data()
-                }));
-                syncUserStoreReactions(window.storeDecks);
+                if (snapshot && Array.isArray(snapshot.docs) && snapshot.docs.length > 0) {
+                    window.storeDecks = snapshot.docs.map(doc => ({
+                        id: doc.id,
+                        ...doc.data()
+                    }));
+                    fetchedFromFirestore = true;
+                    syncUserStoreReactions(window.storeDecks);
+                }
             }
         } catch (err) {
-            console.warn("無法從雲端拉取商店資料，嘗試讀取快取：", err);
+            console.warn("無法從雲端拉取商店資料，切換至公開 API 備援：", err);
+        }
+        if (!fetchedFromFirestore && (!Array.isArray(window.storeDecks) || window.storeDecks.length === 0)) {
+            const apiDecks = await fetchPublicStoreDecksFallback();
+            if (apiDecks.length > 0) {
+                window.storeDecks = apiDecks;
+            }
         }
     }
 
@@ -1012,7 +1107,7 @@ async function renderStore(options = {}) {
         const isAuthor = currentUid && deck.authorId === currentUid;
         const isPurchased = isStoreDeckPurchased(deck.id, currentUid);
         const canDelete = (isAuthor || isAdmin) && !isGuestUser() && !deck.isOfflineSnapshot;
-        const wordCount = Array.isArray(deck.words) ? deck.words.length : 0;
+        const wordCount = Math.max(Array.isArray(deck.words) ? deck.words.length : 0, Number(deck.cardCount) || 0);
         const authorName = deck.author || anonymousText;
         const safeAuthorName = escapeStoreHTML(authorName);
         const safeTitle = escapeStoreHTML(deck.title);
@@ -1158,9 +1253,11 @@ async function renderStore(options = {}) {
     }).join('');
 }
 
-function openStoreDeckPreview(deckId) {
+async function openStoreDeckPreview(deckId) {
     const deck = resolveStoreDeckById(deckId);
     if (!deck) return;
+
+    await ensureFullDeckWordsLoaded(deck);
 
     _currentPreviewDeckId = deckId;
     const titleEl = document.getElementById('previewDeckTitle');
@@ -1229,15 +1326,15 @@ function openStoreDeckPreview(deckId) {
 
     if (typeof openModal === 'function') openModal('storePreviewModal');
 
-    // 👁️ 觸發防刷觀看次數統計
-    if (!deck.isOfflineSnapshot) {
+    // 👁️ 觸發防刷觀看次數統計（訪客跳過 Firestore 寫入以避免權限錯誤）
+    if (!deck.isOfflineSnapshot && !isGuestUser()) {
         recordStoreDeckView(deckId);
     }
 }
 
 function openPublishModal() {
     if (isGuestUser()) {
-        if (typeof showToast === 'function') showToast(storeTr('toastStoreLoginRequired', '請先登入帳號才能使用商城功能！'), 'warning');
+        if (typeof showToast === 'function') showToast(storeTr('toastStorePublishLoginRequired', '訪客模式可免費下載 0 金幣字庫；登入帳號後即可發布自己的字庫！'), 'warning');
         return;
     }
 
@@ -1267,7 +1364,7 @@ function openPublishModal() {
 
 async function submitPublishDeck() {
     if (isGuestUser()) {
-        if (typeof showToast === 'function') showToast(storeTr('toastStoreLoginRequired', '請先登入帳號才能使用商城功能！'), 'warning');
+        if (typeof showToast === 'function') showToast(storeTr('toastStorePublishLoginRequired', '訪客模式可免費下載 0 金幣字庫；登入帳號後即可發布自己的字庫！'), 'warning');
         return;
     }
 
@@ -1553,20 +1650,22 @@ function renderStoreGuestNoticeBanner() {
     `;
 }
 
-function importStoreDeck(deckId) {
+async function importStoreDeck(deckId) {
     const deck = resolveStoreDeckById(deckId);
     if (!deck) return;
 
     const isPaid = Number(deck.price || 0) > 0;
     const guest = isGuestUser();
 
-    // v15.2：訪客可免費下載 0 金幣字庫並僅存本機；付費字庫仍須登入購買
+    // v15.5：訪客可免費下載 0 金幣字庫並僅存本機；付費字庫仍須登入購買
     if (guest && isPaid) {
         if (typeof showToast === 'function') {
             showToast(storeTr('toastStorePaidLoginRequired', '付費字庫需登入帳號才可購買並保存於雲端！'), 'warning');
         }
         return;
     }
+
+    await ensureFullDeckWordsLoaded(deck);
 
     const now = Date.now();
     let addedCount = 0;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v15.4.3';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15.5.0';
 const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
 
 const APP_SHELL_ASSETS = [

@@ -7,22 +7,43 @@
  */
 
 (function () {
+    function getUiLang() {
+        try {
+            const raw = (typeof window.getCurrentLanguage === 'function' ? window.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trSync(zh, en, ja) {
+        const lang = getUiLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
     function getSafeDefaultCatName() {
         if (typeof t === 'function') {
             const val = t('defaultCategoryName');
             if (val && val !== 'defaultCategoryName') return val;
         }
-        return '預設字庫';
+        return trSync('預設字庫', 'Default Deck', 'デフォルト');
     }
 
     function formatIntervalShort(days) {
-        if (!days || days < 0.02) return '10 分鐘後';
+        if (!days || days < 0.02) return trSync('10 分鐘後', 'in 10m', '10分後');
         if (days < 1) {
             const hrs = Math.max(1, Math.round(days * 24));
-            return `${hrs} 小時後`;
+            return trSync(`${hrs} 小時後`, `in ${hrs}h`, `${hrs}時間後`);
         }
         const d = Math.round(days);
-        return `${d} 天後`;
+        return trSync(`${d} 天後`, `in ${d}d`, `${d}日後`);
     }
 
     function getActiveFilteredCards() {
@@ -94,13 +115,13 @@
             const homeBadge = document.getElementById('homeFsrsDueBadge');
             if (homeBadge) {
                 if (pool.length === 0) {
-                    homeBadge.innerText = '尚無單字';
+                    homeBadge.innerText = trSync('尚無單字', 'No words yet', '単語なし');
                 } else if (dueCount > 0) {
-                    homeBadge.innerText = `🔥 待複習 ${dueCount} · 新字 ${newCount}`;
+                    homeBadge.innerText = trSync(`🔥 待複習 ${dueCount} · 新字 ${newCount}`, `🔥 Due ${dueCount} · New ${newCount}`, `🔥 復習 ${dueCount} · 新規 ${newCount}`);
                 } else if (newCount > 0) {
-                    homeBadge.innerText = `🆕 待學新字 ${newCount}`;
+                    homeBadge.innerText = trSync(`🆕 待學新字 ${newCount}`, `🆕 ${newCount} New Words`, `🆕 新規 ${newCount} 語`);
                 } else {
-                    homeBadge.innerText = '✨ 今日到期已清空';
+                    homeBadge.innerText = trSync('✨ 今日到期已清空', '✨ All Due Cleared', '✨ 今日の復習完了');
                 }
             }
 
@@ -134,16 +155,16 @@
             const sessionBadge = document.getElementById('fsrsSessionBadge');
             if (sessionBadge) {
                 if (isManualFree) {
-                    sessionBadge.innerText = '💪 自由加練中（點擊切回排程）';
+                    sessionBadge.innerText = trSync('💪 自由加練中（點擊切回排程）', '💪 Free Practice (Tap for FSRS)', '💪 フリー練習中（タップでFSRSへ）');
                     sessionBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer';
                 } else if (dueCount > 0) {
-                    sessionBadge.innerText = `🔥 今日到期：${dueCount} 字 · 點擊自由加練`;
+                    sessionBadge.innerText = trSync(`🔥 今日到期：${dueCount} 字 · 點擊自由加練`, `🔥 Due Today: ${dueCount} · Tap for Free Mode`, `🔥 今日の復習：${dueCount} 語 · タップでフリー練習`);
                     sessionBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200 dark:border-brand-800 transition cursor-pointer';
                 } else if (newCount > 0) {
-                    sessionBadge.innerText = `🆕 新字學習 (${newCount}) · 點擊自由加練`;
+                    sessionBadge.innerText = trSync(`🆕 新字學習 (${newCount}) · 點擊自由加練`, `🆕 New Words (${newCount}) · Tap for Free Mode`, `🆕 新規単語 (${newCount}) · タップでフリー練習`);
                     sessionBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-brand-50 hover:bg-brand-100 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200 dark:border-brand-800 transition cursor-pointer';
                 } else {
-                    sessionBadge.innerText = '✨ 自由加練模式';
+                    sessionBadge.innerText = trSync('✨ 自由加練模式', '✨ Free Practice Mode', '✨ フリー練習モード');
                     sessionBadge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer';
                 }
             }
@@ -199,7 +220,11 @@
                         lvBack.className = `px-2.5 py-1 rounded-full text-xs font-bold border ${freeLvInfo.color}`;
                     }
 
-                    metaText = `⚡ 考前臨時熟悉 · 連對 ${freeStreakNum}/2（不影響 FSRS）`;
+                    metaText = trSync(
+                        `⚡ 考前臨時熟悉 · 連對 ${freeStreakNum}/2（不影響 FSRS）`,
+                        `⚡ Cramming Streak ${freeStreakNum}/2 (Does not affect FSRS)`,
+                        `⚡ 試験前フリー練習 · 連続正解 ${freeStreakNum}/2（FSRSに影響なし）`
+                    );
 
                     if (typeof previewFreePracticeTransitions === 'function') {
                         const previews = previewFreePracticeTransitions(card);
@@ -223,11 +248,11 @@
                     }
 
                     if (!card.state || card.state === 'new') {
-                        metaText = '🆕 全新單字';
+                        metaText = trSync('🆕 全新單字', '🆕 New Word', '🆕 新規単語');
                     } else if (typeof calculateRetrievability === 'function') {
                         const rPct = Math.round(calculateRetrievability(card, now) * 100);
                         const sDays = Math.max(0.1, card.stability || 0).toFixed(1);
-                        metaText = `保留率 ${rPct}% · 穩定度 ${sDays}天`;
+                        metaText = trSync(`保留率 ${rPct}% · 穩定度 ${sDays}天`, `Retention ${rPct}% · Stability ${sDays}d`, `記憶率 ${rPct}% · 安定度 ${sDays}日`);
                     }
 
                     const s = Math.max(0.5, card.stability || 1);
@@ -240,10 +265,10 @@
                         if (p3 && previews[3]) p3.innerText = previews[3];
                         if (p4 && previews[4]) p4.innerText = previews[4];
                     } else {
-                        if (p1) p1.innerText = '10 分鐘後';
-                        if (p2) p2.innerText = isNew ? '12 小時後' : formatIntervalShort(s * 0.8);
-                        if (p3) p3.innerText = isNew ? '1 天後' : formatIntervalShort(s * 2.2);
-                        if (p4) p4.innerText = isNew ? '4 天後' : formatIntervalShort(s * 3.5);
+                        if (p1) p1.innerText = trSync('10 分鐘後', 'in 10m', '10分後');
+                        if (p2) p2.innerText = isNew ? trSync('12 小時後', 'in 12h', '12時間後') : formatIntervalShort(s * 0.8);
+                        if (p3) p3.innerText = isNew ? trSync('1 天後', 'in 1d', '1日後') : formatIntervalShort(s * 2.2);
+                        if (p4) p4.innerText = isNew ? trSync('4 天後', 'in 4d', '4日後') : formatIntervalShort(s * 3.5);
                     }
                 }
             }
@@ -274,6 +299,9 @@
     }
 
     window.addEventListener('lzh:state-updated', () => {
+        window.refreshFSRSUIBadges();
+    });
+    window.addEventListener('lzh:language-changed', () => {
         window.refreshFSRSUIBadges();
     });
 })();

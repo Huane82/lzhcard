@@ -961,6 +961,47 @@
        🏠 主頁冒險面板 (Render Home Game & Arena Portal)
        ========================================================================== */
 
+    function getGameUiLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trGame(zh, en, ja) {
+        const lang = getGameUiLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
+    function localizeRankTier(tierStr) {
+        const raw = String(tierStr || '青銅 III').trim();
+        const lang = getGameUiLang();
+        if (lang === 'zh-TW') return raw;
+        const map = {
+            '青銅': lang === 'en' ? 'Bronze' : 'ブロンズ',
+            '白銀': lang === 'en' ? 'Silver' : 'シルバー',
+            '黃金': lang === 'en' ? 'Gold' : 'ゴールド',
+            '白金': lang === 'en' ? 'Platinum' : 'プラチナ',
+            '鑽石': lang === 'en' ? 'Diamond' : 'ダイヤ',
+            '大師': lang === 'en' ? 'Master' : 'マスター',
+            '宗師': lang === 'en' ? 'Grandmaster' : 'グランドマスター',
+            '王者': lang === 'en' ? 'Challenger' : 'チャレンジャー'
+        };
+        for (const k of Object.keys(map)) {
+            if (raw.startsWith(k)) return map[k] + raw.slice(k.length);
+        }
+        return raw;
+    }
+
     function renderHomePortal() {
         const container = document.getElementById('homeGamePortalContainer');
         if (!container) return;
@@ -979,7 +1020,7 @@
         const coins = Math.max(0, Number(u.coins) || 0);
         const streakDays = Math.max(0, Number(prog.streakDays) || 0);
         const streakShields = Math.min(STREAK_SHIELD_MAX, Math.max(0, Number(prog.streakShields) || 0));
-        const rankTier = prog.rankTier || '青銅 III';
+        const rankTier = localizeRankTier(prog.rankTier || '青銅 III');
         const rankPoints = Math.max(0, Number(prog.rankPoints) || 0);
 
         const daily = getDailyProgress();
@@ -1006,8 +1047,8 @@
                                     <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeGameHTML(rankTier)}</span>
                                     ${memBadgeHtml}
                                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">${rankPoints} RP</span>
-                                    <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">🔥 ${streakDays} 天</span>
-                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-800" title="漏學 1 天時自動消耗護盾保護連勝">🛡️ ${streakShields}/${STREAK_SHIELD_MAX}</span>
+                                    <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">🔥 ${trGame(`${streakDays} 天`, `${streakDays}d`, `${streakDays}日`)}</span>
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-800" title="${trGame('漏學 1 天時自動消耗護盾保護連勝', 'Auto-consumed to protect your streak if you miss 1 day', '1日休んでも自動で連続記録を保護')}">🛡️ ${streakShields}/${STREAK_SHIELD_MAX}</span>
                                     <span class="text-[11px] font-bold text-amber-500">🪙 ${coins}</span>
                                 </div>
                                 <div class="flex items-center gap-2 mt-1">
@@ -1021,11 +1062,11 @@
 
                         <div class="flex items-center gap-1.5 flex-wrap">
                             ${streakShields < STREAK_SHIELD_MAX ? `
-                                <button type="button" onclick="GameEngine.buyStreakShield()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[11px] font-bold transition cursor-pointer" title="花費 ${STREAK_SHIELD_COST} 金幣購買連勝冷凍護盾">
-                                    🛡️ +1 護盾 (${STREAK_SHIELD_COST}🪙)
+                                <button type="button" onclick="GameEngine.buyStreakShield()" class="px-2.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 hover:bg-sky-100 dark:hover:bg-sky-900/70 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 text-[11px] font-bold transition cursor-pointer" title="${trGame(`花費 ${STREAK_SHIELD_COST} 金幣購買連勝冷凍護盾`, `Buy a Streak Shield for ${STREAK_SHIELD_COST} coins`, `${STREAK_SHIELD_COST} コインで連続記録シールドを購入`)}">
+                                    🛡️ ${trGame('+1 護盾', '+1 Shield', '+1 シールド')} (${STREAK_SHIELD_COST}🪙)
                                 </button>
                             ` : ''}
-                            <button type="button" onclick="GameEngine.toggleSfxMute()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 text-xs font-bold transition cursor-pointer" title="切換音效">
+                            <button type="button" onclick="GameEngine.toggleSfxMute()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 text-xs font-bold transition cursor-pointer" title="${trGame('切換音效', 'Toggle Sound FX', '効果音を切替')}">
                                 <i class="fa-solid ${muted ? 'fa-volume-xmark text-rose-500' : 'fa-volume-high text-brand-500'}"></i>
                             </button>
                             <button type="button" onclick="GameEngine.openDailyChest()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition flex items-center gap-1.5 cursor-pointer ${chestReady
@@ -1034,7 +1075,7 @@
                                     ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
                                     : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}">
                                 <span>🎁</span>
-                                <span>${chestReady ? '開啟每日寶箱！' : (daily.chestOpened ? '今日寶箱已領取' : `寶箱進度 ${Math.min(daily.reviews, DAILY_CHEST_GOAL)}/${DAILY_CHEST_GOAL}`)}</span>
+                                <span>${chestReady ? trGame('開啟每日寶箱！', 'Open Daily Chest!', 'デイリー宝箱を開く！') : (daily.chestOpened ? trGame('今日寶箱已領取', 'Chest Claimed', '宝箱受取済') : trGame(`寶箱進度 ${Math.min(daily.reviews, DAILY_CHEST_GOAL)}/${DAILY_CHEST_GOAL}`, `Chest ${Math.min(daily.reviews, DAILY_CHEST_GOAL)}/${DAILY_CHEST_GOAL}`, `宝箱 ${Math.min(daily.reviews, DAILY_CHEST_GOAL)}/${DAILY_CHEST_GOAL}`))}</span>
                             </button>
                         </div>
                     </div>
@@ -1058,13 +1099,14 @@
         const daily = getDailyProgress();
         if (daily.chestOpened) {
             if (typeof global.showToast === 'function') {
-                global.showToast('🎁 您今天已經領取過每日神秘寶箱囉，明天繼續加油！', 'info');
+                global.showToast(trGame('🎁 您今天已經領取過每日神秘寶箱囉，明天繼續加油！', '🎁 You already claimed today’s Daily Chest. Come back tomorrow!', '🎁 今日のデイリー宝箱はすでに受け取り済みです。また明日頑張ろう！'), 'info');
             }
             return false;
         }
         if (daily.reviews < DAILY_CHEST_GOAL) {
             if (typeof global.showToast === 'function') {
-                global.showToast(`⏳ 還差 ${DAILY_CHEST_GOAL - daily.reviews} 張單字卡就能開啟今日神秘寶箱！`, 'warning');
+                const remain = DAILY_CHEST_GOAL - daily.reviews;
+                global.showToast(trGame(`⏳ 還差 ${remain} 張單字卡就能開啟今日神秘寶箱！`, `⏳ Review ${remain} more card(s) to unlock today’s Daily Chest!`, `⏳ あと ${remain} 枚復習すると今日の宝箱が開きます！`), 'warning');
             }
             return false;
         }
@@ -2399,6 +2441,12 @@
             } else if (typeof global.MultiplayerEngine !== 'undefined' && typeof global.MultiplayerEngine.checkUrlDuelInvite === 'function') {
                 global.MultiplayerEngine.checkUrlDuelInvite();
             }
+        });
+    }
+
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:language-changed', () => {
+            renderHomePortal();
         });
     }
 

@@ -435,6 +435,7 @@ jobs:
             APP_BUNDLE_VER="1"
             plutil -replace CFBundleVersion -string "$APP_BUNDLE_VER" "$APP_PLIST"
           fi
+          plutil -replace CFBundleLocalizations -json '["en","zh-Hant","ja"]' "$APP_PLIST" || true
 
           if [ -f "$EXT_PLIST" ]; then
             EXT_SHORT_VER=$(plutil -extract CFBundleShortVersionString raw -o - "$EXT_PLIST" 2>/dev/null || true)

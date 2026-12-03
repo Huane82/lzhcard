@@ -249,6 +249,8 @@ function setAuthTriggerBusy(isBusy, providerLabel = '') {
 }
 
 function dismissWelcomeModalOnAuthSuccess() {
+  try { localStorage.setItem('lzhcard_lang_picked_v1', 'true'); } catch (e) {}
+  if (typeof closeFirstLaunchLangModal === 'function') closeFirstLaunchLangModal();
   if (typeof closeWelcomeModal === 'function') {
     closeWelcomeModal();
   } else if (typeof closeModal === 'function') {
