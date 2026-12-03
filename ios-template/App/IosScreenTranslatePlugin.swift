@@ -105,6 +105,8 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
     private let ipcQueue = DispatchQueue(label: "com.lzhcard.app.loopback.ipc", qos: .userInitiated)
     private let ipcListenerQueue = DispatchQueue(label: "com.lzhcard.app.loopback.nwlistener", qos: .userInitiated)
     private let ipcClientQueue = DispatchQueue(label: "com.lzhcard.app.loopback.clients", qos: .userInitiated, attributes: .concurrent)
+    private let companionSyncQueue = DispatchQueue(label: "com.lzhcard.app.companion.sync", qos: .utility)
+    private var lastWidgetReloadAt: TimeInterval = 0
     private var nwListener: NWListener?
     private var nwListenerReady: Bool = false
     private var activeLoopbackPort: UInt16 = 0
@@ -1696,96 +1698,110 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         let streakDays = max(0, call.getInt("streakDays") ?? 0)
         let dueCount = max(0, call.getInt("dueCount") ?? 0)
         let totalWords = max(0, call.getInt("totalWords") ?? 0)
+        let hasStudyCounts = (call.getInt("totalWords") != nil || call.getInt("dueCount") != nil)
         let featuredWord = (call.getString("featuredWord") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let featuredMeaning = (call.getString("featuredMeaning") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let greeting = (call.getString("greeting") ?? "準備好一起背單字了嗎？").trimmingCharacters(in: .whitespacesAndNewlines)
         let lang = (call.getString("lang") ?? "zh-TW").trimmingCharacters(in: .whitespacesAndNewlines)
-
         let clearCustomAvatar = call.getBool("clearCustomAvatar") ?? false
-        var hasAvatar = false
-        if let rawB64 = call.getString("avatarBase64"), !rawB64.isEmpty {
-            let cleanedB64: String
-            if let commaRange = rawB64.range(of: ",") {
-                cleanedB64 = String(rawB64[commaRange.upperBound...])
-            } else {
-                cleanedB64 = rawB64
+        let rawB64 = call.getString("avatarBase64") ?? ""
+
+        companionSyncQueue.async { [weak self] in
+            guard let self = self else {
+                call.resolve(["synced": false])
+                return
             }
-            if let imgData = Data(base64Encoded: cleanedB64, options: .ignoreUnknownCharacters),
-               !imgData.isEmpty {
-                var finalData = imgData
-                if let uiImg = UIImage(data: imgData) {
-                    let maxDim: CGFloat = 200
-                    let scale = min(1.0, maxDim / max(uiImg.size.width, uiImg.size.height, 1.0))
-                    let targetSize = CGSize(width: max(64, floor(uiImg.size.width * scale)), height: max(64, floor(uiImg.size.height * scale)))
-                    let renderer = UIGraphicsImageRenderer(size: targetSize)
-                    let resized = renderer.image { _ in
-                        uiImg.draw(in: CGRect(origin: .zero, size: targetSize))
-                    }
-                    if let jpeg = resized.jpegData(compressionQuality: 0.78), !jpeg.isEmpty {
-                        finalData = jpeg
-                    }
+            var hasAvatar = false
+            // 保護上限：僅處理 <= 2 MB 之 Base64 縮圖，避免異常巨型資料造成記憶體壓力
+            if !rawB64.isEmpty && rawB64.utf8.count <= 2_800_000 {
+                let cleanedB64: String
+                if let commaRange = rawB64.range(of: ",") {
+                    cleanedB64 = String(rawB64[commaRange.upperBound...])
+                } else {
+                    cleanedB64 = rawB64
                 }
-                hasAvatar = LzhSharedEcosystemStore.saveCompanionAvatarData(finalData)
+                if let imgData = Data(base64Encoded: cleanedB64, options: .ignoreUnknownCharacters),
+                   !imgData.isEmpty {
+                    var finalData = imgData
+                    autoreleasepool {
+                        if let uiImg = UIImage(data: imgData) {
+                            let maxDim: CGFloat = 200
+                            let scale = min(1.0, maxDim / max(uiImg.size.width, uiImg.size.height, 1.0))
+                            let targetSize = CGSize(width: max(64, floor(uiImg.size.width * scale)), height: max(64, floor(uiImg.size.height * scale)))
+                            let renderer = UIGraphicsImageRenderer(size: targetSize)
+                            let resized = renderer.image { _ in
+                                uiImg.draw(in: CGRect(origin: .zero, size: targetSize))
+                            }
+                            if let jpeg = resized.jpegData(compressionQuality: 0.78), !jpeg.isEmpty {
+                                finalData = jpeg
+                            }
+                        }
+                    }
+                    hasAvatar = LzhSharedEcosystemStore.saveCompanionAvatarData(finalData)
+                }
+            } else if clearCustomAvatar {
+                LzhSharedEcosystemStore.clearCompanionAvatarData()
             }
-        } else if clearCustomAvatar {
-            LzhSharedEcosystemStore.clearCompanionAvatarData()
-        }
-        if !hasAvatar && !clearCustomAvatar {
-            hasAvatar = (LzhSharedEcosystemStore.loadCompanionAvatarData() != nil)
-        }
+            if !hasAvatar && !clearCustomAvatar {
+                hasAvatar = (LzhSharedEcosystemStore.loadCompanionAvatarData() != nil)
+            }
 
-        let snap = LzhSharedEcosystemStore.CompanionSnapshot(
-            characterId: characterId.isEmpty ? "kohaku" : characterId,
-            companionName: companionName.isEmpty ? "小狐" : companionName,
-            mode: mode.isEmpty ? "partner" : mode,
-            affectionPoints: affectionPoints,
-            affectionLevel: affectionLevel,
-            isAngry: isAngry,
-            todayReviews: todayReviews,
-            targetReviews: targetReviews,
-            streakDays: streakDays,
-            dueCount: dueCount,
-            totalWords: totalWords,
-            featuredWord: featuredWord,
-            featuredMeaning: featuredMeaning,
-            greeting: greeting.isEmpty ? "準備好一起背單字了嗎？" : greeting,
-            lang: lang.isEmpty ? "zh-TW" : lang,
-            hasAvatar: hasAvatar,
-            updatedAt: Date().timeIntervalSince1970
-        )
-        LzhSharedEcosystemStore.saveCompanionSnapshot(snap)
-
-        if call.getInt("totalWords") != nil || call.getInt("dueCount") != nil {
-            let studySnap = LzhSharedEcosystemStore.StudySnapshot(
-                dueCount: dueCount,
+            let nowTs = Date().timeIntervalSince1970
+            let snap = LzhSharedEcosystemStore.CompanionSnapshot(
+                characterId: characterId.isEmpty ? "kohaku" : characterId,
+                companionName: companionName.isEmpty ? "小狐" : companionName,
+                mode: mode.isEmpty ? "partner" : mode,
+                affectionPoints: affectionPoints,
+                affectionLevel: affectionLevel,
+                isAngry: isAngry,
+                todayReviews: todayReviews,
+                targetReviews: targetReviews,
                 streakDays: streakDays,
+                dueCount: dueCount,
                 totalWords: totalWords,
                 featuredWord: featuredWord,
                 featuredMeaning: featuredMeaning,
-                updatedAt: snap.updatedAt
+                greeting: greeting.isEmpty ? "準備好一起背單字了嗎？" : greeting,
+                lang: lang.isEmpty ? "zh-TW" : lang,
+                hasAvatar: hasAvatar,
+                updatedAt: nowTs
             )
-            LzhSharedEcosystemStore.saveSnapshot(studySnap)
-        }
+            LzhSharedEcosystemStore.saveCompanionSnapshot(snap)
 
-        #if canImport(ActivityKit)
-        if #available(iOS 16.1, *) {
-            LzhCompanionLiveActivityCoordinator.shared.updateIfRunning(snapshot: snap)
-        }
-        #endif
+            if hasStudyCounts {
+                let studySnap = LzhSharedEcosystemStore.StudySnapshot(
+                    dueCount: dueCount,
+                    streakDays: streakDays,
+                    totalWords: totalWords,
+                    featuredWord: featuredWord,
+                    featuredMeaning: featuredMeaning,
+                    updatedAt: snap.updatedAt
+                )
+                LzhSharedEcosystemStore.saveSnapshot(studySnap)
+            }
 
-        #if canImport(WidgetKit)
-        if #available(iOS 14.0, *) {
-            WidgetCenter.shared.reloadTimelines(ofKind: "LzhCompanionWidget")
-            WidgetCenter.shared.reloadTimelines(ofKind: "LzhStudyWidget")
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-        #endif
+            #if canImport(ActivityKit)
+            if #available(iOS 16.1, *) {
+                LzhCompanionLiveActivityCoordinator.shared.updateIfRunning(snapshot: snap)
+            }
+            #endif
 
-        call.resolve([
-            "synced": true,
-            "hasAvatar": hasAvatar,
-            "updatedAt": snap.updatedAt
-        ])
+            #if canImport(WidgetKit)
+            if #available(iOS 14.0, *) {
+                if (nowTs - self.lastWidgetReloadAt) >= 0.8 || !rawB64.isEmpty || clearCustomAvatar {
+                    self.lastWidgetReloadAt = nowTs
+                    WidgetCenter.shared.reloadTimelines(ofKind: "LzhCompanionWidget")
+                    WidgetCenter.shared.reloadTimelines(ofKind: "LzhStudyWidget")
+                }
+            }
+            #endif
+
+            call.resolve([
+                "synced": true,
+                "hasAvatar": hasAvatar,
+                "updatedAt": snap.updatedAt
+            ])
+        }
     }
 
     @objc func startCompanionLiveActivity(_ call: CAPPluginCall) {

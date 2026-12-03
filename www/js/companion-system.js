@@ -344,8 +344,17 @@
     let adminPrivateChars = loadAdminPrivateChars();
     let activeTab = 'select'; // 'select' | 'wardrobe' | 'custom' | 'ios' | 'admin_private'
     let editingPrivateCharId = null;
-    const mediaCache = new Map();
+    const mediaCache = new Map();       // key -> display URL (lightweight blob: ObjectURL or legacy data:)
+    const mediaThumbCache = new Map();  // key -> 160x160 static JPEG dataURL (for list thumbnails & iOS widgets)
+    const mediaObjectUrls = new Map();  // key -> blob: URL (for clean revokeObjectURL on replace/delete)
     const avatarBase64Cache = new Map();
+    const MAX_ANIMATED_GIF_BYTES = 6 * 1024 * 1024; // 6 MB safe animated GIF budget for iOS WKWebView
+    let warmMediaInFlight = null;
+    let iosSyncDebounceTimer = null;
+    let iosSyncInFlight = false;
+    let iosSyncQueuedExtra = null;
+    let lastIosSyncedAvatarSig = '';
+    let desktopSyncDebounceTimer = null;
 
     function getUiLang() {
         const raw = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('lzhcard_ui_lang') || 'zh-TW').toLowerCase();
@@ -415,8 +424,8 @@
         try {
             localStorage.setItem(STATE_KEY, JSON.stringify(state));
         } catch (e) {}
-        syncToIosEcosystem();
-        syncToDesktopPet();
+        scheduleIosEcosystemSync();
+        scheduleDesktopPetSync();
         try {
             global.dispatchEvent(new CustomEvent('lzh:companion-updated', {
                 detail: { characterId: state.activeCharacterId, mode: state.mode, isAngry: state.isAngry }
@@ -449,7 +458,7 @@
         }
     }
 
-    /* IndexedDB 儲存自訂與管理員私人立繪（更新不會清除） */
+    /* IndexedDB 儲存自訂與管理員私人立繪（v15.8.1：Blob + ObjectURL + 靜態縮圖 + 舊圖 GC，徹底防爆記憶體與卡死） */
     function openMediaDb() {
         return new Promise((resolve, reject) => {
             if (!('indexedDB' in global)) return reject(new Error('no idb'));
@@ -465,16 +474,247 @@
         });
     }
 
-    async function saveMediaBlob(key, dataUrl) {
-        mediaCache.set(key, dataUrl);
+    function dataUrlToBlobSafe(dataUrl) {
+        try {
+            const str = String(dataUrl || '');
+            const comma = str.indexOf(',');
+            if (comma < 0) return null;
+            const header = str.slice(0, comma);
+            const mimeMatch = header.match(/data:([^;]+)/i);
+            const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+            const bin = atob(str.slice(comma + 1));
+            const len = bin.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+            return new Blob([bytes], { type: mime });
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function registerBlobObjectUrl(key, blob, fallbackUrl = '') {
+        const prevObjUrl = mediaObjectUrls.get(key);
+        if (prevObjUrl) {
+            try { URL.revokeObjectURL(prevObjUrl); } catch (_) {}
+            mediaObjectUrls.delete(key);
+        }
+        if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            const objUrl = URL.createObjectURL(blob);
+            mediaObjectUrls.set(key, objUrl);
+            mediaCache.set(key, objUrl);
+            return objUrl;
+        }
+        if (fallbackUrl) {
+            mediaCache.set(key, fallbackUrl);
+            return fallbackUrl;
+        }
+        return '';
+    }
+
+    function renderStaticCanvasFromSrc(srcUrl, maxDim, quality = 0.84, cropSquare = false) {
+        return new Promise((resolve) => {
+            let settled = false;
+            const done = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val);
+            };
+            const timer = setTimeout(() => done(null), 4000);
+            try {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    try {
+                        const nw = img.naturalWidth || img.width || maxDim;
+                        const nh = img.naturalHeight || img.height || maxDim;
+                        let cw, ch, sx = 0, sy = 0, sw = nw, sh = nh;
+                        if (cropSquare) {
+                            const minSide = Math.min(nw, nh);
+                            sx = Math.max(0, (nw - minSide) / 2);
+                            sy = Math.max(0, (nh - minSide) / 4);
+                            sw = minSide;
+                            sh = minSide;
+                            cw = maxDim;
+                            ch = maxDim;
+                        } else {
+                            const scale = Math.min(1, maxDim / Math.max(nw, nh, 1));
+                            cw = Math.max(64, Math.round(nw * scale));
+                            ch = Math.max(64, Math.round(nh * scale));
+                        }
+                        canvas.width = cw;
+                        canvas.height = ch;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return done(null);
+                        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+                        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        canvas.width = 0;
+                        canvas.height = 0;
+                        done(dataUrl);
+                    } catch (_) {
+                        canvas.width = 0;
+                        canvas.height = 0;
+                        done(null);
+                    }
+                };
+                img.onerror = () => done(null);
+                img.src = srcUrl;
+            } catch (_) {
+                done(null);
+            }
+        });
+    }
+
+    function renderStaticBlobFromSrc(srcUrl, maxDim = 720, preferPng = false) {
+        return new Promise((resolve) => {
+            let settled = false;
+            const done = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val);
+            };
+            const timer = setTimeout(() => done(null), 5000);
+            try {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    try {
+                        const nw = img.naturalWidth || img.width || maxDim;
+                        const nh = img.naturalHeight || img.height || maxDim;
+                        const scale = Math.min(1, maxDim / Math.max(nw, nh, 1));
+                        const cw = Math.max(64, Math.round(nw * scale));
+                        const ch = Math.max(64, Math.round(nh * scale));
+                        canvas.width = cw;
+                        canvas.height = ch;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return done(null);
+                        ctx.drawImage(img, 0, 0, cw, ch);
+                        const mime = preferPng ? 'image/png' : 'image/jpeg';
+                        const quality = preferPng ? undefined : 0.84;
+                        if (typeof canvas.toBlob === 'function') {
+                            canvas.toBlob((blob) => {
+                                canvas.width = 0;
+                                canvas.height = 0;
+                                done(blob || null);
+                            }, mime, quality);
+                        } else {
+                            const du = canvas.toDataURL(mime, quality);
+                            canvas.width = 0;
+                            canvas.height = 0;
+                            done(dataUrlToBlobSafe(du));
+                        }
+                    } catch (_) {
+                        canvas.width = 0;
+                        canvas.height = 0;
+                        done(null);
+                    }
+                };
+                img.onerror = () => done(null);
+                img.src = srcUrl;
+            } catch (_) {
+                done(null);
+            }
+        });
+    }
+
+    async function processUploadedPortraitFile(file) {
+        if (!file) return null;
+        const nameLower = String(file.name || '').toLowerCase();
+        const isGif = file.type === 'image/gif' || nameLower.endsWith('.gif');
+        const isPngOrWebp = file.type === 'image/png' || file.type === 'image/webp' || nameLower.endsWith('.png') || nameLower.endsWith('.webp');
+        const tempUrl = URL.createObjectURL(file);
+        try {
+            if (isGif) {
+                if (file.size > MAX_ANIMATED_GIF_BYTES) {
+                    const mb = (file.size / 1048576).toFixed(1);
+                    const promptMsg = tr(
+                        `這張 GIF 動圖大小為 ${mb} MB（超過建議上限 6 MB），在 iOS 上直接播放超大動圖容易導致記憶體不足卡死。\n\n要自動擷取高畫質靜態首幀套用嗎？（按「取消」可先自行壓縮至 6 MB 以下再上傳保留動畫）`,
+                        `This animated GIF is ${mb} MB (over the 6 MB safety limit for iOS memory).\n\nExtract a crisp static frame instead? (Press Cancel to compress it under 6 MB first if you want animation.)`,
+                        `このGIFは ${mb} MB（iOS安全上限 6 MB 超過）のため、そのまま再生するとフリーズする恐れがあります。\n\n高画質な静止フレームに変換して適用しますか？（キャンセルすると6 MB以下に圧縮してから再アップロードできます）`
+                    );
+                    const convertStatic = typeof global.lzhConfirm === 'function'
+                        ? await global.lzhConfirm(promptMsg)
+                        : (typeof global.confirm === 'function' ? global.confirm(promptMsg) : true);
+                    if (!convertStatic) {
+                        return { cancelled: true };
+                    }
+                    const [staticBlob, thumb] = await Promise.all([
+                        renderStaticBlobFromSrc(tempUrl, 720, false),
+                        renderStaticCanvasFromSrc(tempUrl, 160, 0.78, true)
+                    ]);
+                    if (!staticBlob) throw new Error(tr('GIF 首幀轉換失敗，請換一張圖片重試', 'Failed to convert GIF frame', 'GIFの変換に失敗しました'));
+                    return { blob: staticBlob, thumb: thumb || '', convertedStatic: true, isAnimatedGif: false };
+                }
+                // <= 6 MB GIF：保留完整動圖 Blob，同時抽出單張 160x160 靜態縮圖供列表與 iOS 小工具使用
+                const thumb = await renderStaticCanvasFromSrc(tempUrl, 160, 0.78, true);
+                return { blob: file, thumb: thumb || '', convertedStatic: false, isAnimatedGif: true };
+            }
+
+            // 靜態圖片（PNG / JPG / WebP / HEIC）：自動縮放至 720px，避免 12MP 原圖撐爆記憶體
+            const [resizedBlob, thumb] = await Promise.all([
+                renderStaticBlobFromSrc(tempUrl, 720, isPngOrWebp),
+                renderStaticCanvasFromSrc(tempUrl, 160, 0.78, true)
+            ]);
+            return {
+                blob: resizedBlob || file,
+                thumb: thumb || '',
+                convertedStatic: false,
+                isAnimatedGif: false
+            };
+        } finally {
+            try { URL.revokeObjectURL(tempUrl); } catch (_) {}
+        }
+    }
+
+    async function saveMediaBlob(key, blobOrDataUrl, thumbDataUrl = '') {
+        let blobToStore = null;
+        if (blobOrDataUrl instanceof Blob) {
+            blobToStore = blobOrDataUrl;
+        } else if (typeof blobOrDataUrl === 'string' && blobOrDataUrl.startsWith('data:')) {
+            blobToStore = dataUrlToBlobSafe(blobOrDataUrl);
+        }
+        const displayUrl = blobToStore
+            ? registerBlobObjectUrl(key, blobToStore)
+            : (typeof blobOrDataUrl === 'string' ? (mediaCache.set(key, blobOrDataUrl), blobOrDataUrl) : '');
+        if (thumbDataUrl) {
+            mediaThumbCache.set(key, thumbDataUrl);
+        } else if (displayUrl) {
+            mediaThumbCache.delete(key);
+        }
         avatarBase64Cache.clear();
+        lastIosSyncedAvatarSig = '';
         try {
             const db = await openMediaDb();
+            const record = blobToStore
+                ? { __v: 2, blob: blobToStore, thumb: thumbDataUrl || '', mime: blobToStore.type || '', updatedAt: Date.now() }
+                : blobOrDataUrl;
             await new Promise((resolve, reject) => {
                 const tx = db.transaction(IDB_STORE, 'readwrite');
-                tx.objectStore(IDB_STORE).put(dataUrl, key);
+                tx.objectStore(IDB_STORE).put(record, key);
                 tx.oncomplete = resolve;
                 tx.onerror = () => reject(tx.error);
+            });
+        } catch (e) {}
+        return displayUrl;
+    }
+
+    async function deleteMediaBlob(key) {
+        if (!key) return;
+        const prevObjUrl = mediaObjectUrls.get(key);
+        if (prevObjUrl) {
+            try { URL.revokeObjectURL(prevObjUrl); } catch (_) {}
+            mediaObjectUrls.delete(key);
+        }
+        mediaCache.delete(key);
+        mediaThumbCache.delete(key);
+        try {
+            const db = await openMediaDb();
+            await new Promise((resolve) => {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete(key);
+                tx.oncomplete = resolve;
+                tx.onerror = resolve;
             });
         } catch (e) {}
     }
@@ -487,32 +727,61 @@
             const val = await new Promise((resolve) => {
                 const tx = db.transaction(IDB_STORE, 'readonly');
                 const req = tx.objectStore(IDB_STORE).get(key);
-                req.onsuccess = () => resolve(req.result || '');
-                req.onerror = () => resolve('');
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => resolve(null);
             });
-            if (val) mediaCache.set(key, val);
-            return val;
+            if (!val) return '';
+            // v15.8.1 新格式：{ __v: 2, blob, thumb }
+            if (typeof val === 'object' && val.blob instanceof Blob) {
+                const objUrl = registerBlobObjectUrl(key, val.blob);
+                if (val.thumb) mediaThumbCache.set(key, val.thumb);
+                return objUrl;
+            }
+            // 向下相容 v15.3–v15.8.0 舊版 raw data: 字串（自動轉輕量 ObjectURL，避免巨型 Base64 塞進 innerHTML）
+            if (typeof val === 'string') {
+                const blob = val.startsWith('data:') ? dataUrlToBlobSafe(val) : null;
+                if (blob) {
+                    const objUrl = registerBlobObjectUrl(key, blob, val);
+                    return objUrl;
+                }
+                mediaCache.set(key, val);
+                return val;
+            }
+            return '';
         } catch (e) {
             return '';
         }
     }
 
+    function getPortraitThumbUrl(key, fallbackUrl = 'images/companions/sakura_happy.png') {
+        if (!key) return fallbackUrl;
+        return mediaThumbCache.get(key) || mediaCache.get(key) || fallbackUrl;
+    }
+
     async function warmCustomMedia() {
-        const keys = [];
-        if (state.custom.happyImageKey) keys.push(state.custom.happyImageKey);
-        if (state.custom.angryImageKey) keys.push(state.custom.angryImageKey);
-        for (const p of adminPrivateChars) {
-            if (p.happyImageKey) keys.push(p.happyImageKey);
-            if (p.angryImageKey) keys.push(p.angryImageKey);
-        }
-        for (const k of keys) {
-            await loadMediaBlob(k);
-        }
-        if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
-            global.LZHGamification.updateHomePortalSnippet();
-        }
-        if (isIosPlatform()) {
-            syncToIosEcosystem();
+        if (warmMediaInFlight) return warmMediaInFlight;
+        warmMediaInFlight = (async () => {
+            const keys = [];
+            if (state.custom.happyImageKey) keys.push(state.custom.happyImageKey);
+            if (state.custom.angryImageKey) keys.push(state.custom.angryImageKey);
+            for (const p of adminPrivateChars) {
+                if (p.happyImageKey) keys.push(p.happyImageKey);
+                if (p.angryImageKey) keys.push(p.angryImageKey);
+            }
+            for (const k of keys) {
+                if (!mediaCache.has(k)) {
+                    await loadMediaBlob(k);
+                }
+            }
+            if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
+                global.LZHGamification.updateHomePortalSnippet();
+            }
+            // 注意（v15.8.1 關鍵修復）：絕不在 warmCustomMedia() 內回呼 syncToIosEcosystem()，徹底消除無限遞迴卡死！
+        })();
+        try {
+            await warmMediaInFlight;
+        } finally {
+            warmMediaInFlight = null;
         }
     }
 
@@ -739,20 +1008,41 @@
     function drawImageToAvatarJpeg(img) {
         const size = 160;
         const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return '';
-        const nw = img.naturalWidth || img.width || size;
-        const nh = img.naturalHeight || img.height || size;
-        const minSide = Math.min(nw, nh);
-        const sx = Math.max(0, (nw - minSide) / 2);
-        const sy = Math.max(0, (nh - minSide) / 4);
-        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-        return canvas.toDataURL('image/jpeg', 0.78);
+        try {
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return '';
+            const nw = img.naturalWidth || img.width || size;
+            const nh = img.naturalHeight || img.height || size;
+            const minSide = Math.min(nw, nh);
+            const sx = Math.max(0, (nw - minSide) / 2);
+            const sy = Math.max(0, (nh - minSide) / 4);
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            return canvas.toDataURL('image/jpeg', 0.78);
+        } finally {
+            canvas.width = 0;
+            canvas.height = 0;
+        }
     }
 
-    async function avatarToBase64Cached(url) {
+    function getActiveCustomMediaKey() {
+        if (state.mode === 'pet') return '';
+        if (String(state.activeCharacterId || '').startsWith('priv_') && isAdminUser()) {
+            const slot = findPrivateCharById(state.activeCharacterId);
+            if (!slot) return '';
+            return state.isAngry ? (slot.angryImageKey || slot.happyImageKey || '') : (slot.happyImageKey || '');
+        }
+        if (state.activeCharacterId === 'custom') {
+            return state.isAngry ? (state.custom.angryImageKey || state.custom.happyImageKey || '') : (state.custom.happyImageKey || '');
+        }
+        return '';
+    }
+
+    async function avatarToBase64Cached(url, mediaKey = '') {
+        if (mediaKey && mediaThumbCache.has(mediaKey)) {
+            return mediaThumbCache.get(mediaKey);
+        }
         const cleanUrl = String(url || '').trim();
         if (!cleanUrl) return '';
         if (avatarBase64Cache.has(cleanUrl)) {
@@ -760,28 +1050,39 @@
         }
 
         const encodeFromSrc = (srcUrl, useCors) => new Promise((resolve) => {
+            let settled = false;
+            const done = (v) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(v);
+            };
+            const timer = setTimeout(() => done(''), 3000);
             try {
                 const img = new Image();
                 if (useCors) img.crossOrigin = 'anonymous';
                 img.onload = () => {
                     try {
-                        resolve(drawImageToAvatarJpeg(img));
+                        done(drawImageToAvatarJpeg(img));
                     } catch (err) {
-                        resolve('');
+                        done('');
                     }
                 };
-                img.onerror = () => resolve('');
+                img.onerror = () => done('');
                 img.src = srcUrl;
             } catch (e) {
-                resolve('');
+                done('');
             }
         });
 
         try {
-            // 1. data: URL（使用者上傳立繪或管理員私人槽）直接無 CORS 壓縮編碼
-            if (cleanUrl.startsWith('data:')) {
+            // 1. data: 或 blob: URL 直接無 CORS 壓縮編碼為 160x160 靜態 JPEG
+            if (cleanUrl.startsWith('data:') || cleanUrl.startsWith('blob:')) {
                 const encoded = await encodeFromSrc(cleanUrl, false);
-                if (encoded) avatarBase64Cache.set(cleanUrl, encoded);
+                if (encoded) {
+                    avatarBase64Cache.set(cleanUrl, encoded);
+                    if (mediaKey) mediaThumbCache.set(mediaKey, encoded);
+                }
                 return encoded;
             }
 
@@ -830,6 +1131,21 @@
         };
     }
 
+    function scheduleDesktopPetSync(immediate = false) {
+        if (desktopSyncDebounceTimer) {
+            clearTimeout(desktopSyncDebounceTimer);
+            desktopSyncDebounceTimer = null;
+        }
+        if (immediate) {
+            syncToDesktopPet();
+            return;
+        }
+        desktopSyncDebounceTimer = setTimeout(() => {
+            desktopSyncDebounceTimer = null;
+            syncToDesktopPet();
+        }, 250);
+    }
+
     async function syncToDesktopPet() {
         try {
             if (!global.LZHDesktopWidget || typeof global.LZHDesktopWidget.syncCompanion !== 'function') return;
@@ -839,7 +1155,8 @@
                 await warmCustomMedia().catch(() => {});
             }
             const avatarUrl = getActiveAvatarUrl();
-            const avatarBase64 = isCustomSlot ? await avatarToBase64Cached(avatarUrl) : '';
+            const activeMediaKey = getActiveCustomMediaKey();
+            const avatarBase64 = isCustomSlot ? await avatarToBase64Cached(avatarUrl, activeMediaKey) : '';
             global.LZHDesktopWidget.syncCompanion({
                 characterId: resolvedCharId,
                 companionName: getActiveCharacterName(),
@@ -851,11 +1168,36 @@
         } catch (_) {}
     }
 
+    function scheduleIosEcosystemSync(extraStudyInfo = null, immediate = false) {
+        if (!isIosPlatform()) return;
+        if (extraStudyInfo) iosSyncQueuedExtra = extraStudyInfo;
+        if (iosSyncDebounceTimer) {
+            clearTimeout(iosSyncDebounceTimer);
+            iosSyncDebounceTimer = null;
+        }
+        if (immediate) {
+            syncToIosEcosystem(iosSyncQueuedExtra);
+            iosSyncQueuedExtra = null;
+            return;
+        }
+        iosSyncDebounceTimer = setTimeout(() => {
+            iosSyncDebounceTimer = null;
+            const queued = iosSyncQueuedExtra;
+            iosSyncQueuedExtra = null;
+            syncToIosEcosystem(queued);
+        }, 350);
+    }
+
     /**
-     * 完整橋接 iOS 主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島與原生排程通知 (v15.3 / v15.6)
+     * 完整橋接 iOS 主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島與原生排程通知 (v15.8.1 防遞迴＋單飛節流版)
      */
     async function syncToIosEcosystem(extraStudyInfo = null) {
         if (!isIosPlatform()) return;
+        if (iosSyncInFlight) {
+            iosSyncQueuedExtra = extraStudyInfo || iosSyncQueuedExtra || { _retry: true };
+            return;
+        }
+        iosSyncInFlight = true;
         try {
             const plugin = getIosPlugin();
             if (!plugin || typeof plugin.syncCompanionProgress !== 'function') return;
@@ -886,7 +1228,15 @@
                 await warmCustomMedia().catch(() => {});
             }
             const avatarUrl = getActiveAvatarUrl();
-            const avatarBase64 = await avatarToBase64Cached(avatarUrl);
+            const activeMediaKey = getActiveCustomMediaKey();
+            const avatarSig = `${resolvedCharId}|${state.isAngry ? '1' : '0'}|${activeMediaKey || avatarUrl}`;
+            let avatarBase64 = '';
+            if (avatarSig !== lastIosSyncedAvatarSig) {
+                avatarBase64 = await avatarToBase64Cached(avatarUrl, activeMediaKey);
+                if (avatarBase64 || !isCustomSlot) {
+                    lastIosSyncedAvatarSig = avatarSig;
+                }
+            }
 
             const payload = {
                 characterId: resolvedCharId,
@@ -936,7 +1286,15 @@
                     )
                 }).catch(() => {});
             }
-        } catch (e) {}
+        } catch (e) {
+        } finally {
+            iosSyncInFlight = false;
+            if (iosSyncQueuedExtra) {
+                const nextExtra = iosSyncQueuedExtra._retry ? null : iosSyncQueuedExtra;
+                iosSyncQueuedExtra = null;
+                scheduleIosEcosystemSync(nextExtra, false);
+            }
+        }
     }
 
     async function toggleIosLiveActivity(forceEnable) {
@@ -1054,7 +1412,7 @@
         const slotCards = adminPrivateChars.length
             ? adminPrivateChars.map((slot) => {
                 const isEquipped = state.mode === 'partner' && state.activeCharacterId === slot.id;
-                const thumb = mediaCache.get(slot.happyImageKey) || 'images/companions/sakura_happy.png';
+                const thumb = getPortraitThumbUrl(slot.happyImageKey, 'images/companions/sakura_happy.png');
                 return `
                     <div class="p-3.5 rounded-2xl border ${isEquipped ? 'border-[#007AFF] bg-[#007AFF]/5' : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#2C2C2E]'} flex items-center gap-3">
                         <img src="${thumb}" onerror="this.src='images/logo-fox.svg'" class="w-14 h-14 rounded-2xl object-cover shrink-0 bg-white dark:bg-[#1C1C1E]">
@@ -1197,7 +1555,7 @@
                     name: (state.custom.name && state.custom.name !== '我的專屬伴侶') ? state.custom.name : tr('自訂專屬角色', 'Custom Companion', 'カスタムキャラ'),
                     role: tr('自訂立繪 / Live2D', 'Custom Art / Live2D', 'カスタム画像 / Live2D'),
                     desc: tr('上傳圖片或 Live2D 打造專屬桌寵與伴侶。', 'Upload images or Live2D for your own companion.', '画像やLive2Dで自分だけの相棒を作成。'),
-                    avatars: { happy: mediaCache.get(state.custom.happyImageKey) || 'images/companions/sakura_happy.png' }
+                    avatars: { happy: getPortraitThumbUrl(state.custom.happyImageKey, 'images/companions/sakura_happy.png') }
                 } : localizeChar(CHARACTERS[cid]);
                 const isActive = state.mode === 'partner' && state.activeCharacterId === cid;
                 return `
@@ -1456,24 +1814,38 @@
         const toggleLaBtn = document.getElementById('lzhToggleIosLaBtn');
         if (toggleLaBtn) toggleLaBtn.onclick = () => toggleIosLiveActivity();
 
-        // 一般使用者自訂上傳
+        // 一般使用者自訂上傳（v15.8.1：Blob+ObjectURL＋靜態縮圖＋GIF 6MB 防護＋舊圖自動清理）
         const bindUpload = (inputId, fieldKey) => {
             const inp = document.getElementById(inputId);
             if (!inp) return;
-            inp.onchange = () => {
+            inp.onchange = async () => {
                 const file = inp.files && inp.files[0];
+                inp.value = '';
                 if (!file) return;
-                const reader = new FileReader();
-                reader.onload = async () => {
+                try {
+                    const processed = await processUploadedPortraitFile(file);
+                    if (!processed || processed.cancelled) return;
+                    const oldKey = state.custom[fieldKey] || '';
                     const key = `custom_${fieldKey}_${Date.now()}`;
-                    await saveMediaBlob(key, String(reader.result || ''));
+                    await saveMediaBlob(key, processed.blob, processed.thumb);
                     state.custom[fieldKey] = key;
                     state.custom.enabled = true;
+                    if (oldKey && oldKey !== key) {
+                        deleteMediaBlob(oldKey).catch(() => {});
+                    }
                     saveState();
-                    if (typeof global.showToast === 'function') global.showToast(tr('自訂立繪已儲存於本機（更新不會清除）', 'Custom portrait saved locally', 'カスタム画像を保存しました'), 'success');
+                    if (typeof global.showToast === 'function') {
+                        const okMsg = processed.convertedStatic
+                            ? tr('已自動擷取高畫質靜態首幀並儲存（保護 iOS 流暢不卡頓）', 'Saved crisp static frame for smooth iOS performance', '高画質な静止フレームに変換して保存しました')
+                            : tr('自訂立繪已優化並儲存於本機（更新不會清除）', 'Custom portrait optimized & saved locally', 'カスタム画像を最適化して保存しました');
+                        global.showToast(okMsg, 'success');
+                    }
                     renderModal();
-                };
-                reader.readAsDataURL(file);
+                } catch (err) {
+                    if (typeof global.showToast === 'function') {
+                        global.showToast((err && err.message) || tr('圖片處理失敗，請換一張圖片重試', 'Failed to process image', '画像の処理に失敗しました'), 'error');
+                    }
+                }
             };
         };
         bindUpload('lzhUploadHappy', 'happyImageKey');
@@ -1507,19 +1879,34 @@
             const bindPrivUpload = (inpId, hintId, isAngry) => {
                 const inp = document.getElementById(inpId);
                 if (!inp) return;
-                inp.onchange = () => {
+                inp.onchange = async () => {
                     const file = inp.files && inp.files[0];
+                    inp.value = '';
                     if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = async () => {
+                    const hint = document.getElementById(hintId);
+                    if (hint) hint.textContent = tr('⏳ 優化處理中...', '⏳ Optimizing...', '⏳ 処理中...');
+                    try {
+                        const processed = await processUploadedPortraitFile(file);
+                        if (!processed || processed.cancelled) {
+                            if (hint) hint.textContent = tr('已取消上傳', 'Cancelled', 'キャンセルしました');
+                            return;
+                        }
+                        const prevKey = isAngry ? pendingAngryKey : pendingHappyKey;
                         const key = `priv_${isAngry ? 'angry' : 'happy'}_${Date.now()}`;
-                        await saveMediaBlob(key, String(reader.result || ''));
+                        await saveMediaBlob(key, processed.blob, processed.thumb);
+                        if (prevKey && prevKey !== key && (!curEdit || (prevKey !== curEdit.happyImageKey && prevKey !== curEdit.angryImageKey))) {
+                            deleteMediaBlob(prevKey).catch(() => {});
+                        }
                         if (isAngry) pendingAngryKey = key;
                         else pendingHappyKey = key;
-                        const hint = document.getElementById(hintId);
-                        if (hint) hint.textContent = `✓ 已選擇：${file.name}`;
-                    };
-                    reader.readAsDataURL(file);
+                        if (hint) {
+                            hint.textContent = processed.convertedStatic
+                                ? `✓ 已轉靜態首幀：${file.name}`
+                                : `✓ 已選擇並優化：${file.name}`;
+                        }
+                    } catch (err) {
+                        if (hint) hint.textContent = tr('⚠️ 處理失敗，請重試', '⚠️ Failed, try another image', '⚠️ 処理に失敗しました');
+                    }
                 };
             };
             bindPrivUpload('lzhPrivHappyFile', 'lzhPrivHappyHint', false);
@@ -1554,6 +1941,11 @@
             host.querySelectorAll('[data-priv-del]').forEach((b) => {
                 b.onclick = () => {
                     const id = b.getAttribute('data-priv-del');
+                    const doomed = adminPrivateChars.find((x) => x.id === id);
+                    if (doomed) {
+                        if (doomed.happyImageKey) deleteMediaBlob(doomed.happyImageKey).catch(() => {});
+                        if (doomed.angryImageKey) deleteMediaBlob(doomed.angryImageKey).catch(() => {});
+                    }
                     adminPrivateChars = adminPrivateChars.filter((x) => x.id !== id);
                     saveAdminPrivateChars();
                     if (state.activeCharacterId === id) {
@@ -1658,15 +2050,15 @@
     }
 
     warmCustomMedia().then(() => {
-        if (isIosPlatform()) syncToIosEcosystem();
-        syncToDesktopPet();
+        if (isIosPlatform()) scheduleIosEcosystemSync();
+        scheduleDesktopPetSync();
     }).catch(() => {});
     setTimeout(() => {
         drainIosWidgetPokes();
         if (isIosPlatform()) {
-            syncToIosEcosystem();
+            scheduleIosEcosystemSync();
         }
-        syncToDesktopPet();
+        scheduleDesktopPetSync();
     }, 1500);
 
     global.addEventListener('lzh:language-changed', () => {
@@ -1678,9 +2070,9 @@
             global.LZHGamification.updateHomePortalSnippet();
         }
         if (isIosPlatform()) {
-            syncToIosEcosystem();
+            scheduleIosEcosystemSync();
         }
-        syncToDesktopPet();
+        scheduleDesktopPetSync();
     });
 
     global.LZHCompanion = {
@@ -1698,8 +2090,9 @@
         calmDownIfAngry,
         addAffection,
         speakCue,
-        syncToIosEcosystem,
-        syncToDesktopPet,
+        syncToIosEcosystem: (extra) => scheduleIosEcosystemSync(extra, false),
+        syncToIosEcosystemNow: syncToIosEcosystem,
+        syncToDesktopPet: () => scheduleDesktopPetSync(false),
         toggleIosLiveActivity,
         drainIosWidgetPokes,
         applyExternalWidgetPokes

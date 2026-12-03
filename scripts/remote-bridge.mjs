@@ -90,10 +90,15 @@ const MODEL_CATALOG = [
     }
 ];
 
+function readJsonNoBom(filePath) {
+    const raw = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').trim();
+    return raw ? JSON.parse(raw) : {};
+}
+
 function loadOrCreateSecret() {
     try {
         if (fs.existsSync(SECRET_FILE)) {
-            const parsed = JSON.parse(fs.readFileSync(SECRET_FILE, 'utf8'));
+            const parsed = readJsonNoBom(SECRET_FILE);
             if (parsed && typeof parsed.token === 'string' && parsed.token.length >= 24) {
                 return parsed;
             }
@@ -121,7 +126,7 @@ function getAgyConnection() {
     let fileCfg = {};
     try {
         if (fs.existsSync(AGY_ENV_FILE)) {
-            fileCfg = JSON.parse(fs.readFileSync(AGY_ENV_FILE, 'utf8')) || {};
+            fileCfg = readJsonNoBom(AGY_ENV_FILE) || {};
         }
     } catch (_) {}
     const address = String(process.env.ANTIGRAVITY_LS_ADDRESS || fileCfg.address || '').trim();
@@ -345,13 +350,33 @@ function resolveSafeArtifactPath(convId, relPath) {
     return { full, ext };
 }
 
+const QUOTA_ERR_RE = /(resource_exhausted|quota|429|rate[_\s-]?limit|limit\s+reached|credit|usage\s+limit|exceeded)/i;
+const CAPACITY_ERR_RE = /(503|no\s+capacity|unavailable|overloaded|high\s+demand|slow\s+mode|throttl|busy)/i;
+
+function pickFallbackModel(affectedModel) {
+    const low = String(affectedModel || '').toLowerCase();
+    if (low.includes('claude-opus')) {
+        return { family: 'gemini-4-neon', effort: 'high', modelId: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' };
+    }
+    if (low.includes('claude-sonnet')) {
+        return { family: 'gemini-4-neon', effort: 'medium', modelId: 'gemini-4-neon-medium', label: 'Gemini 4 Neon (Medium)' };
+    }
+    if (low.includes('neon-xhigh') || low.includes('neon-high') || low.includes('carbon')) {
+        return { family: 'gemini-4-hydrogen', effort: 'medium', modelId: 'gemini-4-hydrogen-medium', label: 'Gemini 4 Hydrogen (Medium)' };
+    }
+    if (low.includes('neon')) {
+        return { family: 'claude-sonnet-5-5', effort: 'medium', modelId: 'claude-sonnet-5-5-medium', label: 'Claude Sonnet 5.5 (Medium)' };
+    }
+    return { family: 'flash', effort: '', modelId: 'flash', label: 'Auto Flash' };
+}
+
 function readConversationTranscript(convId, opts = {}) {
     if (!VALID_CONV_ID_RE.test(String(convId || ''))) {
-        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '' };
+        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '', health: { level: 'ok', quotaExhausted: false, congested: false, retryCount: 0 } };
     }
     const logPath = path.join(BRAIN_DIR, convId, '.system_generated', 'logs', 'transcript.jsonl');
     if (!fs.existsSync(logPath)) {
-        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '' };
+        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '', health: { level: 'ok', quotaExhausted: false, congested: false, retryCount: 0 } };
     }
 
     const limit = Math.max(10, Math.min(120, Number(opts.limit) || 40));
@@ -364,6 +389,8 @@ function readConversationTranscript(convId, opts = {}) {
         const lines = raw.split(/\r?\n/).filter(Boolean);
         const parsedTurns = [];
         let lastModel = '';
+        let lastEventTsMs = 0;
+        const recentErrorEvents = [];
         let pendingTools = [];
         let pendingThinking = [];
         let pendingModel = '';
@@ -388,6 +415,8 @@ function readConversationTranscript(convId, opts = {}) {
             pendingTs = '';
         };
 
+        const tailThreshold = Math.max(0, lines.length - 40);
+
         for (let i = 0; i < lines.length; i++) {
             let entry = null;
             try { entry = JSON.parse(lines[i]); } catch (_) { continue; }
@@ -397,6 +426,8 @@ function readConversationTranscript(convId, opts = {}) {
             const source = String(entry.source || '').toUpperCase();
             const type = String(entry.type || entry.role || entry.kind || '').toUpperCase();
             const ts = entry.created_at || entry.timestamp || entry.createdAt || entry.time || '';
+            const tsMs = ts ? Date.parse(ts) : 0;
+            if (Number.isFinite(tsMs) && tsMs > lastEventTsMs) lastEventTsMs = tsMs;
 
             // 1. User explicit message
             if (type === 'USER_INPUT' || source === 'USER_EXPLICIT' || type === 'USER') {
@@ -474,9 +505,21 @@ function readConversationTranscript(convId, opts = {}) {
                 continue;
             }
 
-            // 3. System / API error notices (keep compact)
+            // 3. System / API error notices (collect all recent retries for quota/slow-mode health alerts)
             if (type === 'ERROR_MESSAGE' && entry.error) {
                 const errStr = String(entry.error || '').trim();
+                const isRecentByIdx = i >= tailThreshold;
+                const isRecentByTime = Number.isFinite(tsMs) && (Date.now() - tsMs) <= 15 * 60 * 1000;
+                if (errStr && (isRecentByIdx || isRecentByTime)) {
+                    recentErrorEvents.push({
+                        stepIndex,
+                        ts,
+                        tsMs,
+                        text: errStr,
+                        isQuota: QUOTA_ERR_RE.test(errStr),
+                        isCapacity: CAPACITY_ERR_RE.test(errStr)
+                    });
+                }
                 if (errStr && !errStr.includes('attempt 1') && !errStr.includes('attempt 2')) {
                     parsedTurns.push({
                         stepIndex,
@@ -489,6 +532,29 @@ function readConversationTranscript(convId, opts = {}) {
             }
         }
         flushActivity();
+
+        // Compute quota / slow-mode / congestion health state
+        const quotaHits = recentErrorEvents.filter((e) => e.isQuota);
+        const capHits = recentErrorEvents.filter((e) => e.isCapacity);
+        const latestErr = quotaHits[quotaHits.length - 1] || capHits[capHits.length - 1] || recentErrorEvents[recentErrorEvents.length - 1] || null;
+        let affectedModel = lastModel;
+        if (latestErr && latestErr.text) {
+            const mMatch = latestErr.text.match(/model\s+([a-z0-9._-]+)/i);
+            if (mMatch && mMatch[1]) affectedModel = mMatch[1];
+        }
+        const isQuota = quotaHits.length > 0;
+        const isCongested = capHits.length >= 2 || (capHits.length >= 1 && latestErr && Number.isFinite(latestErr.tsMs) && (Date.now() - latestErr.tsMs) <= 10 * 60 * 1000);
+        const health = {
+            level: isQuota ? 'quota' : (isCongested ? 'slow' : 'ok'),
+            quotaExhausted: isQuota,
+            congested: isCongested,
+            retryCount: recentErrorEvents.length,
+            affectedModel: affectedModel || '',
+            lastErrorAt: latestErr ? latestErr.ts : '',
+            lastErrorText: latestErr ? latestErr.text.slice(0, 260) : '',
+            lastEventAgeSec: lastEventTsMs > 0 ? Math.max(0, Math.round((Date.now() - lastEventTsMs) / 1000)) : 0,
+            suggestedFallback: (isQuota || isCongested) ? pickFallbackModel(affectedModel) : null
+        };
 
         const totalTurns = parsedTurns.length;
         let filtered = parsedTurns;
@@ -521,10 +587,11 @@ function readConversationTranscript(convId, opts = {}) {
             totalTurns,
             hasMore,
             oldestStepIndex: sanitizedSlice.length > 0 ? sanitizedSlice[0].stepIndex : null,
-            lastModel
+            lastModel,
+            health
         };
     } catch (_) {
-        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '' };
+        return { messages: [], totalTurns: 0, hasMore: false, oldestStepIndex: null, lastModel: '', health: { level: 'ok', quotaExhausted: false, congested: false, retryCount: 0 } };
     }
 }
 
@@ -947,6 +1014,14 @@ const server = http.createServer(async (req, res) => {
 
             const transcript = readConversationTranscript(convId, { limit, before });
             const artifacts = listConversationArtifacts(convId);
+            const runState = meta?.state?.runState || 'RUN_STATE_IDLE';
+            const health = { ...(transcript.health || { level: 'ok', quotaExhausted: false, congested: false, retryCount: 0 }) };
+            if (runState === 'RUN_STATE_RUNNING' && health.level === 'ok' && (health.lastEventAgeSec || 0) >= 60) {
+                health.level = 'slow';
+                health.congested = true;
+                health.waitingLong = true;
+                health.suggestedFallback = pickFallbackModel(transcript.lastModel);
+            }
 
             return sendJson(res, 200, {
                 ok: true,
@@ -963,7 +1038,8 @@ const server = http.createServer(async (req, res) => {
                 totalTurns: transcript.totalTurns,
                 hasMore: transcript.hasMore,
                 oldestStepIndex: transcript.oldestStepIndex,
-                artifacts
+                artifacts,
+                health
             });
         }
 

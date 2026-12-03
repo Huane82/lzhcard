@@ -129,6 +129,7 @@
     let remoteBuildPollTimer = null;
     let remoteConvPollTimer = null;
     let remoteModelPref = loadSavedRemoteModelPref();
+    let lastRemoteHealthAlertSig = '';
 
     function getAdminUiLang() {
         try {
@@ -998,6 +999,17 @@
             const data = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}?limit=40`);
             selectedRemoteConvId = convId;
             selectedRemoteConvData = data;
+            if (data.health && (data.health.level === 'quota' || data.health.level === 'slow')) {
+                const sig = `${convId}|${data.health.level}|${data.health.lastErrorAt || data.health.retryCount}`;
+                if (sig !== lastRemoteHealthAlertSig) {
+                    lastRemoteHealthAlertSig = sig;
+                    if (data.health.level === 'quota') {
+                        toast(trRem('🚨 偵測到模型額度已達上限或觸發限流，可點對話上方按鈕一鍵改用替代模型！', '🚨 Model quota or rate limit detected — tap the banner to switch to a fallback model!', '🚨 モデル上限／レート制限を検知しました。上のボタンで代替モデルへ切替可能です！'), 'warning');
+                    } else if (data.health.retryCount >= 2) {
+                        toast(trRem(`🐢 偵測到機房排隊重試（${data.health.retryCount} 次），目前可能處於低速或高負載狀態`, `🐢 Detected ${data.health.retryCount} capacity retries — model may be in slow/congested queue`, `🐢 サーバー混雑によるリトライ（${data.health.retryCount} 回）を検知しました`), 'info');
+                    }
+                }
+            }
             if (data.conversation && data.conversation.runState === 'RUN_STATE_RUNNING') {
                 startRemoteConvPolling(convId);
             } else if (remoteConvPollTimer) {
@@ -1534,6 +1546,30 @@
                                             📄 ${escapeHtml(trRem(`Artifacts 企劃與截圖 (${artifactCount})`, `Artifacts & Shots (${artifactCount})`, `ドキュメント＆画像 (${artifactCount})`))}
                                         </button>
                                     </div>
+                                    ${(selectedRemoteConvData && selectedRemoteConvData.health && selectedRemoteConvData.health.level !== 'ok') ? (() => {
+                                        const h = selectedRemoteConvData.health;
+                                        const isQuota = h.level === 'quota';
+                                        const fb = h.suggestedFallback;
+                                        const headline = isQuota
+                                            ? trRem(`🚨 模型額度已達上限或觸發限流（${h.affectedModel || '目前模型'}）`, `🚨 Quota / Rate Limit Reached (${h.affectedModel || 'current model'})`, `🚨 モデル上限／レート制限に到達（${h.affectedModel || '現在のモデル'}）`)
+                                            : (h.waitingLong
+                                                ? trRem(`🐢 回應等待已逾 ${h.lastEventAgeSec} 秒，可能處於低速模式或排隊思考中`, `🐢 Waiting ${h.lastEventAgeSec}s — may be in slow mode or heavy queue`, `🐢 応答待機 ${h.lastEventAgeSec} 秒経過（低速モードまたは混雑中の可能性）`)
+                                                : trRem(`🐢 機房高負載／排隊重試中（近期重試 ${h.retryCount} 次，可能觸發降速）`, `🐢 High Load / Queue Retries (${h.retryCount} recent retries — possible slow mode)`, `🐢 サーバー高負荷／リトライ中（直近 ${h.retryCount} 回・低速の可能性）`));
+                                        return `
+                                            <div class="p-2.5 rounded-xl border text-[11px] space-y-1.5 ${isQuota
+                                                ? 'bg-rose-50 dark:bg-rose-950/45 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+                                                : 'bg-amber-50 dark:bg-amber-950/45 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200'}">
+                                                <div class="font-extrabold">${escapeHtml(headline)}</div>
+                                                ${h.lastErrorText ? `<div class="font-mono text-[10px] opacity-85 truncate">${escapeHtml(h.lastErrorText)}</div>` : ''}
+                                                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                                    ${fb ? `<button type="button" id="adminRemoteSwitchFallbackBtn" data-fb-family="${escapeHtml(fb.family)}" data-fb-effort="${escapeHtml(fb.effort || '')}" data-fb-label="${escapeHtml(fb.label)}"
+                                                        class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[10.5px] font-extrabold cursor-pointer">⚡ ${escapeHtml(trRem(`改用 ${fb.label} 繼續`, `Switch to ${fb.label}`, `${fb.label} に切替`))}</button>` : ''}
+                                                    <a href="${OFFICIAL_REMOTE_CONTROL_URL}" target="_blank" rel="noopener noreferrer"
+                                                        class="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-slate-800 border border-current/25 text-[10.5px] font-bold">📊 ${escapeHtml(trRem('查看官方剩餘配額', 'Check Official Quota', '公式残量を確認'))}</a>
+                                                </div>
+                                            </div>
+                                        `;
+                                    })() : ''}
                                 </div>
                             ` : ''}
                             <div id="adminRemoteConvMessagesBox" class="p-3 max-h-[360px] overflow-y-auto space-y-2.5">
@@ -1856,6 +1892,24 @@
         });
 
         const activeConvMeta = selectedRemoteConvData?.conversation || remoteConversations.find((c) => c.id === selectedRemoteConvId) || null;
+        const switchFbBtn = document.getElementById('adminRemoteSwitchFallbackBtn');
+        if (switchFbBtn) {
+            switchFbBtn.onclick = () => {
+                const fam = switchFbBtn.getAttribute('data-fb-family') || 'gemini-4-hydrogen';
+                const eff = switchFbBtn.getAttribute('data-fb-effort') || '';
+                const label = switchFbBtn.getAttribute('data-fb-label') || fam;
+                remoteModelPref = { ...remoteModelPref, family: fam, effort: eff };
+                saveRemoteModelPref(remoteModelPref);
+                remoteContinueMode = true;
+                if (!remotePromptDraft.trim()) {
+                    remotePromptDraft = trRem('請繼續完成剛才中斷的任務。', 'Please continue the interrupted task from where it stopped.', '先ほど中断されたタスクの続きを進めてください。');
+                }
+                renderAdminBody();
+                const pEl = document.getElementById('adminRemotePromptInput');
+                if (pEl) pEl.focus();
+                toast(trRem(`⚡ 已切換為替代模型「${label}」，按下送出即可接續執行！`, `⚡ Switched to fallback "${label}". Tap Send to continue!`, `⚡ 代替モデル「${label}」に切替えました。送信で再開できます！`), 'success');
+            };
+        }
         if (activeConvMeta) {
             const pinBtn = document.getElementById('adminRemotePinConvBtn');
             if (pinBtn) pinBtn.onclick = () => updateRemoteConversationMeta(activeConvMeta.id, { pinned: !activeConvMeta.pinned }, activeConvMeta.pinned ? trRem('已取消釘選', 'Unpinned', 'ピン解除') : trRem('已釘選至最上方', 'Pinned', 'ピン留めしました'));

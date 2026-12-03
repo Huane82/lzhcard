@@ -23,53 +23,68 @@ if ($existing) {
     Start-Sleep -Milliseconds 400
 }
 
-# 確保 32 碼配對密鑰已建立
+# 確保 32 碼配對密鑰已建立（無 BOM UTF-8 避免 JSON 解析相容問題）
 if (-not (Test-Path $SecretFile)) {
     $bytes = New-Object byte[] 24
     [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $tok = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-    @{ token = $tok; createdAt = (Get-Date).ToString('o') } | ConvertTo-Json | Set-Content -Path $SecretFile -Encoding UTF8
+    $jsonOut = @{ token = $tok; createdAt = (Get-Date).ToString('o') } | ConvertTo-Json
+    [System.IO.File]::WriteAllText($SecretFile, $jsonOut, [System.Text.UTF8Encoding]::new($false))
 }
-$secretObj = Get-Content $SecretFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$secretObj = (Get-Content $SecretFile -Raw -Encoding UTF8).TrimStart([char]0xFEFF) | ConvertFrom-Json
 
-# 自動配置 Tailscale HTTPS 加密通道
+# 自動配置 Tailscale HTTPS 加密通道（若尚未啟動會自動喚起並等待連線就緒）
 $tsExe = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
 if (-not $tsExe -and (Test-Path 'C:\Program Files\Tailscale\tailscale.exe')) {
     $tsExe = 'C:\Program Files\Tailscale\tailscale.exe'
 }
 
+function Get-TailscaleState([string]$Exe) {
+    $raw = (& $Exe status --json 2>$null) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) { return $null }
+    try { return ($raw | ConvertFrom-Json) } catch { return $null }
+}
+
 $publicUrl = "http://127.0.0.1:$Port"
+$tsModeLabel = '僅本機'
 $tsWarning = ''
 if ($tsExe) {
-    $tsStatusRaw = (& $tsExe status --json 2>$null) -join "`n"
-    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tsStatusRaw)) {
-        try {
-            $tsStatus = $tsStatusRaw | ConvertFrom-Json
-            $backendState = [string]($tsStatus.BackendState)
-            $dnsName = [string]($tsStatus.Self.DNSName)
-            if ($backendState -eq 'Running' -and $dnsName) {
-                $dnsName = $dnsName.TrimEnd('.')
-                if ($PrivateOnly) {
-                    & $tsExe serve --bg $Port 2>$null | Out-Null
-                } else {
-                    & $tsExe funnel --bg $Port 2>$null | Out-Null
-                    if ($LASTEXITCODE -ne 0) {
-                        & $tsExe serve --bg $Port 2>$null | Out-Null
-                    }
-                }
+    $tsStatus = Get-TailscaleState $tsExe
+    if (-not $tsStatus -or [string]$tsStatus.BackendState -ne 'Running') {
+        if (-not $Background) {
+            Write-Host '[*] 正在啟用 Tailscale 背景常駐連線 (--unattended)...' -ForegroundColor Cyan
+        }
+        & $tsExe up --unattended --timeout=10s 2>$null | Out-Null
+        Start-Sleep -Seconds 1
+        $tsStatus = Get-TailscaleState $tsExe
+    }
+
+    if ($tsStatus -and [string]$tsStatus.BackendState -eq 'Running' -and [string]$tsStatus.Self.DNSName) {
+        $dnsName = ([string]$tsStatus.Self.DNSName).TrimEnd('.')
+        if ($PrivateOnly) {
+            & $tsExe serve --bg $Port 2>&1 | Out-Null
+            $tsModeLabel = 'Tailscale Serve（僅限同帳號 VPN 裝置）'
+            $publicUrl = "https://$dnsName"
+        } else {
+            $funnelOut = (& $tsExe funnel --bg $Port 2>&1 | ForEach-Object { [string]$_ }) -join "`n"
+            if ($LASTEXITCODE -eq 0) {
+                $tsModeLabel = 'Tailscale Funnel（公網 HTTPS，手機免開 VPN 也能連）'
                 $publicUrl = "https://$dnsName"
             } else {
-                $hostLower = ([string]($tsStatus.Self.HostName)).ToLower()
-                if (-not $hostLower) { $hostLower = $env:COMPUTERNAME.ToLower() }
-                $tsWarning = "偵測到本機 Tailscale 目前尚未登入啟動（狀態：$backendState）。請先開啟電腦的 Tailscale 並登入您的帳號，完成後重開本視窗即可自動取得 https://$hostLower.tailee5605.ts.net"
-                if (-not $Background) {
-                    $tsGui = 'C:\Program Files\Tailscale\tailscale-ipn.exe'
-                    if (Test-Path $tsGui) {
-                        try { Start-Process -FilePath $tsGui } catch {}
-                    }
+                & $tsExe serve --bg $Port 2>&1 | Out-Null
+                $tsModeLabel = 'Tailscale Serve（手機請開啟 Tailscale VPN 連線）'
+                $publicUrl = "https://$dnsName"
+                if ($funnelOut -match 'https://login\.tailscale\.com/\S+') {
+                    $tsWarning = "本機尚未開啟公網 Funnel，已先啟用私人 Serve（手機開啟 Tailscale 即可連）；若要免 VPN 公網直連，請在瀏覽器開啟一次啟用連結：$($Matches[0])"
+                } else {
+                    $tsWarning = "Funnel 啟用訊息：$($funnelOut.Trim())（已自動退回 Tailscale Serve，手機開啟 Tailscale App 即可連上）"
                 }
             }
-        } catch {}
+        }
+    } else {
+        $hostLower = if ($tsStatus -and $tsStatus.Self.HostName) { ([string]$tsStatus.Self.HostName).ToLower() } else { $env:COMPUTERNAME.ToLower() }
+        $stName = if ($tsStatus) { [string]$tsStatus.BackendState } else { 'Offline' }
+        $tsWarning = "偵測到本機 Tailscale 目前尚未登入啟動（狀態：$stName）。請先在右下角 Tailscale 登入帳號後重開本視窗，即可自動掛載 https://$hostLower.tailee5605.ts.net"
     }
 }
 
@@ -83,6 +98,7 @@ Write-Host '  🤖 LZHCard v15.8.0 遠端中控橋接服務（Tailscale HTTPS �
 Write-Host '==================================================================' -ForegroundColor Cyan
 Write-Host "  1. 橋接網址（請貼入管理員面板「🤖 遠端中控」）：" -ForegroundColor Yellow
 Write-Host "     $publicUrl" -ForegroundColor Green
+Write-Host "     連線模式：$tsModeLabel" -ForegroundColor Gray
 Write-Host "  2. 32 碼配對密鑰（請貼入管理員面板儲存一次即可）：" -ForegroundColor Yellow
 Write-Host "     $($secretObj.token)" -ForegroundColor Green
 if ($tsWarning) {

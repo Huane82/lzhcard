@@ -254,7 +254,6 @@ public enum LzhSharedEcosystemStore {
         if data.count <= 262_144 {
             for ud in resolveUserDefaultsTargets() {
                 ud.set(data, forKey: kCompanionAvatarDataKey)
-                ud.synchronize()
             }
             saved = true
         }
@@ -267,7 +266,6 @@ public enum LzhSharedEcosystemStore {
         }
         for ud in resolveUserDefaultsTargets() {
             ud.removeObject(forKey: kCompanionAvatarDataKey)
-            ud.synchronize()
         }
     }
 
@@ -451,7 +449,6 @@ public enum LzhSharedEcosystemStore {
         }
         for ud in resolveUserDefaultsTargets() {
             ud.set(data, forKey: kCompanionSnapshotKey)
-            ud.synchronize()
         }
         postDarwinNotification(darwinCompanionUpdated)
     }
