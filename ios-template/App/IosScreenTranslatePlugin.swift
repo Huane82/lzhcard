@@ -1675,6 +1675,8 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
 
         #if canImport(WidgetKit)
         if #available(iOS 14.0, *) {
+            WidgetCenter.shared.reloadTimelines(ofKind: "LzhCompanionWidget")
+            WidgetCenter.shared.reloadTimelines(ofKind: "LzhStudyWidget")
             WidgetCenter.shared.reloadAllTimelines()
         }
         #endif
@@ -1773,6 +1775,8 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
 
         #if canImport(WidgetKit)
         if #available(iOS 14.0, *) {
+            WidgetCenter.shared.reloadTimelines(ofKind: "LzhCompanionWidget")
+            WidgetCenter.shared.reloadTimelines(ofKind: "LzhStudyWidget")
             WidgetCenter.shared.reloadAllTimelines()
         }
         #endif
@@ -1852,23 +1856,30 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
                 return
             }
 
-            let content = UNMutableNotificationContent()
-            content.title = title
-            content.body = body
-            content.sound = .default
+            let snap = LzhSharedEcosystemStore.loadCompanionSnapshot()
+            let baseMain = UNMutableNotificationContent()
+            baseMain.title = title
+            baseMain.body = body
+            baseMain.sound = .default
+            baseMain.userInfo = ["action": "open_companion", "characterId": snap.characterId]
+            let mainContent = LzhCompanionNotificationHelper.buildCompanionContent(base: baseMain, snapshot: snap)
 
             var mainDate = DateComponents()
             mainDate.hour = hour
             mainDate.minute = minute
             let mainTrigger = UNCalendarNotificationTrigger(dateMatching: mainDate, repeats: true)
-            let mainReq = UNNotificationRequest(identifier: "lzh_companion_daily_main", content: content, trigger: mainTrigger)
+            let mainReq = UNNotificationRequest(identifier: "lzh_companion_daily_main", content: mainContent, trigger: mainTrigger)
             center.add(mainReq, withCompletionHandler: nil)
 
             if !goalDone {
-                let lateContent = UNMutableNotificationContent()
-                lateContent.title = lateTitle
-                lateContent.body = lateBody
-                lateContent.sound = .default
+                var angrySnap = snap
+                angrySnap.isAngry = true
+                let baseLate = UNMutableNotificationContent()
+                baseLate.title = lateTitle
+                baseLate.body = lateBody
+                baseLate.sound = .default
+                baseLate.userInfo = ["action": "open_companion", "characterId": snap.characterId]
+                let lateContent = LzhCompanionNotificationHelper.buildCompanionContent(base: baseLate, snapshot: angrySnap)
 
                 var lateDate = DateComponents()
                 lateDate.hour = min(22, max(hour + 1, 22))
@@ -2807,6 +2818,7 @@ private final class LzhCompanionLiveActivityCoordinator {
 
     private func makeState(from snap: LzhSharedEcosystemStore.CompanionSnapshot) -> LzhCompanionActivityAttributes.ContentState {
         LzhCompanionActivityAttributes.ContentState(
+            characterId: snap.characterId,
             companionName: snap.companionName,
             mode: snap.mode,
             isAngry: snap.isAngry,
@@ -2817,6 +2829,7 @@ private final class LzhCompanionLiveActivityCoordinator {
             dueCount: snap.dueCount,
             greeting: snap.greeting,
             lang: snap.lang,
+            avatarVersion: Int(snap.updatedAt),
             updatedAt: snap.updatedAt
         )
     }
@@ -2827,11 +2840,19 @@ private final class LzhCompanionLiveActivityCoordinator {
         let state = makeState(from: snap)
 
         if let act = currentActivity ?? Activity<LzhCompanionActivityAttributes>.activities.first {
-            currentActivity = act
-            Task {
-                await act.update(using: state)
+            // 若玩家已更換伴侶，立即重建 Live Activity 確保動態島屬性與圖片 100% 同步切換
+            if act.attributes.characterId != snap.characterId {
+                Task {
+                    await act.end(using: state, dismissalPolicy: .immediate)
+                }
+                currentActivity = nil
+            } else {
+                currentActivity = act
+                Task {
+                    await act.update(using: state)
+                }
+                return true
             }
-            return true
         }
 
         do {
@@ -2853,6 +2874,19 @@ private final class LzhCompanionLiveActivityCoordinator {
         let activities = Activity<LzhCompanionActivityAttributes>.activities
         guard !activities.isEmpty else { return }
         let state = makeState(from: snap)
+        let needsCharacterSwap = activities.contains { $0.attributes.characterId != snap.characterId }
+        if needsCharacterSwap {
+            Task {
+                for act in activities {
+                    await act.end(using: state, dismissalPolicy: .immediate)
+                }
+                await MainActor.run {
+                    self.currentActivity = nil
+                    _ = self.startOrUpdate(snapshot: snap)
+                }
+            }
+            return
+        }
         Task {
             for act in activities {
                 await act.update(using: state)

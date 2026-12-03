@@ -192,11 +192,33 @@ function autoDeduplicateWordList(options = {}) {
     return removedCount;
 }
 
+function getBatchUiLang() {
+    try {
+        const raw = (typeof getCurrentLanguage === 'function' ? getCurrentLanguage() : '')
+            || localStorage.getItem('lzhcard_native_lang')
+            || localStorage.getItem('user_native_lang')
+            || localStorage.getItem('lzhcard_ui_lang')
+            || 'zh-TW';
+        const low = String(raw || '').toLowerCase();
+        if (low.startsWith('ja')) return 'ja';
+        if (low.startsWith('en')) return 'en';
+    } catch (e) {}
+    return 'zh-TW';
+}
+
+function trBatch(zh, en, ja) {
+    const lang = getBatchUiLang();
+    if (lang === 'en') return en;
+    if (lang === 'ja') return ja;
+    return zh;
+}
+
 /**
- * 🌐 依據目前設定的目標語言動態切換範例提示、預設字庫按鈕與選擇字庫選單
+ * 🌐 依據目前設定的「介面母語 × 目標語言」動態切換範例提示、預設字庫按鈕與選擇字庫選單
  */
 function updateBatchPlaceholders() {
     const targetLang = localStorage.getItem('lzhcard_target_lang') || 'en';
+    const uiLang = getBatchUiLang();
     const batchRawInput = document.getElementById('batchRawInput');
     const quickAddInput = document.getElementById('quickAddInput');
     const presetTitleEl = document.getElementById('batchPresetTitleText');
@@ -205,20 +227,30 @@ function updateBatchPlaceholders() {
     let batchPlaceholder = "";
     let quickAddPlaceholder = "";
 
-    if (targetLang === 'ja') {
-        batchPlaceholder =
-            `【統一格式：目標單字,釋義,詞性,發音】（換行才是下一個字，片語可含空白；中間欄位省略需保留逗號，末端可省略；例句/翻譯可選）\n` +
-            `食べる,吃,v.,たべる\n` +
-            `1."毎日朝ごはんを食べます。"\n` +
-            `2."我每天吃早餐。"\n` +
-            `綺麗,,adj.,きれい\n` +
-            `猫,貓咪`;
+    const formatGuideHeader = uiLang === 'en'
+        ? '[Unified Format: Word,Meaning,POS,Phonetic] (1 entry per line; phrases may contain spaces; keep commas for skipped middle fields; 1."Sentence" / 2."Translation" optional)\n'
+        : (uiLang === 'ja'
+            ? '【統一形式：単語,意味,品詞,発音】（改行で次の単語。熟語はスペース可。途中の空欄はカンマを残し、末尾は省略可。1."例文" / 2."訳" は任意）\n'
+            : '【統一格式：目標單字,釋義,詞性,發音】（換行才是下一個字，片語可含空白；中間欄位省略需保留逗號，末端可省略；例句/翻譯可選）\n');
 
-        quickAddPlaceholder = `例如: 食べる, 猫, 勉強する, 綺麗`;
+    if (targetLang === 'ja') {
+        if (uiLang === 'en') {
+            batchPlaceholder = formatGuideHeader +
+                '食べる,to eat,v.,たべる\n1."毎日朝ごはんを食べます。"\n2."I eat breakfast every day."\n綺麗,,adj.,きれい\n猫,cat';
+            quickAddPlaceholder = 'e.g., 食べる, 猫, 勉強する, 綺麗';
+        } else if (uiLang === 'ja') {
+            batchPlaceholder = formatGuideHeader +
+                '食べる,食べる（食事する）,v.,たべる\n1."毎日朝ごはんを食べます。"\n2."毎朝ごはんを食べます。"\n綺麗,,adj.,きれい\n猫,ねこ';
+            quickAddPlaceholder = '例: 食べる, 猫, 勉強する, 綺麗';
+        } else {
+            batchPlaceholder = formatGuideHeader +
+                '食べる,吃,v.,たべる\n1."毎日朝ごはんを食べます。"\n2."我每天吃早餐。"\n綺麗,,adj.,きれい\n猫,貓咪';
+            quickAddPlaceholder = '例如: 食べる, 猫, 勉強する, 綺麗';
+        }
 
         if (presetTitleEl) {
             presetTitleEl.setAttribute('data-i18n', 'batchPresetTitleJa');
-            presetTitleEl.innerText = safeT('batchPresetTitleJa', null, '一鍵載入 JLPT 日檢單字庫 (N5 ～ N1 分級)');
+            presetTitleEl.innerText = safeT('batchPresetTitleJa', null, trBatch('一鍵載入 JLPT 日檢單字庫 (N5 ～ N1 分級)', 'One-Click JLPT Japanese Vocabulary (N5 – N1)', 'ワンクリック JLPT 日本語単語帳 (N5〜N1)'));
         }
         if (presetBtnsEl) {
             presetBtnsEl.className = 'grid grid-cols-3 sm:grid-cols-5 gap-2 pt-1';
@@ -227,19 +259,23 @@ function updateBatchPlaceholders() {
             `).join('');
         }
     } else if (targetLang === 'zh-TW' || targetLang === 'zh') {
-        batchPlaceholder =
-            `【統一格式：目標單字,釋義,詞性,發音】（換行才是下一個字；中間欄位省略需保留逗號，末端可省略；例句/翻譯可選）\n` +
-            `韌性,resilience,n.,ㄖㄣˋ ㄒㄧㄥˋ\n` +
-            `1."這株植物在寒冬中展現了驚人的韌性。"\n` +
-            `2."This plant showed remarkable resilience in winter."\n` +
-            `學習,,v.,ㄒㄩㄝˊ ㄒㄧˊ\n` +
-            `蘋果,apple`;
-
-        quickAddPlaceholder = `例如: 韌性, 努力, 學習, 蘋果`;
+        if (uiLang === 'en') {
+            batchPlaceholder = formatGuideHeader +
+                '韌性,resilience,n.,rèn xìng\n1."這株植物在寒冬中展現了驚人的韌性。"\n2."This plant showed remarkable resilience in winter."\n學習,,v.,xué xí\n蘋果,apple';
+            quickAddPlaceholder = 'e.g., 韌性, 努力, 學習, 蘋果';
+        } else if (uiLang === 'ja') {
+            batchPlaceholder = formatGuideHeader +
+                '韌性,粘り強さ,n.,rèn xìng\n1."這株植物在寒冬中展現了驚人的韌性。"\n2."この植物は真冬に驚くべき強さを見せた。"\n學習,,v.,xué xí\n蘋果,りんご';
+            quickAddPlaceholder = '例: 韌性, 努力, 學習, 蘋果';
+        } else {
+            batchPlaceholder = formatGuideHeader +
+                '韌性,resilience,n.,ㄖㄣˋ ㄒㄧㄥˋ\n1."這株植物在寒冬中展現了驚人的韌性。"\n2."This plant showed remarkable resilience in winter."\n學習,,v.,ㄒㄩㄝˊ ㄒㄧˊ\n蘋果,apple';
+            quickAddPlaceholder = '例如: 韌性, 努力, 學習, 蘋果';
+        }
 
         if (presetTitleEl) {
             presetTitleEl.setAttribute('data-i18n', 'batchPresetTitle');
-            presetTitleEl.innerText = safeT('batchPresetTitle', null, '一鍵載入高中 7000 單字庫 (大考中心 / 108 課綱分級)');
+            presetTitleEl.innerText = safeT('batchPresetTitle', null, trBatch('一鍵載入高中 7000 單字庫 (大考中心 / 108 課綱分級)', 'One-Click 7,000 Essential English Words (Level 1–6)', 'ワンクリック英単語 7000語パック (Level 1〜6)'));
         }
         if (presetBtnsEl) {
             presetBtnsEl.className = 'grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1';
@@ -248,20 +284,23 @@ function updateBatchPlaceholders() {
             `).join('');
         }
     } else {
-        batchPlaceholder =
-            `【統一格式：目標單字,釋義,詞性,發音】（換行才是下一個字，片語可含空白；中間欄位省略需保留逗號，末端可省略）\n` +
-            `happy,開心,adj.,[ˈhæpɪ]\n` +
-            `1."I'm so happy."\n` +
-            `2."我很開心。"\n` +
-            `resilient,,adj.,[rɪˈzɪljənt]\n` +
-            `take off,起飛；脫下\n` +
-            `candidate,,`;
-
-        quickAddPlaceholder = `例如: resilient, fragile, candidate`;
+        if (uiLang === 'en') {
+            batchPlaceholder = formatGuideHeader +
+                'happy,feeling joyful,adj.,/ˈhæp.i/\n1."I\'m so happy today."\n2."Feeling joyful today."\nresilient,,adj.,/rɪˈzɪl.jənt/\ntake off,to depart; to remove\ncandidate,,';
+            quickAddPlaceholder = 'e.g., resilient, fragile, candidate';
+        } else if (uiLang === 'ja') {
+            batchPlaceholder = formatGuideHeader +
+                'happy,うれしい・幸せな,adj.,/ˈhæp.i/\n1."I\'m so happy."\n2."とてもうれしいです。"\nresilient,,adj.,/rɪˈzɪl.jənt/\ntake off,離陸する；脱ぐ\ncandidate,,';
+            quickAddPlaceholder = '例: resilient, fragile, candidate';
+        } else {
+            batchPlaceholder = formatGuideHeader +
+                'happy,開心,adj.,[ˈhæpɪ]\n1."I\'m so happy."\n2."我很開心。"\nresilient,,adj.,[rɪˈzɪljənt]\ntake off,起飛；脫下\ncandidate,,';
+            quickAddPlaceholder = '例如: resilient, fragile, candidate';
+        }
 
         if (presetTitleEl) {
             presetTitleEl.setAttribute('data-i18n', 'batchPresetTitle');
-            presetTitleEl.innerText = safeT('batchPresetTitle', null, '一鍵載入高中 7000 單字庫 (大考中心 / 108 課綱分級)');
+            presetTitleEl.innerText = safeT('batchPresetTitle', null, trBatch('一鍵載入高中 7000 單字庫 (大考中心 / 108 課綱分級)', 'One-Click 7,000 Essential English Words (Level 1–6)', 'ワンクリック英単語 7000語パック (Level 1〜6)'));
         }
         if (presetBtnsEl) {
             presetBtnsEl.className = 'grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1';
@@ -1334,18 +1373,22 @@ function updateSplitDeckPreview() {
         .replace(/>/g, '&gt;');
 
     if (plan.sourceWords.length === 0) {
-        summaryEl.innerText = '0 個子字庫';
+        summaryEl.innerText = trBatch('0 個子字庫', '0 sub-decks', '0 サブ単語帳');
         listEl.innerHTML = plan.condition === 'by_selected_custom'
-            ? '<div class="text-center py-2 text-amber-600 dark:text-amber-400">請先在字庫表格勾選要拆出的單字</div>'
-            : '<div class="text-center py-2 text-slate-400">來源字庫目前沒有單字</div>';
+            ? `<div class="text-center py-2 text-amber-600 dark:text-amber-400">${trBatch('請先在字庫表格勾選要拆出的單字', 'Please select words in the deck list first', '単語一覧から分割する単語を選択してください')}</div>`
+            : `<div class="text-center py-2 text-slate-400">${trBatch('來源字庫目前沒有單字', 'No words in the selected source deck', '選択元の単語帳に単語がありません')}</div>`;
         return;
     }
 
-    summaryEl.innerText = `${plan.groups.length} 個子字庫 · 共 ${plan.sourceWords.length} 字`;
+    summaryEl.innerText = trBatch(
+        `${plan.groups.length} 個子字庫 · 共 ${plan.sourceWords.length} 字`,
+        `${plan.groups.length} sub-decks · ${plan.sourceWords.length} words`,
+        `${plan.groups.length} 個のサブ単語帳・計 ${plan.sourceWords.length} 語`
+    );
     listEl.innerHTML = plan.groups.map(g => `
         <div class="flex items-center justify-between py-1.5 gap-2">
             <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtml(g.targetDeckName)}</span>
-            <span class="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-bold text-[11px] shrink-0">${g.words.length} 字</span>
+            <span class="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-bold text-[11px] shrink-0">${g.words.length} ${trBatch('字', 'words', '語')}</span>
         </div>
     `).join('');
 }
@@ -1355,11 +1398,11 @@ function handleConfirmSplitDeck() {
 
     if (plan.condition === 'by_selected_custom') {
         if (plan.sourceWords.length === 0) {
-            if (typeof showToast === 'function') showToast('請先勾選要拆出的單字！', 'warning');
+            if (typeof showToast === 'function') showToast(trBatch('請先勾選要拆出的單字！', 'Please select words to split out first!', '分割する単語を選択してください！'), 'warning');
             return;
         }
         if (!plan.customName) {
-            if (typeof showToast === 'function') showToast('請輸入拆出的新字庫名稱！', 'warning');
+            if (typeof showToast === 'function') showToast(trBatch('請輸入拆出的新字庫名稱！', 'Please enter a name for the new deck!', '新しい単語帳名を入力してください！'), 'warning');
             document.getElementById('splitCustomNameInput')?.focus();
             return;
         }

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -8,8 +11,100 @@ import WidgetKit
 #if canImport(UserNotifications)
 import UserNotifications
 #endif
+#if canImport(Intents)
+import Intents
+#endif
 #if canImport(AppIntents)
 import AppIntents
+
+/// Shared iOS Companion Notification Portrait Helper (v15.6)
+/// Uses iOS 15+ Communication Notifications (INSendMessageIntent + INImage) AND UNNotificationAttachment
+/// so every companion / poke notification displays the selected companion character's portrait!
+#if canImport(UserNotifications)
+public enum LzhCompanionNotificationHelper {
+    public static func resolvePortraitData(characterId: String, isAngry: Bool) -> Data? {
+        let cid = characterId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let mood = isAngry ? "angry" : "happy"
+        let isCustomSlot = cid == "custom" || cid.hasPrefix("priv_")
+
+        if isCustomSlot {
+            if let data = LzhSharedEcosystemStore.loadCompanionAvatarData(), !data.isEmpty {
+                return data
+            }
+        }
+        #if canImport(UIKit)
+        let safeId = cid.isEmpty ? "kohaku" : cid
+        if let img = UIImage(named: "\(safeId)_\(mood)") ?? UIImage(named: "\(safeId)_happy"),
+           let png = img.pngData(), !png.isEmpty {
+            return png
+        }
+        #endif
+        if let data = LzhSharedEcosystemStore.loadCompanionAvatarData(), !data.isEmpty {
+            return data
+        }
+        #if canImport(UIKit)
+        if let fallback = UIImage(named: "kohaku_happy"), let png = fallback.pngData(), !png.isEmpty {
+            return png
+        }
+        #endif
+        return nil
+    }
+
+    public static func buildCompanionContent(
+        base: UNMutableNotificationContent,
+        snapshot: LzhSharedEcosystemStore.CompanionSnapshot
+    ) -> UNNotificationContent {
+        guard let imgData = resolvePortraitData(characterId: snapshot.characterId, isAngry: snapshot.isAngry) else {
+            return base
+        }
+
+        // 1. Attach companion portrait thumbnail for all iOS versions
+        let ext = (imgData.count >= 4 && imgData[0] == 0x89 && imgData[1] == 0x50) ? "png" : "jpg"
+        let fileName = "lzh_notif_\(snapshot.characterId.replacingOccurrences(of: "/", with: "_"))_\(Int(Date().timeIntervalSince1970 * 1000)).\(ext)"
+        let tmpUrl = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+        if (try? imgData.write(to: tmpUrl, options: .atomic)) != nil,
+           let attachment = try? UNNotificationAttachment(identifier: "lzh_companion_avatar", url: tmpUrl, options: nil) {
+            base.attachments = [attachment]
+        }
+
+        // 2. iOS 15+ Communication Notification: replaces the notification's left icon with companion's circular avatar
+        #if canImport(Intents)
+        if #available(iOS 15.0, *) {
+            let handle = INPersonHandle(value: "lzhcard_companion_\(snapshot.characterId)", type: .unknown)
+            let avatar = INImage(imageData: imgData)
+            let sender = INPerson(
+                personHandle: handle,
+                nameComponents: nil,
+                displayName: snapshot.companionName.isEmpty ? "LZHCard" : snapshot.companionName,
+                image: avatar,
+                contactIdentifier: nil,
+                customIdentifier: "lzh_comp_\(snapshot.characterId)",
+                isMe: false,
+                suggestionType: .none
+            )
+            let intent = INSendMessageIntent(
+                recipients: nil,
+                outgoingMessageType: .outgoingMessageText,
+                content: base.body,
+                speakableGroupName: nil,
+                conversationIdentifier: "lzh_companion_\(snapshot.characterId)",
+                serviceName: "LZHCard",
+                sender: sender,
+                attachments: nil
+            )
+            intent.setImage(avatar, forParameterNamed: \.sender)
+            let interaction = INInteraction(intent: intent, response: nil)
+            interaction.direction = .incoming
+            interaction.donate(completion: nil)
+            if let updated = try? base.updating(from: intent) {
+                return updated
+            }
+        }
+        #endif
+        return base
+    }
+}
+#endif
 
 @available(iOS 17.0, *)
 public struct ToggleSubtitlePauseIntent: LiveActivityIntent {
@@ -91,6 +186,7 @@ public struct PokeCompanionIntent: LiveActivityIntent {
         let activeActivities = Activity<LzhCompanionActivityAttributes>.activities
         for act in activeActivities {
             let nextState = LzhCompanionActivityAttributes.ContentState(
+                characterId: updated.characterId,
                 companionName: updated.companionName,
                 mode: updated.mode,
                 isAngry: updated.isAngry,
@@ -101,6 +197,7 @@ public struct PokeCompanionIntent: LiveActivityIntent {
                 dueCount: updated.dueCount,
                 greeting: updated.greeting,
                 lang: updated.lang,
+                avatarVersion: Int(updated.updatedAt),
                 updatedAt: updated.updatedAt
             )
             let alertCfg = AlertConfiguration(
@@ -113,16 +210,17 @@ public struct PokeCompanionIntent: LiveActivityIntent {
         }
         #endif
 
-        // 3. 若未開啟動態島，立即發送一則輕量本機通知橫幅（固定 ID 覆蓋不洗版）
+        // 3. 若未開啟動態島，立即發送附帶對應伴侶角色頭像之輕量本機通知橫幅（固定 ID 覆蓋不洗版）
         #if canImport(UserNotifications)
         if !updatedDynamicIsland {
-            let content = UNMutableNotificationContent()
-            content.title = alertTitle
-            content.body = updated.greeting
-            content.sound = .default
-            content.userInfo = ["action": "open_companion"]
+            let baseContent = UNMutableNotificationContent()
+            baseContent.title = alertTitle
+            baseContent.body = updated.greeting
+            baseContent.sound = .default
+            baseContent.userInfo = ["action": "open_companion", "characterId": updated.characterId]
+            let finalContent = LzhCompanionNotificationHelper.buildCompanionContent(base: baseContent, snapshot: updated)
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 0.15, repeats: false)
-            let req = UNNotificationRequest(identifier: "lzh_widget_poke_feedback", content: content, trigger: trigger)
+            let req = UNNotificationRequest(identifier: "lzh_widget_poke_feedback", content: finalContent, trigger: trigger)
             try? await UNUserNotificationCenter.current().add(req)
         }
         #endif

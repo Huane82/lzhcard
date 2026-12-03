@@ -416,6 +416,7 @@
             localStorage.setItem(STATE_KEY, JSON.stringify(state));
         } catch (e) {}
         syncToIosEcosystem();
+        syncToDesktopPet();
         try {
             global.dispatchEvent(new CustomEvent('lzh:companion-updated', {
                 detail: { characterId: state.activeCharacterId, mode: state.mode, isAngry: state.isAngry }
@@ -423,6 +424,9 @@
         } catch (e) {}
         if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
             global.LZHGamification.updateHomePortalSnippet();
+        }
+        if (global.LZHGamification && typeof global.LZHGamification.scheduleReviewNotifications === 'function') {
+            global.LZHGamification.scheduleReviewNotifications().catch(() => {});
         }
         if (global.LzhApi && typeof global.LzhApi.request === 'function') {
             const isPrivateSlot = String(state.activeCharacterId || '').startsWith('priv_');
@@ -809,8 +813,46 @@
         }
     }
 
+    function getNotificationIconInfo() {
+        const resolvedCharId = state.mode === 'pet' ? 'fox_pet' : String(state.activeCharacterId || 'kohaku');
+        const androidMap = {
+            kohaku: 'companion_kohaku',
+            sakura: 'companion_sakura',
+            soma: 'companion_soma',
+            fox_pet: 'companion_fox_pet'
+        };
+        return {
+            characterId: resolvedCharId,
+            characterName: getActiveCharacterName(),
+            iconUrl: getActiveAvatarUrl(),
+            androidLargeIcon: androidMap[resolvedCharId] || 'companion_kohaku',
+            androidSmallIcon: 'ic_stat_lzhcard'
+        };
+    }
+
+    async function syncToDesktopPet() {
+        try {
+            if (!global.LZHDesktopWidget || typeof global.LZHDesktopWidget.syncCompanion !== 'function') return;
+            const resolvedCharId = state.mode === 'pet' ? 'fox_pet' : String(state.activeCharacterId || 'kohaku');
+            const isCustomSlot = resolvedCharId === 'custom' || resolvedCharId.startsWith('priv_');
+            if (isCustomSlot) {
+                await warmCustomMedia().catch(() => {});
+            }
+            const avatarUrl = getActiveAvatarUrl();
+            const avatarBase64 = isCustomSlot ? await avatarToBase64Cached(avatarUrl) : '';
+            global.LZHDesktopWidget.syncCompanion({
+                characterId: resolvedCharId,
+                companionName: getActiveCharacterName(),
+                mode: state.mode,
+                isAngry: Boolean(state.isAngry),
+                avatarBase64,
+                updatedAt: Date.now()
+            });
+        } catch (_) {}
+    }
+
     /**
-     * 完整橋接 iOS 主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島與原生排程通知 (v15.3)
+     * 完整橋接 iOS 主畫面互動伴侶小工具、鎖屏小工具、伴侶動態島與原生排程通知 (v15.3 / v15.6)
      */
     async function syncToIosEcosystem(extraStudyInfo = null) {
         if (!isIosPlatform()) return;
@@ -840,6 +882,9 @@
 
             const resolvedCharId = state.mode === 'pet' ? 'fox_pet' : state.activeCharacterId;
             const isCustomSlot = resolvedCharId === 'custom' || String(resolvedCharId || '').startsWith('priv_');
+            if (isCustomSlot) {
+                await warmCustomMedia().catch(() => {});
+            }
             const avatarUrl = getActiveAvatarUrl();
             const avatarBase64 = await avatarToBase64Cached(avatarUrl);
 
@@ -1612,12 +1657,16 @@
         }
     }
 
-    warmCustomMedia();
+    warmCustomMedia().then(() => {
+        if (isIosPlatform()) syncToIosEcosystem();
+        syncToDesktopPet();
+    }).catch(() => {});
     setTimeout(() => {
         drainIosWidgetPokes();
         if (isIosPlatform()) {
             syncToIosEcosystem();
         }
+        syncToDesktopPet();
     }, 1500);
 
     global.addEventListener('lzh:language-changed', () => {
@@ -1631,6 +1680,7 @@
         if (isIosPlatform()) {
             syncToIosEcosystem();
         }
+        syncToDesktopPet();
     });
 
     global.LZHCompanion = {
@@ -1640,6 +1690,7 @@
         getActiveAvatarUrl,
         getGuideAvatarUrl,
         getActiveCharacterName,
+        getNotificationIconInfo,
         getEffectiveChar,
         getHomeGreeting,
         isAngry: () => Boolean(state.isAngry),
@@ -1648,6 +1699,7 @@
         addAffection,
         speakCue,
         syncToIosEcosystem,
+        syncToDesktopPet,
         toggleIosLiveActivity,
         drainIosWidgetPokes,
         applyExternalWidgetPokes

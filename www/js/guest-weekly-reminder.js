@@ -274,12 +274,17 @@
             const prevLang = localStorage.getItem(LS_NOTIF_LANG) || '';
             if (prevLang === lang) return true;
 
+            const compNotif = (global.LZHCompanion && typeof global.LZHCompanion.getNotificationIconInfo === 'function')
+                ? global.LZHCompanion.getNotificationIconInfo()
+                : { androidSmallIcon: 'ic_stat_lzhcard', androidLargeIcon: 'companion_kohaku' };
             await ln.cancel({ notifications: [{ id: NOTIF_ID }] }).catch(() => {});
             await ln.schedule({
                 notifications: [{
                     id: NOTIF_ID,
                     title: tr('notifTitle'),
                     body: tr('notifBody'),
+                    smallIcon: compNotif.androidSmallIcon || 'ic_stat_lzhcard',
+                    largeIcon: compNotif.androidLargeIcon || 'companion_kohaku',
                     schedule: {
                         at: new Date(Date.now() + WEEK_MS),
                         repeats: true,

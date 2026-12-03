@@ -435,10 +435,15 @@
                 `復習待ちの単語が ${dueCount} 枚あるよ！この調子でキープしよう！`
             );
 
-        // 1. Capacitor 原生本地通知 (iOS / Android)
+        const notifInfo = (global.LZHCompanion && typeof global.LZHCompanion.getNotificationIconInfo === 'function')
+            ? global.LZHCompanion.getNotificationIconInfo()
+            : { iconUrl: 'images/companions/kohaku_happy.png', androidLargeIcon: 'companion_kohaku', androidSmallIcon: 'ic_stat_lzhcard', characterName: charName };
+        const isIosNative = Boolean(global.Capacitor && typeof global.Capacitor.getPlatform === 'function' && String(global.Capacitor.getPlatform()).toLowerCase() === 'ios');
+
+        // 1. Capacitor 原生本地通知 (Android；iOS 由 IosScreenTranslate.scheduleCompanionNotifications 附帶角色通訊頭像排程)
         try {
             const localNotif = global.Capacitor && global.Capacitor.Plugins && global.Capacitor.Plugins.LocalNotifications;
-            if (localNotif && typeof localNotif.schedule === 'function') {
+            if (!isIosNative && localNotif && typeof localNotif.schedule === 'function') {
                 const perm = await localNotif.requestPermissions();
                 if (perm && perm.display === 'granted') {
                     const targetTime = new Date();
@@ -448,10 +453,30 @@
                     }
                     const rescueTime = new Date(targetTime.getTime());
                     rescueTime.setHours(22, 15, 0, 0);
+                    const rescueTitle = tr(`${charName}：連勝快斷掉囉！`, `${charName}: Your streak is about to break!`, `${charName}：連続記録が途切れそうだよ！`);
+                    const rescueBody = tr(
+                        '睡前刷 5 張單字就能保住連勝與好感度！',
+                        'Review 5 cards before bed to protect your streak and bond!',
+                        '寝る前に5枚だけ復習して連続記録と好感度を守ろう！'
+                    );
                     await localNotif.schedule({
                         notifications: [
-                            { id: 15001, title, body, schedule: { at: targetTime, repeats: true, every: 'day' } },
-                            { id: 15002, title: `${charName}：連勝快斷掉囉！`, body: '睡前刷 5 張單字就能保住連勝與好感度！', schedule: { at: rescueTime, repeats: true, every: 'day' } }
+                            {
+                                id: 15001,
+                                title,
+                                body,
+                                smallIcon: notifInfo.androidSmallIcon || 'ic_stat_lzhcard',
+                                largeIcon: notifInfo.androidLargeIcon || 'companion_kohaku',
+                                schedule: { at: targetTime, repeats: true, every: 'day' }
+                            },
+                            {
+                                id: 15002,
+                                title: rescueTitle,
+                                body: rescueBody,
+                                smallIcon: notifInfo.androidSmallIcon || 'ic_stat_lzhcard',
+                                largeIcon: notifInfo.androidLargeIcon || 'companion_kohaku',
+                                schedule: { at: rescueTime, repeats: true, every: 'day' }
+                            }
                         ]
                     });
                 }
@@ -468,14 +493,24 @@
 
     async function requestBrowserNotificationPermission() {
         if (!('Notification' in global)) {
-            if (typeof global.showToast === 'function') global.showToast('此瀏覽器不支援系統推播通知，已啟用 App 內提醒', 'info');
+            if (typeof global.showToast === 'function') global.showToast(tr('此瀏覽器不支援系統推播通知，已啟用 App 內提醒', 'System push notifications are unavailable in this browser; in-app reminders active.', 'このブラウザは通知に未対応のためアプリ内通知を使用します'), 'info');
             return false;
         }
         const perm = await Notification.requestPermission();
         if (perm === 'granted') {
-            new Notification('LZHCard 複習提醒已啟用 🦊', {
-                body: `每天 ${String(state.goals.reminderHour).padStart(2, '0')}:00 小狐會準時叫你回來背單字！`,
-                icon: 'images/icon-192.png'
+            const notifInfo = (global.LZHCompanion && typeof global.LZHCompanion.getNotificationIconInfo === 'function')
+                ? global.LZHCompanion.getNotificationIconInfo()
+                : { iconUrl: 'images/companions/kohaku_happy.png', characterName: tr('小狐', 'Kohaku', 'こはく') };
+            const cname = notifInfo.characterName || tr('小狐', 'Kohaku', 'こはく');
+            const hh = String(state.goals.reminderHour).padStart(2, '0');
+            new Notification(tr(`LZHCard 複習提醒已啟用 · ${cname}`, `LZHCard Study Reminders Enabled · ${cname}`, `LZHCard 復習リマインダー有効化 · ${cname}`), {
+                body: tr(
+                    `每天 ${hh}:00 ${cname}會準時叫你回來背單字！`,
+                    `${cname} will remind you to review every day at ${hh}:00!`,
+                    `毎日 ${hh}:00 に${cname}が復習をお知らせします！`
+                ),
+                icon: notifInfo.iconUrl || 'images/companions/kohaku_happy.png',
+                badge: 'images/icon-192.png'
             });
             return true;
         }

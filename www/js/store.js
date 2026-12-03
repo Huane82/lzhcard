@@ -64,7 +64,7 @@ function getAuthorReputationBadge(reputation, deckCount = 0) {
         return {
             tier: 'gold',
             icon: '👑',
-            label: '金牌大師',
+            label: storeTr('repBadgeGold', '金牌大師'),
             badgeClass: 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700'
         };
     }
@@ -72,7 +72,7 @@ function getAuthorReputationBadge(reputation, deckCount = 0) {
         return {
             tier: 'silver',
             icon: '🏅',
-            label: '銀牌導師',
+            label: storeTr('repBadgeSilver', '銀牌導師'),
             badgeClass: 'bg-slate-200 text-slate-800 border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-500'
         };
     }
@@ -80,7 +80,7 @@ function getAuthorReputationBadge(reputation, deckCount = 0) {
         return {
             tier: 'rising',
             icon: '🌟',
-            label: '新星作者',
+            label: storeTr('repBadgeRising', '新星作者'),
             badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800'
         };
     }
@@ -1111,7 +1111,11 @@ async function renderStore(options = {}) {
         const authorName = deck.author || anonymousText;
         const safeAuthorName = escapeStoreHTML(authorName);
         const safeTitle = escapeStoreHTML(deck.title);
-        const safeDesc = escapeStoreHTML(deck.desc || noDescText);
+        const rawDesc = String(deck.desc || '').trim();
+        const localizedDesc = (!rawDesc)
+            ? noDescText
+            : (rawDesc === '由社群使用者分享的實用字庫' ? storeTr('storeDefaultDeckDesc', '由社群使用者分享的實用字庫') : rawDesc);
+        const safeDesc = escapeStoreHTML(localizedDesc);
         const safeCategory = escapeStoreHTML(deck.category || generalCatText);
         const safeId = escapeStoreHTML(deck.id);
         const safeAuthorId = escapeStoreHTML(deck.authorId || '');
@@ -1162,7 +1166,7 @@ async function renderStore(options = {}) {
         const authorStats = getStoreAuthorStats(deck.authorId, authorName);
         const repBadge = getAuthorReputationBadge(authorStats.reputation, authorStats.deckCount);
         const repBadgeHtml = repBadge
-            ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border shrink-0 ${repBadge.badgeClass}" title="作者聲望 ★${authorStats.reputation} (${authorStats.deckCount} 部作品 · 累計下載 ${authorStats.totalDownloads})"><span>${repBadge.icon}</span><span>${escapeStoreHTML(repBadge.label)}</span></span>`
+            ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-extrabold border shrink-0 ${repBadge.badgeClass}" title="${escapeStoreHTML(storeTr('storeAuthorRepTip', '作者聲望 ★{rep} ({decks} 部作品 · 累計下載 {downloads})', { rep: authorStats.reputation, decks: authorStats.deckCount, downloads: authorStats.totalDownloads }))}"><span>${repBadge.icon}</span><span>${escapeStoreHTML(repBadge.label)}</span></span>`
             : '';
 
         return `
@@ -1234,7 +1238,7 @@ async function renderStore(options = {}) {
                             </button>
                         ` : ''}
 
-                        <button type="button" onclick="copyDeckShareLink('${safeId}')" title="僅複製分享連結" class="p-1.5 text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+                        <button type="button" onclick="copyDeckShareLink('${safeId}')" title="${escapeStoreHTML(shareTip)}" class="p-1.5 text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition">
                             <i class="fa-solid fa-link text-sm"></i>
                         </button>
 

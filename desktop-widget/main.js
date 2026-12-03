@@ -937,6 +937,26 @@ function registerIpcHandlers() {
         petWin.setBounds({ x: b.x, y: ny, width: w, height: h });
         return true;
     });
+    // v15.6 跨 Origin 伴侶同步通道（App 換伴侶時即時同步至 Windows 桌寵）
+    ipcMain.on('companion:sync', (_event, payload) => {
+        if (!payload || typeof payload !== 'object') return;
+        const clean = {
+            characterId: String(payload.characterId || 'kohaku').slice(0, 64),
+            companionName: String(payload.companionName || '').slice(0, 48),
+            mode: String(payload.mode || 'partner'),
+            isAngry: Boolean(payload.isAngry),
+            avatarBase64: typeof payload.avatarBase64 === 'string' && payload.avatarBase64.length <= 350000 ? payload.avatarBase64 : '',
+            updatedAt: Number(payload.updatedAt) || Date.now()
+        };
+        writeWidgetConfig({ syncedCompanion: clean });
+        if (petWin && !petWin.isDestroyed() && petWin.webContents) {
+            try { petWin.webContents.send('pet:companion-updated', clean); } catch (_) {}
+        }
+    });
+    ipcMain.handle('companion:get', () => {
+        const cfg = readWidgetConfig();
+        return cfg.syncedCompanion || null;
+    });
 }
 
 async function createOrShowFullAppWindow() {

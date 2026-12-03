@@ -30,3 +30,8 @@ android/local.properties
 android/app/google-services.json 
 desktop-widget/dist-widget/ 
 *.blockmap 
+
+# Remote Bridge Secrets & Runtime Logs (Never commit!)
+.remote-bridge.secret.json
+.remote-bridge.env.json
+.remote-bridge*.log

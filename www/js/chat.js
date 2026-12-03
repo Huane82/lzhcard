@@ -918,47 +918,13 @@ function initChatRealtimeListeners() {
     if (announcementsListener) rtdb.ref('announcements').off('value', announcementsListener);
     announcementsListener = rtdb.ref('announcements').on('value', snapshot => {
         const data = snapshot.val() || {};
-        cloudAnnouncements = Object.keys(data)
-            .map(key => ({ id: key, ...data[key] }))
-            .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        window.appAnnouncements = cloudAnnouncements;
-
-        if (!_annBaselineReady) {
-            cloudAnnouncements.forEach(ann => { if (ann.id) _knownAnnouncementIds.add(ann.id); });
-            _annBaselineReady = true;
-        } else {
-            cloudAnnouncements.forEach(ann => {
-                if (!ann || !ann.id || _knownAnnouncementIds.has(ann.id)) return;
-                _knownAnnouncementIds.add(ann.id);
-                const createdMs = toChatTimestampMs(ann.createdAt) || Date.now();
-                if (createdMs >= _notifSessionStartedAt - 5000) {
-                    if (isNotificationTypeEnabled('announcements')) {
-                        pushLineStackNotification({
-                            kind: 'announcement',
-                            dedupeKey: `ann_${ann.id}`,
-                            title: ann.title || chatTr('lineNotifAnnounceDefaultTitle', '最新系統公告'),
-                            tag: chatTr('lineNotifAnnounceTag', '系統公告'),
-                            preview: ann.content || chatTr('lineNotifAnnouncePreviewFallback', '點擊查看官方最新公告內容'),
-                            timestamp: formatLineNotifTime(createdMs),
-                            annId: ann.id
-                        });
-                    }
-                    dispatchSystemNotification({
-                        type: 'announcements',
-                        title: ann.title || '最新系統公告',
-                        body: ann.content || '點擊查看官方最新公告內容',
-                        extra: { type: 'announcements', annId: ann.id }
-                    });
-                }
-            });
-        }
-
-        updateUnreadBadgeUI();
-        const noticeView = document.getElementById('noticeView');
-        if (noticeView && !noticeView.classList.contains('hidden')) {
-            renderAnnouncements();
-        }
+        _rtdbAnnouncementsCache = Object.keys(data)
+            .filter(key => data[key] && typeof data[key] === 'object')
+            .map(key => ({ id: key, rtdbKey: key, source: 'rtdb', ...data[key] }));
+        applyMergedAnnouncements({ notifyNew: true });
     });
+    // 同步拉取後端公開公告 API 與 RTDB 合併，確保與管理員面板顯示 100% 一致
+    refreshUnifiedAnnouncements(false);
 }
 
 /**
@@ -1449,43 +1415,172 @@ function buildGuestSocialLockCardHtml(kind = 'chats') {
     `;
 }
 
+let _rtdbAnnouncementsCache = [];
+let _apiAnnouncementsCache = [];
 let _guestAnnouncementsPromise = null;
-async function loadPublicAnnouncementsForGuest(force = false) {
-    if (!force && Array.isArray(window.appAnnouncements) && window.appAnnouncements.length > 0) {
-        return window.appAnnouncements;
+
+function normalizeAnnouncementTimestamp(val) {
+    if (!val) return 0;
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    const parsed = Date.parse(String(val));
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function normalizeUnifiedAnnouncementItem(item, defaultSource = 'rtdb') {
+    if (!item || typeof item !== 'object') return null;
+    const title = String(item.title || '').trim();
+    const content = String(item.content || '').replace(/\r\n/g, '\n').trim();
+    if (!title && !content) return null;
+    const createdAt = normalizeAnnouncementTimestamp(item.publishedAt || item.published_at || item.createdAt || item.created_at) || 0;
+    const scheduledAt = normalizeAnnouncementTimestamp(item.scheduledAt || item.scheduled_at) || 0;
+    const expiresAt = normalizeAnnouncementTimestamp(item.expiresAt || item.expires_at) || 0;
+    const status = String(item.status || (scheduledAt > Date.now() ? 'scheduled' : 'published')).toLowerCase();
+    const source = item.source || defaultSource;
+    const rtdbKey = item.rtdbKey || (source === 'rtdb' ? String(item.id || '') : '');
+    const pgId = item.pgId || (source === 'api' ? String(item.id || '') : '');
+    const id = String(rtdbKey || pgId || item.id || `ann_${createdAt || Date.now()}`);
+    const displayTs = createdAt || scheduledAt;
+    const formattedTime = item.time
+        ? String(item.time)
+        : (displayTs ? (() => {
+            const d = new Date(displayTs);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        })() : '');
+    return {
+        id,
+        rtdbKey: rtdbKey || '',
+        pgId: pgId || '',
+        source,
+        title: title || (typeof t === 'function' ? t('lineNotifAnnounceDefaultTitle') : '最新系統公告'),
+        content,
+        priority: String(item.priority || 'normal').toLowerCase() === 'high' ? 'high' : 'normal',
+        status,
+        author: String(item.author || item.authorName || item.createdByName || (typeof t === 'function' ? t('defaultAdminAuthor') : '官方管理員')),
+        time: formattedTime,
+        createdAt,
+        scheduledAt: scheduledAt || null,
+        expiresAt: expiresAt || null
+    };
+}
+
+function mergeUnifiedAnnouncements(rtdbItems = [], apiItems = [], options = {}) {
+    const { includeScheduled = false, includeCancelled = false, includeExpired = false } = options || {};
+    const now = Date.now();
+    const byId = new Map();
+    const byFingerprint = new Map();
+
+    const upsert = (raw, src) => {
+        const norm = normalizeUnifiedAnnouncementItem(raw, src);
+        if (!norm) return;
+        const fp = `${norm.title.toLowerCase()}||${norm.content.toLowerCase()}`;
+        let existing = null;
+        if (norm.rtdbKey && byId.has(`rtdb:${norm.rtdbKey}`)) existing = byId.get(`rtdb:${norm.rtdbKey}`);
+        else if (norm.pgId && byId.has(`pg:${norm.pgId}`)) existing = byId.get(`pg:${norm.pgId}`);
+        else if (byFingerprint.has(fp)) existing = byFingerprint.get(fp);
+
+        if (existing) {
+            if (!existing.rtdbKey && norm.rtdbKey) existing.rtdbKey = norm.rtdbKey;
+            if (!existing.pgId && norm.pgId) existing.pgId = norm.pgId;
+            if (existing.rtdbKey) existing.id = existing.rtdbKey;
+            if (norm.priority === 'high') existing.priority = 'high';
+            if (norm.status === 'cancelled') existing.status = 'cancelled';
+            if (!existing.time && norm.time) existing.time = norm.time;
+            if ((norm.createdAt || 0) > (existing.createdAt || 0)) existing.createdAt = norm.createdAt;
+            if (!existing.scheduledAt && norm.scheduledAt) existing.scheduledAt = norm.scheduledAt;
+            if (!existing.expiresAt && norm.expiresAt) existing.expiresAt = norm.expiresAt;
+            existing.source = (existing.rtdbKey && existing.pgId) ? 'both' : existing.source;
+        } else {
+            existing = { ...norm };
+            byFingerprint.set(fp, existing);
+        }
+        if (existing.rtdbKey) byId.set(`rtdb:${existing.rtdbKey}`, existing);
+        if (existing.pgId) byId.set(`pg:${existing.pgId}`, existing);
+    };
+
+    (Array.isArray(rtdbItems) ? rtdbItems : []).forEach((it) => upsert(it, 'rtdb'));
+    (Array.isArray(apiItems) ? apiItems : []).forEach((it) => upsert(it, 'api'));
+
+    return Array.from(new Set(byFingerprint.values()))
+        .filter((a) => {
+            if (!includeCancelled && a.status === 'cancelled') return false;
+            if (!includeScheduled && a.status === 'scheduled' && a.scheduledAt && a.scheduledAt > now) return false;
+            if (!includeExpired && a.expiresAt && a.expiresAt > 0 && a.expiresAt <= now) return false;
+            return true;
+        })
+        .sort((a, b) => {
+            const pA = a.priority === 'high' ? 1 : 0;
+            const pB = b.priority === 'high' ? 1 : 0;
+            if (pA !== pB) return pB - pA;
+            return (b.createdAt || b.scheduledAt || 0) - (a.createdAt || a.scheduledAt || 0);
+        });
+}
+
+function applyMergedAnnouncements(options = {}) {
+    const { notifyNew = false } = options || {};
+    const merged = mergeUnifiedAnnouncements(_rtdbAnnouncementsCache, _apiAnnouncementsCache, {
+        includeScheduled: false,
+        includeCancelled: false,
+        includeExpired: false
+    });
+    cloudAnnouncements = merged;
+    window.appAnnouncements = merged;
+
+    if (notifyNew) {
+        if (!_annBaselineReady) {
+            cloudAnnouncements.forEach(ann => { if (ann.id) _knownAnnouncementIds.add(ann.id); });
+            _annBaselineReady = true;
+        } else {
+            cloudAnnouncements.forEach(ann => {
+                if (!ann || !ann.id || _knownAnnouncementIds.has(ann.id)) return;
+                _knownAnnouncementIds.add(ann.id);
+                const createdMs = toChatTimestampMs(ann.createdAt) || Date.now();
+                if (createdMs >= _notifSessionStartedAt - 5000) {
+                    if (isNotificationTypeEnabled('announcements')) {
+                        pushLineStackNotification({
+                            kind: 'announcement',
+                            dedupeKey: `ann_${ann.id}`,
+                            title: ann.title || chatTr('lineNotifAnnounceDefaultTitle', '最新系統公告'),
+                            tag: chatTr('lineNotifAnnounceTag', '系統公告'),
+                            preview: ann.content || chatTr('lineNotifAnnouncePreviewFallback', '點擊查看官方最新公告內容'),
+                            timestamp: formatLineNotifTime(createdMs),
+                            annId: ann.id
+                        });
+                    }
+                    dispatchSystemNotification({
+                        type: 'announcements',
+                        title: ann.title || '最新系統公告',
+                        body: ann.content || '點擊查看官方最新公告內容',
+                        extra: { type: 'announcements', annId: ann.id }
+                    });
+                }
+            });
+        }
     }
+
+    updateUnreadBadgeUI();
+    const noticeView = document.getElementById('noticeView');
+    if (noticeView && !noticeView.classList.contains('hidden')) {
+        renderAnnouncements();
+    }
+}
+
+async function refreshUnifiedAnnouncements(force = false) {
     if (_guestAnnouncementsPromise && !force) return _guestAnnouncementsPromise;
 
     _guestAnnouncementsPromise = (async () => {
-        const mergedMap = new Map();
-        const addAnn = (item) => {
-            if (!item || !item.title) return;
-            const id = String(item.id || `ann_${item.createdAt || Date.now()}`);
-            if (!mergedMap.has(id)) {
-                mergedMap.set(id, {
-                    id,
-                    title: String(item.title || ''),
-                    content: String(item.content || ''),
-                    author: String(item.author || item.authorName || (typeof t === 'function' ? t('defaultAdminAuthor') : '官方管理員')),
-                    time: String(item.time || (item.publishedAt || item.createdAt ? new Date(Number(item.publishedAt || item.createdAt)).toLocaleString() : '')),
-                    createdAt: Number(item.publishedAt || item.createdAt) || 0
-                });
-            }
-        };
-
-        // 1. 嘗試公開讀取 Firebase RTDB announcements (database.rules.json 允許 .read: true)
+        // 1. 讀取 Firebase RTDB announcements (database.rules.json 允許 .read: true)
         try {
             const rtdb = getRtdb();
             if (rtdb) {
                 const snap = await rtdb.ref('announcements').once('value');
                 const val = snap.val() || {};
-                Object.keys(val).forEach((key) => {
-                    if (val[key]) addAnn({ id: key, ...val[key] });
-                });
+                _rtdbAnnouncementsCache = Object.keys(val)
+                    .filter((key) => val[key] && typeof val[key] === 'object')
+                    .map((key) => ({ id: key, rtdbKey: key, source: 'rtdb', ...val[key] }));
             }
         } catch (_) {}
 
-        // 2. 合併自架伺服器公開 API (/v1/announcements) 作為雙源備援
+        // 2. 合併自架伺服器公開 API (/v1/announcements) 作為雙源一致資料
         try {
             const apiBase = (typeof window !== 'undefined' && typeof window.LZH_API_BASE === 'string' && window.LZH_API_BASE)
                 ? window.LZH_API_BASE.replace(/\/+$/, '')
@@ -1494,21 +1589,16 @@ async function loadPublicAnnouncementsForGuest(force = false) {
             if (res.ok) {
                 const data = await res.json().catch(() => ({}));
                 if (data && Array.isArray(data.announcements)) {
-                    data.announcements.forEach((a) => addAnn(a));
+                    _apiAnnouncementsCache = data.announcements.map((a) => ({
+                        ...a,
+                        pgId: String(a.id || ''),
+                        source: 'api'
+                    }));
                 }
             }
         } catch (_) {}
 
-        const list = Array.from(mergedMap.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-        if (list.length > 0 || !Array.isArray(window.appAnnouncements)) {
-            cloudAnnouncements = list;
-            window.appAnnouncements = list;
-        }
-        updateUnreadBadgeUI();
-        const noticeView = document.getElementById('noticeView');
-        if (noticeView && !noticeView.classList.contains('hidden')) {
-            renderAnnouncements();
-        }
+        applyMergedAnnouncements({ notifyNew: false });
         return window.appAnnouncements || [];
     })().finally(() => {
         _guestAnnouncementsPromise = null;
@@ -1517,8 +1607,23 @@ async function loadPublicAnnouncementsForGuest(force = false) {
     return _guestAnnouncementsPromise;
 }
 
+async function loadPublicAnnouncementsForGuest(force = false) {
+    if (!force && Array.isArray(window.appAnnouncements) && window.appAnnouncements.length > 0) {
+        return window.appAnnouncements;
+    }
+    return refreshUnifiedAnnouncements(force);
+}
+
 if (typeof window !== 'undefined') {
     window.loadPublicAnnouncementsForGuest = loadPublicAnnouncementsForGuest;
+    window.refreshUnifiedAnnouncements = refreshUnifiedAnnouncements;
+    window.LZHUnifiedAnnouncements = {
+        merge: mergeUnifiedAnnouncements,
+        normalize: normalizeUnifiedAnnouncementItem,
+        refresh: refreshUnifiedAnnouncements,
+        getRtdbCache: () => _rtdbAnnouncementsCache.slice(),
+        getApiCache: () => _apiAnnouncementsCache.slice()
+    };
 }
 
 function openChatDrawer(options = {}) {
@@ -1824,9 +1929,7 @@ function switchChatTab(tab) {
         if (tabNoticeBtn) tabNoticeBtn.className = "flex-1 py-3 text-center border-b-2 border-brand-600 text-brand-600 font-bold text-xs";
         localStorage.setItem('lzhcard_last_read_announcements', Date.now().toString());
         updateUnreadBadgeUI();
-        if (isGuestUser() && (!Array.isArray(window.appAnnouncements) || window.appAnnouncements.length === 0)) {
-            loadPublicAnnouncementsForGuest(false).then(() => renderAnnouncements());
-        }
+        refreshUnifiedAnnouncements(true).then(() => renderAnnouncements());
         renderAnnouncements();
     } else if (tab === 'leaderboard') {
         if (leaderboardView) leaderboardView.classList.remove('hidden');
@@ -3421,15 +3524,38 @@ async function deleteAnnouncement(annId) {
 
     const rtdb = getRtdb();
     const noticeMsg = typeof t === 'function' ? t('confirmDeleteNotice') : '👑 管理員警告：確定要刪除該公告嗎？';
-    const confirmed = rtdb && (typeof window.lzhConfirm === 'function' ? await window.lzhConfirm(noticeMsg) : false);
-    if (confirmed && rtdb) {
+    const confirmed = (typeof window.lzhConfirm === 'function' ? await window.lzhConfirm(noticeMsg) : false);
+    if (!confirmed) return;
+
+    const target = (Array.isArray(window.appAnnouncements) ? window.appAnnouncements : []).find((a) => a && (a.id === annId || a.rtdbKey === annId || a.pgId === annId)) || null;
+    const rtdbKey = (target && target.rtdbKey) || (target && target.source === 'rtdb' ? target.id : annId);
+    const pgId = target && target.pgId ? target.pgId : '';
+    let deletedAny = false;
+    let lastErr = null;
+
+    if (rtdb && rtdbKey) {
         try {
-            await rtdb.ref(`announcements/${annId}`).remove();
-            if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('toastNoticeDeleted') : '已成功刪除該公告！', 'info');
+            await rtdb.ref(`announcements/${rtdbKey}`).remove();
+            deletedAny = true;
         } catch (e) {
-            console.error("刪除公告失敗：", e);
-            if (typeof showToast === 'function') showToast((typeof t === 'function' ? t('toastNoticeDeleteFailed') : '刪除失敗：') + e.message, 'error');
+            lastErr = e;
         }
+    }
+    if (pgId && window.LzhApi && window.LzhApi.adminAnnouncements && typeof window.LzhApi.adminAnnouncements.cancel === 'function') {
+        try {
+            await window.LzhApi.adminAnnouncements.cancel(pgId);
+            deletedAny = true;
+        } catch (e) {
+            lastErr = lastErr || e;
+        }
+    }
+
+    if (deletedAny) {
+        await refreshUnifiedAnnouncements(true);
+        if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('toastNoticeDeleted') : '已成功刪除該公告！', 'info');
+    } else if (lastErr) {
+        console.error("刪除公告失敗：", lastErr);
+        if (typeof showToast === 'function') showToast((typeof t === 'function' ? t('toastNoticeDeleteFailed') : '刪除失敗：') + lastErr.message, 'error');
     }
 }
 
@@ -3464,17 +3590,39 @@ async function submitAnnouncement() {
 
     const newRef = rtdb.ref('announcements').push();
     try {
+        const authorName = window.userData.nickname || firebase.auth()?.currentUser?.displayName || (typeof t === 'function' ? t('defaultAdminAuthor') : '官方管理員');
+        const createdAt = Date.now();
+        let linkedPgId = '';
+        if (window.LzhApi && window.LzhApi.adminAnnouncements && typeof window.LzhApi.adminAnnouncements.create === 'function') {
+            try {
+                const apiRes = await window.LzhApi.adminAnnouncements.create({
+                    title,
+                    content,
+                    priority: 'normal',
+                    scheduledAt: null,
+                    expiresAt: null
+                });
+                if (apiRes && apiRes.ok && apiRes.announcement && apiRes.announcement.id) {
+                    linkedPgId = String(apiRes.announcement.id);
+                }
+            } catch (_) {}
+        }
+
         await newRef.set({
             title: title,
             content: content,
-            author: window.userData.nickname || firebase.auth()?.currentUser?.displayName || (typeof t === 'function' ? t('defaultAdminAuthor') : '官方管理員'),
+            priority: 'normal',
+            status: 'published',
+            author: authorName,
             time: dateStr,
-            createdAt: Date.now()
+            createdAt,
+            ...(linkedPgId ? { pgId: linkedPgId } : {})
         });
 
         if (titleInput) titleInput.value = '';
         if (contentInput) contentInput.value = '';
 
+        await refreshUnifiedAnnouncements(true);
         if (typeof closeModal === 'function') closeModal('announceModal');
         if (typeof showToast === 'function') showToast(typeof t === 'function' ? t('toastNoticePublished') : '🎉 官方公告已成功發布！', 'success');
     } catch (e) {
@@ -3905,6 +4053,9 @@ async function dispatchSystemNotification({ type, title, body, extra = {} }) {
     if (!granted) return false;
 
     _nextNotificationId = (_nextNotificationId % 2147483000) + 1;
+    const compNotif = (typeof window !== 'undefined' && window.LZHCompanion && typeof window.LZHCompanion.getNotificationIconInfo === 'function')
+        ? window.LZHCompanion.getNotificationIconInfo()
+        : { androidSmallIcon: 'ic_stat_lzhcard', androidLargeIcon: 'companion_kohaku' };
     try {
         await plugin.schedule({
             notifications: [{
@@ -3912,7 +4063,8 @@ async function dispatchSystemNotification({ type, title, body, extra = {} }) {
                 title: String(title || 'LZHCard'),
                 body: String(body || ''),
                 channelId: NOTIF_CHANNEL_ID,
-                smallIcon: 'ic_stat_icon_config_sample',
+                smallIcon: compNotif.androidSmallIcon || 'ic_stat_lzhcard',
+                largeIcon: compNotif.androidLargeIcon || 'companion_kohaku',
                 schedule: { at: new Date(Date.now() + 100) },
                 extra: extra || {}
             }]

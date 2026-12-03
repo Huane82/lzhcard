@@ -18,6 +18,140 @@
     let activeViewedProfileUid = '';
     const pendingOutgoingFriendUids = new Set();
 
+    function getProfileLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trP(zh, en, ja) {
+        const lang = getProfileLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
+    function localizeRankTier(rawTier) {
+        const s = String(rawTier || '青銅 III').trim();
+        const map = {
+            '青銅 III': { en: 'Bronze III', ja: 'ブロンズ III' },
+            '青銅 II': { en: 'Bronze II', ja: 'ブロンズ II' },
+            '青銅 I': { en: 'Bronze I', ja: 'ブロンズ I' },
+            '白銀': { en: 'Silver', ja: 'シルバー' },
+            '黃金': { en: 'Gold', ja: 'ゴールド' },
+            '白金': { en: 'Platinum', ja: 'プラチナ' },
+            '鑽石': { en: 'Diamond', ja: 'ダイヤモンド' },
+            '傳說宗師': { en: 'Grandmaster', ja: 'グランドマスター' }
+        };
+        const lang = getProfileLang();
+        if (lang === 'zh-TW' || !map[s]) return s;
+        return map[s][lang] || s;
+    }
+
+    const COSMETIC_TEXT_I18N = {
+        'frames:default': { desc: { en: 'Clean minimalist default ring', ja: 'シンプルで洗練された標準フレーム' } },
+        'frames:emerald_sprout': { desc: { en: 'Fresh energy representing steady daily growth', ja: '毎日の着実な成長を象徴する新芽リング' } },
+        'frames:brand_indigo': { desc: { en: 'Sleek indigo ring radiating sharp focus', ja: '集中力の輝きを放つ上質なブルーリング' } },
+        'frames:amber_scholar': {
+            desc: { en: 'Auto-unlocked at 30 mastered words or Lv.3', ja: '30語習得またはLv.3達成で自動解放' },
+            unlockHint: { en: 'Unlock at 30 mastered words or Lv.3', ja: '30語習得またはLv.3で解放' }
+        },
+        'frames:cyber_neon': {
+            desc: { en: 'Unlocked via 7-day study streak or daily chest', ja: '7日連続学習またはデイリー宝箱で解放' },
+            unlockHint: { en: '7-day streak or daily chest', ja: '7日連続学習または宝箱で解放' }
+        },
+        'frames:royal_flame': {
+            desc: { en: 'Unlocked via duel victories or rank milestones', ja: '対戦勝利またはゴールドランク到達で解放' },
+            unlockHint: { en: 'Duel wins or Gold rank', ja: '対戦勝利またはゴールド到達で解放' }
+        },
+        'frames:supporter_warm_amber': {
+            desc: { en: 'Exclusive cosmetic halo for Starter+ members', ja: 'Starter以上の会員限定ゴールドオーラ' },
+            unlockHint: { en: 'Starter+ membership exclusive (30d)', ja: 'Starter以上の会員限定（30日間）' }
+        },
+        'frames:supporter_sapphire_aura': {
+            desc: { en: 'Exclusive celestial ring for Plus+ members', ja: 'Plus以上の会員限定ダイヤ星穹リング' },
+            unlockHint: { en: 'Plus+ membership exclusive (30d)', ja: 'Plus以上の会員限定（30日間）' }
+        },
+        'frames:supporter_celestial_crown': {
+            desc: { en: 'Exclusive royal halo for Pro+ members', ja: 'Pro以上の会員限定ロイヤル紫金オーラ' },
+            unlockHint: { en: 'Pro+ membership exclusive (30d)', ja: 'Pro以上の会員限定（30日間）' }
+        },
+        'frames:paid_gold_dragon': {
+            desc: { en: 'Permanent store collectible · Golden dragon glow', ja: 'ストア限定永久コレクト・金龍の輝きフレーム' },
+            unlockHint: { en: 'Store exclusive · 🪙 80 coins forever', ja: 'ストア限定 🪙 80コインで永久解放' }
+        },
+        'frames:paid_nebula_prism': {
+            desc: { en: 'Permanent store collectible · Iridescent nebula ring', ja: 'ストア限定永久コレクト・幻彩星雲リング' },
+            unlockHint: { en: 'Store exclusive · 🪙 120 coins forever', ja: 'ストア限定 🪙 120コインで永久解放' }
+        },
+        'frames:paid_jade_emperor': {
+            desc: { en: 'Permanent store collectible · Imperial jade halo', ja: 'ストア限定永久コレクト・翡翠の至高聖環' },
+            unlockHint: { en: 'Store exclusive · 🪙 160 coins forever', ja: 'ストア限定 🪙 160コインで永久解放' }
+        },
+        'banners:default': { desc: { en: 'Signature blue-indigo gradient banner', ja: '定番のブランド藍紫グラデーション' } },
+        'banners:aurora_mint': { desc: { en: 'Calm emerald-teal forest aurora gradient', ja: '落ち着いた翡翠グリーンのオーロラ背景' } },
+        'banners:sunset_amber': { desc: { en: 'Warm energetic golden-orange sunset glow', ja: '情熱あふれる黄金の夕焼けグラデーション' } },
+        'banners:midnight_cosmos': {
+            desc: { en: 'Unlocked at 50 mastered words or Lv.5', ja: '50語習得またはLv.5達成で解放' },
+            unlockHint: { en: 'Unlock at 50 mastered words or Lv.5', ja: '50語習得またはLv.5で解放' }
+        },
+        'banners:sakura_dawn': {
+            desc: { en: 'Unlocked via daily chest or season rewards', ja: 'デイリー宝箱やシーズン報酬で解放' },
+            unlockHint: { en: 'Daily chest or season reward', ja: '宝箱またはシーズン報酬で解放' }
+        },
+        'banners:supporter_warm_horizon': {
+            desc: { en: 'Exclusive warm gold banner for Starter+ members', ja: 'Starter以上の会員限定アンバーバナー' },
+            unlockHint: { en: 'Starter+ membership exclusive (30d)', ja: 'Starter以上の会員限定（30日間）' }
+        },
+        'banners:supporter_aurora_palace': {
+            desc: { en: 'Exclusive sky aurora banner for Plus+ members', ja: 'Plus以上の会員限定オーロラ宮殿バナー' },
+            unlockHint: { en: 'Plus+ membership exclusive (30d)', ja: 'Plus以上の会員限定（30日間）' }
+        },
+        'banners:supporter_imperial_aurora': {
+            desc: { en: 'Exclusive imperial banner for Pro+ members', ja: 'Pro以上の会員限定ロイヤルバナー' },
+            unlockHint: { en: 'Pro+ membership exclusive (30d)', ja: 'Pro以上の会員限定（30日間）' }
+        },
+        'banners:paid_cyber_tokyo': {
+            desc: { en: 'Permanent store collectible · Neon Tokyo skyline', ja: 'ストア限定永久コレクト・ネオン東京ナイト' },
+            unlockHint: { en: 'Store exclusive · 🪙 100 coins forever', ja: 'ストア限定 🪙 100コインで永久解放' }
+        },
+        'banners:paid_golden_sanctuary': {
+            desc: { en: 'Permanent store collectible · Gilded sanctuary', ja: 'ストア限定永久コレクト・黄金の宮殿バナー' },
+            unlockHint: { en: 'Store exclusive · 🪙 150 coins forever', ja: 'ストア限定 🪙 150コインで永久解放' }
+        },
+        'banners:paid_celestial_eclipse': {
+            desc: { en: 'Permanent store collectible · Obsidian eclipse aurora', ja: 'ストア限定永久コレクト・黒曜の日蝕バナー' },
+            unlockHint: { en: 'Store exclusive · 🪙 200 coins forever', ja: 'ストア限定 🪙 200コインで永久解放' }
+        },
+        'titles:streak_keeper': { unlockHint: { en: 'Auto-unlocked at 7-day study streak', ja: '7日連続学習で自動解放' } },
+        'titles:gsat_challenger': { unlockHint: { en: 'Auto-unlocked at 100 mastered words', ja: '100語習得で自動解放' } },
+        'titles:abyss_slayer': { unlockHint: { en: 'Unlocked via duel wins or Abyss trials', ja: '対戦勝利または深淵試練で解放' } },
+        'titles:supporter_coffee': { unlockHint: { en: 'Starter+ membership exclusive (30d)', ja: 'Starter以上の会員限定（30日間）' } },
+        'titles:supporter_diamond': { unlockHint: { en: 'Plus+ membership exclusive (30d)', ja: 'Plus以上の会員限定（30日間）' } },
+        'titles:supporter_crown': { unlockHint: { en: 'Pro+ membership exclusive (30d)', ja: 'Pro以上の会員限定（30日間）' } },
+        'titles:paid_vocab_tycoon': { unlockHint: { en: 'Store exclusive · 🪙 80 coins forever', ja: 'ストア限定 🪙 80コインで永久解放' } },
+        'titles:paid_polyglot_legend': { unlockHint: { en: 'Store exclusive · 🪙 150 coins forever', ja: 'ストア限定 🪙 150コインで永久解放' } }
+    };
+
+    function getCosmeticSubtext(type, item, field) {
+        const lang = getProfileLang();
+        if (lang !== 'zh-TW') {
+            const entry = COSMETIC_TEXT_I18N[`${type}:${item.id}`];
+            if (entry && entry[field] && entry[field][lang]) {
+                return entry[field][lang];
+            }
+        }
+        return item[field] || '';
+    }
+
     function profileTr(key, fallback, params = null) {
         let text = fallback;
         if (typeof global.t === 'function') {
@@ -823,7 +957,7 @@
                                     ? `<span class="text-[10px] font-bold text-brand-600 dark:text-brand-400 shrink-0">✓ ${escapeProfileHTML(profileTr('badgeEquipped', '裝備中'))}</span>`
                                     : priceBadge}
                             </div>
-                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">${escapeProfileHTML(unlocked ? item.desc : (item.paidOnly ? profileTr('cosPaidBuyHint', '點擊花費 {price} 金幣購買並裝備', { price: item.coinPrice }) : (item.unlockHint || item.desc)))}</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">${escapeProfileHTML(unlocked ? getCosmeticSubtext('frames', item, 'desc') : (item.paidOnly ? profileTr('cosPaidBuyHint', trP(`點擊花費 ${item.coinPrice} 金幣購買並裝備`, `Tap to buy & equip for ${item.coinPrice} coins`, `${item.coinPrice} コインで購入＆装備`), { price: item.coinPrice }) : (getCosmeticSubtext('frames', item, 'unlockHint') || getCosmeticSubtext('frames', item, 'desc'))))}</p>
                         </div>
                     </button>
                 `;
@@ -844,7 +978,7 @@
                             <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">${escapeProfileHTML(profileTr(item.nameKey, item.name))}</span>
                             ${selected ? `<span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">✓</span>` : ''}
                         </div>
-                        <p class="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">${escapeProfileHTML(unlocked ? item.desc : (item.paidOnly ? profileTr('cosPaidBuyHint', '點擊花費 {price} 金幣購買並裝備', { price: item.coinPrice }) : (item.unlockHint || item.desc)))}</p>
+                        <p class="text-[10px] text-slate-500 dark:text-slate-400 line-clamp-1">${escapeProfileHTML(unlocked ? getCosmeticSubtext('banners', item, 'desc') : (item.paidOnly ? profileTr('cosPaidBuyHint', trP(`點擊花費 ${item.coinPrice} 金幣購買並裝備`, `Tap to buy & equip for ${item.coinPrice} coins`, `${item.coinPrice} コインで購入＆装備`), { price: item.coinPrice }) : (getCosmeticSubtext('banners', item, 'unlockHint') || getCosmeticSubtext('banners', item, 'desc'))))}</p>
                     </button>
                 `;
             }).join('');
@@ -865,7 +999,7 @@
                                 <span>${item.icon}</span>
                                 <span>${escapeProfileHTML(profileTr(item.nameKey, item.name))}</span>
                             </span>
-                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-1">${escapeProfileHTML(unlocked ? profileTr('cosTitleUnlockedDesc', '點擊立即配戴展示於名片') : (item.paidOnly ? profileTr('cosPaidBuyHint', '點擊花費 {price} 金幣購買並裝備', { price: item.coinPrice }) : (item.unlockHint || '')))}</p>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 line-clamp-1">${escapeProfileHTML(unlocked ? profileTr('cosTitleUnlockedDesc', trP('點擊立即配戴展示於名片', 'Tap to equip on your profile card', 'タップしてプロフィールに表示')) : (item.paidOnly ? profileTr('cosPaidBuyHint', trP(`點擊花費 ${item.coinPrice} 金幣購買並裝備`, `Tap to buy & equip for ${item.coinPrice} coins`, `${item.coinPrice} コインで購入＆装備`), { price: item.coinPrice }) : getCosmeticSubtext('titles', item, 'unlockHint')))}</p>
                         </div>
                         ${selected
                             ? `<span class="text-[10px] font-bold text-brand-600 dark:text-brand-400 shrink-0">✓</span>`
@@ -896,7 +1030,7 @@
                     <button type="button" onclick="if(typeof openMembershipModal==='function') openMembershipModal()"
                         class="px-3 py-1.5 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:opacity-95 text-white rounded-xl text-xs font-extrabold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-crown"></i>
-                        <span>${escapeProfileHTML(memStatus.isSupporter ? `${memStatus.meta.name} (${memStatus.remainingDays}天)` : profileTr('btnSupporterPlan', '贊助會員方案'))}</span>
+                        <span>${escapeProfileHTML(memStatus.isSupporter ? `${profileTr(memStatus.meta.nameKey, memStatus.meta.name)} (${memStatus.remainingDays}${trP('天', 'd', '日')})` : profileTr('btnSupporterPlan', trP('會員與贊助方案', 'VIP & Plans', 'VIP・プラン')))}</span>
                     </button>
                     ${identity.uid && !isGuest ? `
                         <button type="button" onclick="shareUserProfile()"
@@ -925,10 +1059,10 @@
                 <div class="h-28 sm:h-32 ${bannerMeta.bannerClass} relative p-4 flex items-start justify-between">
                     <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/25 backdrop-blur-xs text-white text-[11px] font-bold">
                         <i class="fa-solid fa-shield-halved text-amber-300"></i>
-                        <span>Lv.${stats.level} · ${escapeProfileHTML(stats.rankTier)} (${stats.rankPoints} RP)</span>
+                        <span>Lv.${stats.level} · ${escapeProfileHTML(localizeRankTier(stats.rankTier))} (${stats.rankPoints} RP)</span>
                     </div>
                     ${(u.role === 'admin' || u.isAdmin === true) ? `
-                        <span class="px-2.5 py-1 rounded-full bg-rose-600/90 text-white text-[10px] font-black shadow-xs">👑 管理員 VIP</span>
+                        <span class="px-2.5 py-1 rounded-full bg-rose-600/90 text-white text-[10px] font-black shadow-xs">👑 ${escapeProfileHTML(trP('管理員 VIP', 'Admin VIP', '管理者 VIP'))}</span>
                     ` : ''}
                 </div>
 
@@ -944,7 +1078,7 @@
                                     ${memBadgeHtml}
                                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${titleMeta.badgeClass}">
                                         <span>${titleMeta.icon}</span>
-                                        <span>${escapeProfileHTML(titleMeta.name)}</span>
+                                        <span>${escapeProfileHTML(profileTr(titleMeta.nameKey, titleMeta.name))}</span>
                                     </span>
                                 </div>
                                 <p class="text-[11px] text-slate-400 font-mono truncate mt-0.5">
@@ -972,7 +1106,7 @@
                     <!-- XP 進度條 -->
                     <div class="mt-4 space-y-1">
                         <div class="flex items-center justify-between text-[11px] font-bold">
-                            <span class="text-slate-600 dark:text-slate-300">✨ 冒險者經驗值 (Lv.${stats.level})</span>
+                            <span class="text-slate-600 dark:text-slate-300">${escapeProfileHTML(trP(`✨ 冒險者經驗值 (Lv.${stats.level})`, `✨ Adventurer XP (Lv.${stats.level})`, `✨ 冒険者経験値 (Lv.${stats.level})`))}</span>
                             <span class="text-brand-600 dark:text-brand-400 font-mono">${stats.currentLevelXp} / ${stats.span} XP</span>
                         </div>
                         <div class="w-full h-2 bg-slate-100 dark:bg-slate-900 rounded-full overflow-hidden">
@@ -982,13 +1116,13 @@
 
                     <!-- 個人簡介顯示 -->
                     <div class="mt-4 p-3.5 bg-slate-50 dark:bg-slate-900/70 rounded-xl border border-slate-100 dark:border-slate-700">
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${escapeProfileHTML(profileTr('lblProfileBioDisplay', '🎯 個人簡介 / 學測目標宣言'))}</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">${escapeProfileHTML(profileTr('lblProfileBioDisplay', '🎯 個人簡介 / 學習目標宣言'))}</div>
                         <p class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-line">${safeBio}</p>
                     </div>
                 </div>
             </div>
 
-            <!-- ☕ 個人開發者贊助會員專屬外觀入口橫幅（純外觀回饋） -->
+            <!-- ☕ 個人開發者會員方案入口橫幅 -->
             <div onclick="if(typeof openMembershipModal==='function') openMembershipModal()" class="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/70 to-rose-50/70 dark:from-amber-950/35 dark:via-slate-800 dark:to-purple-950/35 border border-amber-200 dark:border-amber-800/70 shadow-2xs flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:border-amber-400 transition">
                 <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-700 flex items-center justify-center text-lg shrink-0 shadow-2xs">
@@ -996,15 +1130,19 @@
                     </div>
                     <div class="min-w-0">
                         <div class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
-                            <span>${escapeProfileHTML(memStatus.isSupporter ? `已啟用 ${memStatus.meta.name}（剩餘 ${memStatus.remainingDays} 天）` : '個人獨立開發者會員贊助（純外觀回饋・全功能免費）')}</span>
+                            <span>${escapeProfileHTML(memStatus.isSupporter
+                                ? trP(`已啟用 ${profileTr(memStatus.meta.nameKey, memStatus.meta.name)}（剩餘 ${memStatus.remainingDays} 天）`, `${profileTr(memStatus.meta.nameKey, memStatus.meta.name)} Active (${memStatus.remainingDays}d left)`, `${profileTr(memStatus.meta.nameKey, memStatus.meta.name)} 有効（残り${memStatus.remainingDays}日）`)
+                                : trP('雲端 AI 會員方案與專屬外觀（核心功能永久免費）', 'Cloud AI Membership & Exclusive Cosmetics (Core Features Free Forever)', 'クラウドAI会員プラン＆限定外観（基本機能はずっと無料）'))}</span>
                         </div>
                         <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            ${escapeProfileHTML(memStatus.isSupporter ? '感謝您的支持！專屬徽章、頭像框與橫幅已顯示於聊天室與對戰中' : '不贊助所有學習功能也永久免費｜贊助 NT$30 / 90 / 180 解鎖 30 天專屬外觀')}
+                            ${escapeProfileHTML(memStatus.isSupporter
+                                ? trP('感謝您的支持！專屬徽章、頭像框與橫幅已顯示於聊天室與對戰中', 'Thank you for your support! Your exclusive badge, frame & banner are live.', 'ご支援ありがとうございます！限定バッジ・フレーム・バナーが反映されています。')
+                                : trP('核心記憶／離線翻譯永久免費｜升級解鎖雲端 AI 配額與 30 天專屬外觀', 'Core FSRS & offline tools are free forever · Upgrade for cloud AI & 30d cosmetics', '基本学習＆オフライン機能は永久無料｜アップグレードでAI枠＆30日限定外観を解放'))}
                         </p>
                     </div>
                 </div>
                 <span class="px-3 py-1.5 rounded-xl bg-amber-500 text-white text-[11px] font-extrabold shrink-0 shadow-2xs">
-                    ${memStatus.isSupporter ? '管理方案' : '了解支持方案'}
+                    ${escapeProfileHTML(memStatus.isSupporter ? trP('管理方案', 'Manage Plan', 'プラン管理') : trP('查看方案', 'View Plans', 'プランを見る'))}
                 </span>
             </div>
 
@@ -1018,7 +1156,7 @@
                     <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${identity.isStatsPublic
                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
                         : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}">
-                        ${identity.isStatsPublic ? '🌐 公開展示中' : '🔒 已設為僅自己可見'}
+                        ${escapeProfileHTML(identity.isStatsPublic ? trP('🌐 公開展示中', '🌐 Public', '🌐 公開中') : trP('🔒 已設為僅自己可見', '🔒 Private', '🔒 非公開'))}
                     </span>
                 </div>
 
@@ -1031,15 +1169,15 @@
                         <div>
                             <div class="text-[11px] text-amber-700 dark:text-amber-400 font-bold flex items-center justify-between gap-1">
                                 <span>${escapeProfileHTML(profileTr('statStreakDays', '連續學習天數'))}</span>
-                                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-extrabold" title="漏學 1 天時自動消耗護盾保護連勝紀錄">🛡️ ${stats.streakShields}/3</span>
+                                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/60 text-sky-700 dark:text-sky-300 font-extrabold" title="${escapeProfileHTML(trP('漏學 1 天時自動消耗護盾保護連勝紀錄', 'Automatically saves your streak if you miss 1 day', '1日休んでも自動で連続記録を守ります'))}">🛡️ ${stats.streakShields}/3</span>
                             </div>
-                            <div class="text-xl font-black text-slate-900 dark:text-white mt-1">🔥 ${stats.streakDays} <span class="text-xs font-semibold text-slate-400">天</span></div>
+                            <div class="text-xl font-black text-slate-900 dark:text-white mt-1">🔥 ${stats.streakDays} <span class="text-xs font-semibold text-slate-400">${escapeProfileHTML(trP('天', 'd', '日'))}</span></div>
                         </div>
                         ${stats.streakShields < 3 ? `
                             <button type="button" onclick="if(typeof GameEngine!=='undefined' && GameEngine.buyStreakShield) GameEngine.buyStreakShield();" class="w-full py-1 px-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-bold transition cursor-pointer">
-                                🛡️ 購買護盾 (80 幣)
+                                ${escapeProfileHTML(trP('🛡️ 購買護盾 (80 幣)', '🛡️ Buy Shield (80 🪙)', '🛡️ シールド購入 (80 🪙)'))}
                             </button>
-                        ` : `<div class="text-[10px] font-bold text-sky-600 dark:text-sky-400">🛡️ 護盾已滿格保護中</div>`}
+                        ` : `<div class="text-[10px] font-bold text-sky-600 dark:text-sky-400">${escapeProfileHTML(trP('🛡️ 護盾已滿格保護中', '🛡️ Max Shields Active', '🛡️ シールド最大保護中'))}</div>`}
                     </div>
                     <div class="p-3 bg-brand-50/70 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/50 rounded-xl">
                         <div class="text-[11px] text-brand-700 dark:text-brand-400 font-bold">${escapeProfileHTML(profileTr('statDuelWinRate', '對戰勝率'))}</div>
@@ -1047,7 +1185,7 @@
                     </div>
                     <div class="p-3 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900/50 rounded-xl">
                         <div class="text-[11px] text-purple-700 dark:text-purple-400 font-bold">${escapeProfileHTML(profileTr('statAuthorRep', '商店作品 / 聲望'))}</div>
-                        <div class="text-xl font-black text-slate-900 dark:text-white mt-1">${stats.publishedDecksCount} <span class="text-xs font-semibold text-slate-400">作 · ★${stats.authorReputation}</span></div>
+                        <div class="text-xl font-black text-slate-900 dark:text-white mt-1">${stats.publishedDecksCount} <span class="text-xs font-semibold text-slate-400">${escapeProfileHTML(trP('作', 'decks', '件'))} · ★${stats.authorReputation}</span></div>
                     </div>
                 </div>
             </div>
@@ -1068,7 +1206,7 @@
                             value="${escapeProfileHTML(draftNick !== null ? draftNick : (u.nickname || identity.nickname))}"
                             oninput="this.dataset.dirty='true';"
                             onkeydown="if(event.key==='Enter'){event.preventDefault();saveProfileBasicInfo();}"
-                            data-i18n-placeholder="phNicknameInput" placeholder="設定您的固定暱稱..."
+                            data-i18n-placeholder="phNicknameInput" placeholder="${escapeProfileHTML(profileTr('phNicknameInput', '設定您的固定暱稱...'))}"
                             class="w-full min-h-[42px] px-3.5 py-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm sm:text-xs text-slate-800 dark:text-slate-100 font-semibold outline-none focus:ring-2 focus:ring-brand-500">
                     </div>
 
@@ -1104,9 +1242,9 @@
                         <p class="text-[11px] text-slate-400">${escapeProfileHTML(profileTr('profileCosmeticsDesc', '即時套用並同步顯示於聊天室與商店作者名片'))}</p>
                     </div>
                     <div class="inline-flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
-                        <button type="button" onclick="switchProfileCustomizerTab('frames')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'frames' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">頭像外框</button>
-                        <button type="button" onclick="switchProfileCustomizerTab('banners')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'banners' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">個人橫幅</button>
-                        <button type="button" onclick="switchProfileCustomizerTab('titles')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'titles' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">稱號徽章</button>
+                        <button type="button" onclick="switchProfileCustomizerTab('frames')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'frames' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('頭像外框', 'Frames', 'フレーム'))}</button>
+                        <button type="button" onclick="switchProfileCustomizerTab('banners')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'banners' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('個人橫幅', 'Banners', 'バナー'))}</button>
+                        <button type="button" onclick="switchProfileCustomizerTab('titles')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'titles' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('稱號徽章', 'Badges', '称号バッジ'))}</button>
                     </div>
                 </div>
 
@@ -1747,15 +1885,15 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <div class="p-2.5 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
                         <div class="text-[10px] font-bold text-slate-400">${escapeProfileHTML(profileTr('statLevelShort', '等級 / 段位'))}</div>
-                        <div class="text-xs font-extrabold text-brand-600 dark:text-brand-400 mt-1">Lv.${Number(st.level) || 1} · ${escapeProfileHTML(st.rankTier || '青銅 III')} (${Math.max(0, Number(st.rankPoints) || 0)} RP)</div>
+                        <div class="text-xs font-extrabold text-brand-600 dark:text-brand-400 mt-1">Lv.${Number(st.level) || 1} · ${escapeProfileHTML(localizeRankTier(st.rankTier || '青銅 III'))} (${Math.max(0, Number(st.rankPoints) || 0)} RP)</div>
                     </div>
                     <div class="p-2.5 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
                         <div class="text-[10px] font-bold text-slate-400">${escapeProfileHTML(profileTr('statMasteredShort', '已掌握單字'))}</div>
-                        <div class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">${st.masteredCount !== undefined && st.masteredCount !== null ? `${Number(st.masteredCount)} 字` : '—'}</div>
+                        <div class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">${st.masteredCount !== undefined && st.masteredCount !== null ? `${Number(st.masteredCount)} ${escapeProfileHTML(trP('字', 'words', '語'))}` : '—'}</div>
                     </div>
                     <div class="p-2.5 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
                         <div class="text-[10px] font-bold text-slate-400">${escapeProfileHTML(profileTr('statStreakShort', '連續天數'))}</div>
-                        <div class="text-xs font-extrabold text-amber-600 dark:text-amber-400 mt-1">🔥 ${Number(st.streakDays) || 0} 天</div>
+                        <div class="text-xs font-extrabold text-amber-600 dark:text-amber-400 mt-1">🔥 ${Number(st.streakDays) || 0} ${escapeProfileHTML(trP('天', 'd', '日'))}</div>
                     </div>
                     <div class="p-2.5 bg-slate-50 dark:bg-slate-900/80 rounded-xl border border-slate-100 dark:border-slate-700 text-center">
                         <div class="text-[10px] font-bold text-slate-400">${escapeProfileHTML(profileTr('statWinRateShort', '對戰勝率'))}</div>
@@ -1767,8 +1905,8 @@
         const authorDecksHtml = storeAuthorDecks.length > 0 ? `
             <div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-700">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">📚 商城公開字庫作品 (${storeAuthorDecks.length})</span>
-                    <span class="text-[10px] font-bold text-slate-400">累計下載 ${totalDownloads} 次</span>
+                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${escapeProfileHTML(trP(`📚 商城公開字庫作品 (${storeAuthorDecks.length})`, `📚 Public Store Decks (${storeAuthorDecks.length})`, `📚 公開ストア単語帳 (${storeAuthorDecks.length})`))}</span>
+                    <span class="text-[10px] font-bold text-slate-400">${escapeProfileHTML(trP(`累計下載 ${totalDownloads} 次`, `${totalDownloads} downloads`, `累計 ${totalDownloads} DL`))}</span>
                 </div>
                 <div class="max-h-44 overflow-y-auto space-y-2 pr-1">
                     ${storeAuthorDecks.map(deck => {
@@ -1778,19 +1916,21 @@
                         const isPurchased = typeof global.isStoreDeckPurchased === 'function' && global.isStoreDeckPurchased(deck.id, myUid);
                         const canFree = !isPaid || isDeckAuthor || isPurchased;
                         const actionText = isPaid && isPurchased
-                            ? '✓ 已購'
-                            : (isPaid && isDeckAuthor ? '作者免費' : (isPaid ? `${deck.price} 幣` : '取得'));
+                            ? trP('✓ 已購', '✓ Owned', '✓ 購入済')
+                            : (isPaid && isDeckAuthor
+                                ? trP('作者免費', 'Free (Author)', '作者無料')
+                                : (isPaid ? trP(`${deck.price} 幣`, `${deck.price} Coins`, `${deck.price} コイン`) : trP('取得', 'Get', '取得')));
                         return `
                             <div class="p-2.5 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
                                 <div class="min-w-0">
                                     <div class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">${escapeProfileHTML(deck.title)}</div>
-                                    <div class="text-[10px] text-slate-400">${(deck.words || []).length} 字 · ⬇️ ${Number(deck.downloads ?? deck.downloadCount) || 0} · 👁️ ${Number(deck.views) || 0}</div>
+                                    <div class="text-[10px] text-slate-400">${(deck.words || []).length} ${escapeProfileHTML(trP('字', 'words', '語'))} · ⬇️ ${Number(deck.downloads ?? deck.downloadCount) || 0} · 👁️ ${Number(deck.views) || 0}</div>
                                 </div>
                                 <div class="flex items-center gap-1 shrink-0">
                                     <button type="button" onclick="closeModal('playerProfileModal'); if(typeof openStoreDeckPreview==='function') openStoreDeckPreview('${safeDeckId}');"
-                                        class="px-2 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded-lg text-[10px] font-bold transition cursor-pointer">預覽</button>
+                                        class="px-2 py-1 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 text-slate-700 dark:text-slate-200 rounded-lg text-[10px] font-bold transition cursor-pointer">${escapeProfileHTML(trP('預覽', 'Preview', 'プレビュー'))}</button>
                                     <button type="button" onclick="closeModal('playerProfileModal'); ${canFree ? `if(typeof importStoreDeck==='function') importStoreDeck('${safeDeckId}')` : `if(typeof purchaseStoreDeck==='function') purchaseStoreDeck('${safeDeckId}')`}"
-                                        class="px-2.5 py-1 ${isPaid && isPurchased ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700'} text-white rounded-lg text-[10px] font-bold transition cursor-pointer">${actionText}</button>
+                                        class="px-2.5 py-1 ${isPaid && isPurchased ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-brand-600 hover:bg-brand-700'} text-white rounded-lg text-[10px] font-bold transition cursor-pointer">${escapeProfileHTML(actionText)}</button>
                                 </div>
                             </div>
                         `;
@@ -1826,7 +1966,7 @@
                                 ${targetMemBadge}
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${titleMeta.badgeClass}">
                                     <span>${titleMeta.icon}</span>
-                                    <span>${escapeProfileHTML(titleMeta.name)}</span>
+                                    <span>${escapeProfileHTML(profileTr(titleMeta.nameKey, titleMeta.name))}</span>
                                 </span>
                             </div>
                             ${cleanUid ? `<p class="text-[10px] font-mono text-slate-400 truncate mt-0.5">ID: ${escapeProfileHTML(cleanUid.slice(0, 12))}...</p>` : ''}
@@ -1855,12 +1995,12 @@
                                     <button type="button" onclick="if(typeof isUidBlocked==='function' && isUidBlocked('${escapeProfileHTML(cleanUid)}')){ if(typeof unblockPlayerByUid==='function') unblockPlayerByUid('${escapeProfileHTML(cleanUid)}').then(()=>openPlayerProfileModal('${escapeProfileHTML(cleanUid)}', '${encodeURIComponent(resolvedName)}')); } else { if(typeof blockPlayerByUid==='function') blockPlayerByUid('${escapeProfileHTML(cleanUid)}', '${encodeURIComponent(resolvedName)}').then(()=>openPlayerProfileModal('${escapeProfileHTML(cleanUid)}', '${encodeURIComponent(resolvedName)}')); }"
                                         class="flex-1 min-h-[44px] py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
                                         <i class="fa-solid fa-ban text-rose-500"></i>
-                                        <span>${(typeof global.isUidBlocked === 'function' && global.isUidBlocked(cleanUid)) ? '解除封鎖' : '封鎖用戶'}</span>
+                                        <span>${escapeProfileHTML((typeof global.isUidBlocked === 'function' && global.isUidBlocked(cleanUid)) ? trP('解除封鎖', 'Unblock', 'ブロック解除') : trP('封鎖用戶', 'Block User', 'ブロック'))}</span>
                                     </button>
                                     <button type="button" onclick="if(typeof openUgcReportModal==='function') openUgcReportModal({ targetType: 'profile', targetUid: '${escapeProfileHTML(cleanUid)}', targetLabel: '${encodeURIComponent(resolvedName)}', contentPreview: '' });"
                                         class="flex-1 min-h-[44px] py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer">
                                         <i class="fa-solid fa-flag"></i>
-                                        <span>檢舉用戶</span>
+                                        <span>${escapeProfileHTML(trP('檢舉用戶', 'Report User', '通報する'))}</span>
                                     </button>
                                 </div>
                             ` : ''}

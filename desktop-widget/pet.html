@@ -245,15 +245,43 @@
   }
 
   function syncAvatar() {
-    if (cfg.charId === 'custom' && cfg.customImg) {
+    if ((cfg.charId === 'custom' || String(cfg.charId || '').startsWith('priv_')) && cfg.customImg) {
       imgEl.src = cfg.customImg;
-      nameTag.textContent = cfg.customName || '自訂伴侶';
+      nameTag.textContent = cfg.customName || trP('自訂伴侶', 'Custom Partner', 'カスタム相棒');
       return;
     }
     const p = PRESETS[cfg.charId] || PRESETS.fox_pet;
     imgEl.src = isAngry ? p.angry : p.happy;
     imgEl.onerror = () => { imgEl.src = '/images/logo-fox.svg'; };
-    nameTag.textContent = p.name;
+    nameTag.textContent = cfg.customName && !PRESETS[cfg.charId] ? cfg.customName : p.name;
+  }
+
+  function applyAppSyncedCompanion(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    const incomingId = String(payload.characterId || '').trim();
+    if (!incomingId) return;
+    const isCustomOrPriv = incomingId === 'custom' || incomingId.startsWith('priv_') || !PRESETS[incomingId];
+    cfg.charId = isCustomOrPriv ? (incomingId.startsWith('priv_') ? incomingId : 'custom') : incomingId;
+    if (payload.companionName) cfg.customName = String(payload.companionName);
+    if (isCustomOrPriv && payload.avatarBase64) {
+      cfg.customImg = String(payload.avatarBase64);
+    }
+    if (typeof payload.isAngry === 'boolean') isAngry = payload.isAngry;
+    saveCfg();
+    syncAvatar();
+  }
+
+  if (window.LZHDesktopWidget) {
+    if (typeof window.LZHDesktopWidget.getSyncedCompanion === 'function') {
+      window.LZHDesktopWidget.getSyncedCompanion().then((data) => {
+        if (data) applyAppSyncedCompanion(data);
+      }).catch(() => {});
+    }
+    if (typeof window.LZHDesktopWidget.onCompanionUpdate === 'function') {
+      window.LZHDesktopWidget.onCompanionUpdate((data) => {
+        applyAppSyncedCompanion(data);
+      });
+    }
   }
 
   function showBubble(text, angry = false) {

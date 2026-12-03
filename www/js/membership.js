@@ -276,6 +276,130 @@
     let expiryMonitorTimer = null;
     let isPurchasing = false;
 
+    function getMemLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (e) {}
+        return 'zh-TW';
+    }
+
+    function trMem(zh, en, ja) {
+        const lang = getMemLang();
+        if (lang === 'en') return en;
+        if (lang === 'ja') return ja;
+        return zh;
+    }
+
+    const TIER_SHORT_BADGE_KEYS = {
+        supporter_30: 'memShortStarter',
+        supporter_90: 'memShortPlus',
+        supporter_180: 'memShortPro',
+        teacher_class: 'memShortTeacher'
+    };
+
+    const TIER_PERKS_I18N = {
+        free: {
+            en: [
+                'FSRS scheduling, decks, chat, duels & Store are free forever',
+                'Built-in dictionary / offline OCR capture / instant subtitles free forever',
+                'Join a Teacher Class group to enjoy shared Cloud AI for free',
+                'Cloud AI definitions, AI exams & Cloud OCR require a paid plan'
+            ],
+            ja: [
+                'FSRS学習・単語帳・チャット・対戦・ストアは永久無料',
+                '内蔵辞典／オフラインOCR／即時字幕翻訳も永久無料',
+                '教師クラスグループ参加でクラウドAIを無料共有可能',
+                'クラウドAI解析・AI試験生成・クラウドOCRは有料プラン対象'
+            ]
+        },
+        supporter_30: {
+            en: [
+                'AI Definitions & Sentences: 40/day (600/mo)',
+                'AI Quizzes & Exam Generator: 5/day (80/mo)',
+                'Cloud Photo OCR: 5 photos/day (80/mo)',
+                'AI Subtitle Refinement: 60 lines/day (800/mo)',
+                'Unlocks ☕ Warm Sun Halo frame, Amber Horizon banner & badge'
+            ],
+            ja: [
+                'AI 意味・例文補完：40回/日（月600回）',
+                'AI 試験・問題生成：5回/日（月80回）',
+                'AI クラウド写真OCR：5枚/日（月80枚）',
+                'AI 字幕文脈補正：60文/日（月800文）',
+                '☕ 陽だまりゴールド枠・琥珀の朝光バナー＆バッジ解放'
+            ]
+        },
+        supporter_90: {
+            en: [
+                'AI Definitions & Sentences: 120/day (1,800/mo)',
+                'AI Quizzes & Exam Generator: 12/day (180/mo)',
+                'Cloud Photo OCR: 20 photos/day (300/mo)',
+                'AI Subtitle Refinement: 250 lines/day (3,000/mo)',
+                'Priority queue + 💎 Azure Diamond Aura & Aurora Palace banner'
+            ],
+            ja: [
+                'AI 意味・例文補完：120回/日（月1,800回）',
+                'AI 試験・問題生成：12回/日（月180回）',
+                'AI クラウド写真OCR：20枚/日（月300枚）',
+                'AI 字幕文脈補正：250文/日（月3,000文）',
+                '高速優先レーン＋💎 蒼穹ダイヤオーラ＆オーロラ宮殿解放'
+            ]
+        },
+        supporter_180: {
+            en: [
+                'AI Definitions & Sentences: 300/day (4,500/mo)',
+                'AI Quizzes & Exam Generator: 25/day (400/mo)',
+                'Cloud Photo OCR: 50 photos/day (750/mo)',
+                'AI Subtitle Refinement: 600 lines/day (8,000/mo)',
+                'VIP Express queue + 👑 Celestial Crown & Imperial Aurora banner'
+            ],
+            ja: [
+                'AI 意味・例文補完：300回/日（月4,500回）',
+                'AI 試験・問題生成：25回/日（月400回）',
+                'AI クラウド写真OCR：50枚/日（月750枚）',
+                'AI 字幕文脈補正：600文/日（月8,000文）',
+                'VIP 最速レーン＋👑 星曜クラウン＆ロイヤルオーロラ解放'
+            ]
+        },
+        teacher_class: {
+            en: [
+                '1 Teacher plan shares Cloud AI with up to 50 students in class',
+                'Supports AI Reading / Cloze / Translation Exam challenges for classes',
+                'AI Definitions & Sentences: 600/day (12,000/mo)',
+                'AI Articles & Exams: 60/day (1,200/mo)',
+                'Cloud Photo OCR 80/day + Subtitle Refinement 1,000/day + All cosmetics'
+            ],
+            ja: [
+                '先生1人の契約でクラス最大50名の生徒全員がクラウドAIを共有可能',
+                'クラス課題でのAI長文読解・空所補充・翻訳問題作成に対応',
+                'AI 意味・例文補完：600回/日（月12,000回）',
+                'AI 長文・試験生成：60回/日（月1,200回）',
+                'AI写真OCR 80枚/日＋字幕補正 1,000文/日＋全限定外観解放'
+            ]
+        }
+    };
+
+    function getLocalizedTierShortBadge(tierMeta) {
+        if (!tierMeta) return '';
+        const k = TIER_SHORT_BADGE_KEYS[tierMeta.id];
+        if (k) return memTr(k, tierMeta.shortBadge || tierMeta.name);
+        return tierMeta.shortBadge || memTr(tierMeta.nameKey, tierMeta.name);
+    }
+
+    function getLocalizedTierPerks(tierMeta) {
+        const lang = getMemLang();
+        if (lang !== 'zh-TW' && TIER_PERKS_I18N[tierMeta.id] && TIER_PERKS_I18N[tierMeta.id][lang]) {
+            return TIER_PERKS_I18N[tierMeta.id][lang];
+        }
+        return tierMeta.perks || [];
+    }
+
     function memTr(key, fallback, params = null) {
         let text = fallback;
         if (typeof global.t === 'function') {
@@ -794,7 +918,7 @@
         const meta = status.meta || MEMBERSHIP_TIERS.free;
         const label = status.isAdmin
             ? memTr('memAdminVipBadge', '管理員 VIP')
-            : (status.isSupporter ? (meta.shortBadge || meta.name) : memTr('memFreeShort', '免費方案'));
+            : (status.isSupporter ? getLocalizedTierShortBadge(meta) : memTr('memFreeShort', '免費方案'));
         const sizeClass = size === 'sm'
             ? 'px-2.5 py-0.5 text-[11px] gap-1'
             : (size === '2xs' ? 'px-1.5 py-0.2 text-[9px] gap-0.5' : 'px-2 py-0.5 text-[10px] gap-1');
@@ -1658,7 +1782,7 @@
                             </div>
                             <div class="flex flex-col items-end gap-1 shrink-0">
                                 ${isCurrent ? `<span class="px-2 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-extrabold">${escapeMemHtml(memTr('memBadgeCurrent', '目前方案'))}</span>` : ''}
-                                ${!isCurrent && tier.id === 'teacher_class' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">🎓 全班50人共享</span>` : ''}
+                                ${!isCurrent && tier.id === 'teacher_class' ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">${escapeMemHtml(trMem('🎓 全班50人共享', '🎓 Up to 50 Students', '🎓 最大50名共有'))}</span>` : ''}
                                 ${!isCurrent && tier.isPopular ? `<span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-extrabold">${escapeMemHtml(memTr('memBadgePopular', '80/20 熱門推薦'))}</span>` : ''}
                                 ${!isCurrent && isHigherUnlocked ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">${escapeMemHtml(memTr('memBadgeIncluded', '已涵蓋外觀'))}</span>` : ''}
                             </div>
@@ -1671,13 +1795,13 @@
                                 <span class="text-[10px] font-bold text-slate-400">${escapeMemHtml(memTr('memBadgePreviewLbl', '專屬徽章預覽'))}</span>
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${tier.badgeClass}">
                                     <span>${tier.icon}</span>
-                                    <span>${escapeMemHtml(tier.shortBadge)}</span>
+                                    <span>${escapeMemHtml(getLocalizedTierShortBadge(tier))}</span>
                                 </span>
                             </div>
                         ` : ''}
 
                         <ul class="space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                            ${tier.perks.map(p => `
+                            ${getLocalizedTierPerks(tier).map(p => `
                                 <li class="flex items-start gap-1.5">
                                     <i class="fa-solid fa-check text-emerald-500 mt-0.5 shrink-0 text-[10px]"></i>
                                     <span>${escapeMemHtml(p)}</span>
@@ -1753,13 +1877,13 @@
                                 : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer')}">
                         ${lockedPack
                             ? escapeMemHtml(memTr('memActiveExpiryLock', '目前已是有效會員（到期日：{date}）', { date: formatYmdDate(status.expiresAt) }))
-                            : escapeMemHtml(admin ? '👑 管理員免費開通' : memTr('btnRedeemCoinsNow', '立即用 {cost} 金幣兌換', { cost: pack.costCoins }))}
+                            : escapeMemHtml(admin ? trMem('👑 管理員免費開通', '👑 Admin Free Unlock', '👑 管理者無料開放') : memTr('btnRedeemCoinsNow', '立即用 {cost} 金幣兌換', { cost: pack.costCoins }))}
                     </button>
                 </div>
             `;
         }).join('');
 
-        const unlimitedTag = admin ? '∞ ADMIN' : '🎓 班級AI共享';
+        const unlimitedTag = admin ? '∞ ADMIN' : trMem('🎓 班級AI共享', '🎓 Class AI', '🎓 クラスAI共有');
         const unlimitedActive = admin || (snap.classSponsored && status.tier === 'free');
 
         body.innerHTML = `
@@ -1771,7 +1895,7 @@
                             <i class="fa-solid fa-graduation-cap text-emerald-500"></i>
                             <span>${escapeMemHtml(memTr('memDisclosureHeading', '雲端 AI 會員方案與班級教師共享（月繳不買斷）'))}</span>
                         </div>
-                        ${sponsor ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">🎓 已受惠於「${escapeMemHtml(sponsor.chatName || '班級')}」AI 共享</span>` : ''}
+                        ${sponsor ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold">${escapeMemHtml(trMem(`🎓 已受惠於「${sponsor.chatName || '班級'}」AI 共享`, `🎓 Powered by "${sponsor.chatName || 'Class'}" AI`, `🎓 「${sponsor.chatName || 'クラス'}」のAI共有を利用中`))}</span>` : ''}
                     </div>
                     <p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-relaxed">
                         ${escapeMemHtml(memTr('memDisclosureText', MANDATORY_DISCLOSURE_TEXT))}
@@ -1789,8 +1913,8 @@
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeMemHtml(memTr('memCurrentStatus', '目前身分：'))}${escapeMemHtml(admin ? memTr('memAdminVipName', '系統管理員 (全功能永久解鎖)') : memTr(status.meta.nameKey, status.meta.name))}</span>
                                     ${status.isSupporter ? renderBadgeHtml(status, { size: 'xs' }) : ''}
-                                    ${status.isCoinTrial ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">🎟️ 金幣體驗卡</span>` : ''}
-                                    ${sponsor ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">🎓 班級教師 AI 共享中</span>` : ''}
+                                    ${status.isCoinTrial ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">${escapeMemHtml(trMem('🎟️ 金幣體驗卡', '🎟️ Coin Trial', '🎟️ コイン体験パス'))}</span>` : ''}
+                                    ${sponsor ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">${escapeMemHtml(trMem('🎓 班級教師 AI 共享中', '🎓 Class AI Active', '🎓 クラスAI共有中'))}</span>` : ''}
                                 </div>
                                 <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                     ${admin
@@ -1798,7 +1922,7 @@
                                         : (status.isSupporter
                                             ? escapeMemHtml(memTr('memExpiresAt', '效期至 {date}（剩餘 {days} 天，期滿自動恢復免費身分）', { date: formatYmdDate(status.expiresAt), days: status.remainingDays }))
                                             : (sponsor
-                                                ? `已加入班級「${escapeMemHtml(sponsor.chatName || '老師群組')}」，可直接使用老師購買的雲端 AI 配額`
+                                                ? escapeMemHtml(trMem(`已加入班級「${sponsor.chatName || '老師群組'}」，可直接使用老師購買的雲端 AI 配額`, `Enrolled in "${sponsor.chatName || 'Class Group'}" — shared teacher cloud AI quota active.`, `「${sponsor.chatName || 'クラスグループ'}」に参加中。先生のクラウドAI枠を利用できます。`))
                                                 : escapeMemHtml(memTr('memFreeStatusHint', '目前為免費方案 · 核心記憶／對戰／離線翻譯永久免費；雲端 AI 需會員或加入教師班級'))))}
                                 </div>
                             </div>
@@ -1808,7 +1932,7 @@
                                 ${isIos ? `
                                     <button type="button" onclick="if(typeof closeMembershipModal==='function') closeMembershipModal(); if(typeof loginWithApple==='function') loginWithApple();" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
                                         <i class="fa-brands fa-apple"></i>
-                                        <span>使用 Apple 登入</span>
+                                        <span>${escapeMemHtml(trMem('使用 Apple 登入', 'Sign in with Apple', 'Apple でサインイン'))}</span>
                                     </button>
                                 ` : ''}
                                 <button type="button" onclick="if(typeof closeMembershipModal==='function') closeMembershipModal(); if(typeof loginWithGoogle==='function') loginWithGoogle();" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer">
@@ -1817,7 +1941,7 @@
                             </div>
                         ` : `
                             <span class="px-2.5 py-1 rounded-xl bg-amber-100/80 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 text-[11px] font-extrabold border border-amber-200 dark:border-amber-800/70">
-                                🪙 ${userCoins.toLocaleString()} 金幣
+                                🪙 ${userCoins.toLocaleString()} ${escapeMemHtml(trMem('金幣', 'Coins', 'コイン'))}
                             </span>
                         `}
                     </div>
@@ -1846,13 +1970,13 @@
                             <p class="text-[10px] text-amber-700/80 dark:text-amber-400/80 mt-0.5">
                                 ${escapeMemHtml(isIos
                                     ? (hasIosStoreKit
-                                        ? '經由 Apple App Store 安全內購並於雲端驗證入帳；可用於購買商城字庫、限定外觀與會員天數'
-                                        : '透過 Apple App Store 內購安全付款並由雲端驗證發幣')
+                                        ? trMem('經由 Apple App Store 安全內購並於雲端驗證入帳；可用於購買商城字庫、限定外觀與會員天數', 'Verified securely via Apple App Store; use coins for Store decks, exclusive cosmetics & membership days.', 'Apple App Store で安全に購入・認証されます。ストア単語帳・限定外観・会員日数の交換に使えます。')
+                                        : trMem('透過 Apple App Store 內購安全付款並由雲端驗證發幣', 'Secure payment via Apple App Store with cloud verification.', 'Apple App Store 内課金による安全なクラウド認証チャージ。'))
                                     : (isAndroid
                                         ? (hasPlayBilling
                                             ? memTr('topupPlayReadyDesc', '經由 Google Play 安全付款並於雲端驗證入帳；可用於購買商城字庫、限定外觀與會員天數')
                                             : memTr('topupPlayAndroidNote', '實名金流儲值請於 Android App 內透過 Google Play 購買（網頁版不可未付款直接發幣）'))
-                                        : '支援網頁端線上結帳（維護期間請改用 Android / iOS App 內購或使用商店金幣兌換）'))}
+                                        : trMem('支援網頁端線上結帳（維護期間請改用 Android / iOS App 內購或使用商店金幣兌換）', 'Web checkout supported (or use Android / iOS IAP and Store coin packs).', 'Web決済に対応（Android / iOS アプリ内購入やコイン交換も利用可能）。')))}
                             </p>
                         </div>
                         ${isIos ? `
@@ -1861,7 +1985,7 @@
                                 ${isPurchasing ? 'disabled' : ''}
                                 class="min-h-[34px] px-3 py-1 rounded-xl bg-slate-900 hover:bg-black dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-[11px] font-extrabold transition flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-60">
                                 <i class="fa-solid fa-rotate-left"></i>
-                                <span>恢復購買 (Restore Purchases)</span>
+                                <span>${escapeMemHtml(trMem('恢復購買 (Restore Purchases)', 'Restore Purchases', '購入を復元'))}</span>
                             </button>
                         ` : ''}
                     </div>
@@ -1874,10 +1998,10 @@
                 <div class="flex items-center justify-between gap-2 flex-wrap px-1">
                     <span class="text-xs font-extrabold text-slate-700 dark:text-slate-200">${escapeMemHtml(
                         isIos
-                            ? 'App Store 月繳會員方案（30 天制）'
-                            : (isAndroid ? memTr('memSelectPlanTitle', 'Google Play 月繳會員方案（30 天制）') : '月繳會員方案（30 天制・不綁約不買斷）')
+                            ? trMem('App Store 月繳會員方案（30 天制）', 'App Store Monthly Plans (30 Days)', 'App Store 月額プラン（30日間）')
+                            : (isAndroid ? memTr('memSelectPlanTitle', 'Google Play 月繳會員方案（30 天制）') : trMem('月繳會員方案（30 天制・不綁約不買斷）', 'Monthly Membership Plans (30-Day Pass · No Auto-Lock)', '月額会員プラン（30日間・買い切りなし）'))
                     )}</span>
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-extrabold text-slate-600 dark:text-slate-300">🗓️ 全部皆為 30 天月繳制</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-extrabold text-slate-600 dark:text-slate-300">${escapeMemHtml(trMem('🗓️ 全部皆為 30 天月繳制', '🗓️ 30-Day Passes', '🗓️ すべて30日間プラン'))}</span>
                 </div>
 
                 <!-- 💳 會員與班級教師方案卡片 -->
@@ -1966,6 +2090,17 @@
     }
 
     startExpiryMonitor();
+
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:language-changed', () => {
+            try {
+                const modal = typeof document !== 'undefined' ? document.getElementById('membershipModal') : null;
+                if (modal && !modal.classList.contains('hidden')) {
+                    renderMembershipModalBody();
+                }
+            } catch (_) {}
+        });
+    }
 
     const MembershipEngine = {
         MEMBERSHIP_CYCLE_DAYS,

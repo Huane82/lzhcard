@@ -2567,7 +2567,8 @@ public class FloatingOverlayService extends Service {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("LZHCard 跨 App 三語懸浮球已就緒")
             .setContentText("支援跨 App 定格點詞、免費字幕與好友即時聊天")
-            .setSmallIcon(android.R.drawable.ic_menu_search)
+            .setSmallIcon(R.drawable.ic_stat_lzhcard)
+            .setLargeIcon(BitmapFactory.decodeResource(getResources(), R.drawable.companion_kohaku))
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "關閉", stopPending);
         if (openPending != null) {

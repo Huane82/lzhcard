@@ -48,6 +48,7 @@ private struct LzhCompanionAvatarView: View {
     let isAngry: Bool
     let isGoalDone: Bool
     let size: CGFloat
+    var avatarVersion: Int = 0
 
     var body: some View {
         let ringColor: Color = isAngry ? .pink : (isGoalDone ? .yellow : .mint)
@@ -70,6 +71,7 @@ private struct LzhCompanionAvatarView: View {
             fallbackEmblem(ringColor: ringColor)
             #endif
         }
+        .id("\(characterId)_\(isAngry)_\(avatarVersion)")
     }
 
     private func fallbackEmblem(ringColor: Color) -> some View {
@@ -275,11 +277,12 @@ struct LzhCompanionLiveActivityWidget: Widget {
             let target = max(1, context.state.targetReviews)
             let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
             let goalDone = context.state.todayReviews >= target
+            let stateCharId = context.state.characterId.trimmingCharacters(in: .whitespacesAndNewlines)
             let storedCharId = LzhSharedEcosystemStore.loadCompanionSnapshot().characterId.trimmingCharacters(in: .whitespacesAndNewlines)
-            let activeCharId = storedCharId.isEmpty ? context.attributes.characterId : storedCharId
+            let activeCharId = !stateCharId.isEmpty ? stateCharId : (!storedCharId.isEmpty ? storedCharId : context.attributes.characterId)
 
             HStack(spacing: 12) {
-                LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 46)
+                LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 46, avatarVersion: context.state.avatarVersion)
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
@@ -345,13 +348,14 @@ struct LzhCompanionLiveActivityWidget: Widget {
             let target = max(1, context.state.targetReviews)
             let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
             let goalDone = context.state.todayReviews >= target
+            let stateCharId = context.state.characterId.trimmingCharacters(in: .whitespacesAndNewlines)
             let storedCharId = LzhSharedEcosystemStore.loadCompanionSnapshot().characterId.trimmingCharacters(in: .whitespacesAndNewlines)
-            let activeCharId = storedCharId.isEmpty ? context.attributes.characterId : storedCharId
+            let activeCharId = !stateCharId.isEmpty ? stateCharId : (!storedCharId.isEmpty ? storedCharId : context.attributes.characterId)
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
-                        LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 30)
+                        LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 30, avatarVersion: context.state.avatarVersion)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(context.state.companionName)
                                 .font(.caption.weight(.bold))
@@ -564,7 +568,7 @@ struct LzhCompanionWidgetEntryView: View {
         case .systemLarge:
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 78)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 78, avatarVersion: Int(s.updatedAt))
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 6) {
                             Text(s.companionName)
@@ -678,7 +682,7 @@ struct LzhCompanionWidgetEntryView: View {
         case .systemMedium:
             HStack(spacing: 12) {
                 VStack(spacing: 6) {
-                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 64)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 64, avatarVersion: Int(s.updatedAt))
                     Text(s.companionName)
                         .font(.caption.weight(.black))
                         .foregroundColor(.white)
@@ -780,7 +784,7 @@ struct LzhCompanionWidgetEntryView: View {
             // .systemSmall
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 7) {
-                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 38)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 38, avatarVersion: Int(s.updatedAt))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.companionName)
                             .font(.caption.weight(.black))

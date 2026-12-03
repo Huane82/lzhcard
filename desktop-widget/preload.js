@@ -25,6 +25,14 @@ contextBridge.exposeInMainWorld('LZHDesktopWidget', {
     movePetBy: (dx, dy) => ipcRenderer.send('pet:move-by', { dx: Number(dx) || 0, dy: Number(dy) || 0 }),
     setPetSize: (width, height) => ipcRenderer.invoke('pet:set-size', { width: Number(width) || 268, height: Number(height) || 300 }),
     updateSubtitleText: (payload) => ipcRenderer.send('widget:update-subtitle', payload || {}),
+    syncCompanion: (payload) => ipcRenderer.send('companion:sync', payload || {}),
+    getSyncedCompanion: () => ipcRenderer.invoke('companion:get'),
+    onCompanionUpdate: (callback) => {
+        if (typeof callback !== 'function') return () => {};
+        const listener = (_event, payload) => callback(payload || {});
+        ipcRenderer.on('pet:companion-updated', listener);
+        return () => ipcRenderer.removeListener('pet:companion-updated', listener);
+    },
     onSubtitleUpdate: (callback) => {
         if (typeof callback !== 'function') return () => {};
         const listener = (_event, payload) => callback(payload || {});

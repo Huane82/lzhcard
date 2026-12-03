@@ -57,6 +57,60 @@
     let banCountdownTimer = null;
     let activeBanState = null;
 
+    // v15.7.0 遠端中控狀態（Tailscale HTTPS 加密直連本機橋接器）
+    const REMOTE_LS_URL = 'lzh_remote_bridge_url';
+    const REMOTE_LS_TOKEN = 'lzh_remote_bridge_token';
+    let remoteStatus = null;
+    let remoteStatusError = '';
+    let isLoadingRemoteStatus = false;
+    let remoteConversations = [];
+    let isLoadingRemoteConvs = false;
+    let selectedRemoteConvId = '';
+    let selectedRemoteConvData = null;
+    let isLoadingRemoteConvDetail = false;
+    let remoteSendingPrompt = false;
+    let remoteBuildDraft = {
+        targetEnv: 'prod',
+        ios: true,
+        android: true,
+        windows: true,
+        autoPush: true,
+        deployHosting: false,
+        commitMessage: ''
+    };
+    let remoteBuildJob = null;
+    let remoteBuildLogs = [];
+    let remoteBuildLogOffset = 0;
+    let remoteBuildPollTimer = null;
+    let remoteConvPollTimer = null;
+    let remoteModelChoice = 'pro';
+
+    function getAdminUiLang() {
+        try {
+            const raw = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : '')
+                || localStorage.getItem('lzhcard_native_lang')
+                || localStorage.getItem('user_native_lang')
+                || localStorage.getItem('lzhcard_ui_lang')
+                || 'zh-TW';
+            const low = String(raw || '').toLowerCase();
+            if (low.startsWith('ja')) return 'ja';
+            if (low.startsWith('en')) return 'en';
+        } catch (_) {}
+        return 'zh-TW';
+    }
+
+    function trRem(zh, en, ja) {
+        const l = getAdminUiLang();
+        if (l === 'ja') return ja || en || zh;
+        if (l === 'en') return en || zh;
+        return zh;
+    }
+
+    function stopRemotePolling() {
+        if (remoteBuildPollTimer) { clearInterval(remoteBuildPollTimer); remoteBuildPollTimer = null; }
+        if (remoteConvPollTimer) { clearInterval(remoteConvPollTimer); remoteConvPollTimer = null; }
+    }
+
     function getWorkerBase() {
         return (typeof global.SHARED_BACKEND_URL === 'string' && global.SHARED_BACKEND_URL)
             ? global.SHARED_BACKEND_URL.replace(/\/+$/, '')
@@ -207,6 +261,7 @@
     }
 
     function closeAdminConsole() {
+        stopRemotePolling();
         const modal = document.getElementById('adminConsoleModal');
         if (!modal) return;
         modal.classList.add('hidden');
@@ -215,9 +270,10 @@
     }
 
     function switchAdminTab(tab) {
-        activeTab = ['players', 'analytics', 'referrals', 'appeals', 'season', 'announcements'].includes(tab) ? tab : 'players';
+        activeTab = ['players', 'analytics', 'referrals', 'appeals', 'season', 'announcements', 'remote'].includes(tab) ? tab : 'players';
         selectedPlayer = null;
         if (activeTab !== 'referrals') selectedReferralDetail = null;
+        if (activeTab !== 'remote') stopRemotePolling();
         renderAdminTabs();
         if (activeTab === 'players') {
             if (allPlayersList.length === 0) {
@@ -234,6 +290,8 @@
             fetchAppealsList().then(renderAdminBody);
         } else if (activeTab === 'announcements') {
             fetchAdminAnnouncements().then(renderAdminBody);
+        } else if (activeTab === 'remote') {
+            refreshRemoteHubAll().then(renderAdminBody);
         } else {
             fetchSeasonState().then(renderAdminBody);
         }
@@ -247,7 +305,8 @@
             { id: 'referrals', elId: 'adminTabReferralsBtn' },
             { id: 'appeals', elId: 'adminTabAppealsBtn' },
             { id: 'season', elId: 'adminTabSeasonBtn' },
-            { id: 'announcements', elId: 'adminTabAnnouncementsBtn' }
+            { id: 'announcements', elId: 'adminTabAnnouncementsBtn' },
+            { id: 'remote', elId: 'adminTabRemoteBtn' }
         ];
         tabs.forEach((t) => {
             const btn = document.getElementById(t.elId);
@@ -692,8 +751,605 @@
             return;
         }
 
+        if (activeTab === 'remote') {
+            body.innerHTML = renderAdminRemoteHtml();
+            bindAdminRemoteEvents();
+            return;
+        }
+
         body.innerHTML = renderSeasonHtml();
         bindSeasonEvents();
+    }
+
+    // =========================================================================
+    // 🤖 v15.7.0 遠端中控中心（Tailscale HTTPS 直連本機 Antigravity 與三端建置上傳）
+    // =========================================================================
+    function getSavedRemoteConfig() {
+        let url = '';
+        let token = '';
+        try {
+            url = String(localStorage.getItem(REMOTE_LS_URL) || '').trim().replace(/\/+$/, '');
+            token = String(localStorage.getItem(REMOTE_LS_TOKEN) || '').trim();
+        } catch (_) {}
+        return { url, token };
+    }
+
+    function saveRemoteConfig(url, token) {
+        try {
+            const cleanUrl = String(url || '').trim().replace(/\/+$/, '');
+            const cleanToken = String(token || '').trim();
+            localStorage.setItem(REMOTE_LS_URL, cleanUrl);
+            localStorage.setItem(REMOTE_LS_TOKEN, cleanToken);
+        } catch (_) {}
+    }
+
+    async function remoteBridgeFetch(path, options = {}) {
+        const cfg = getSavedRemoteConfig();
+        if (!cfg.url) {
+            throw new Error(trRem('請先填寫電腦端 Tailscale HTTPS 橋接網址', 'Please enter your PC Tailscale HTTPS bridge URL first', 'PCのTailscale HTTPSブリッジURLを入力してください'));
+        }
+        if (!cfg.token) {
+            throw new Error(trRem('請先填寫 32 碼本機配對密鑰', 'Please enter your 32-char local pairing token first', '32文字のローカルペアリングキーを入力してください'));
+        }
+        const res = await fetch(`${cfg.url}${path}`, {
+            method: options.method || 'GET',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-LZH-Bridge-Token': cfg.token
+            },
+            body: options.body ? JSON.stringify(options.body) : undefined
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+        }
+        return data;
+    }
+
+    async function refreshRemoteHubAll() {
+        const cfg = getSavedRemoteConfig();
+        if (!cfg.url || !cfg.token) {
+            remoteStatus = null;
+            remoteStatusError = '';
+            return;
+        }
+        isLoadingRemoteStatus = true;
+        remoteStatusError = '';
+        try {
+            remoteStatus = await remoteBridgeFetch('/api/status');
+            await Promise.all([
+                fetchRemoteBuildStatus(true),
+                fetchRemoteConversations()
+            ]);
+        } catch (err) {
+            remoteStatus = null;
+            remoteStatusError = err.message || trRem('無法連線至本機橋接服務', 'Cannot connect to local bridge', 'ローカルブリッジに接続できません');
+        } finally {
+            isLoadingRemoteStatus = false;
+        }
+    }
+
+    async function fetchRemoteConversations() {
+        if (!remoteStatus) return;
+        isLoadingRemoteConvs = true;
+        try {
+            const data = await remoteBridgeFetch('/api/conversations');
+            remoteConversations = Array.isArray(data.conversations) ? data.conversations : [];
+            if (!selectedRemoteConvId && remoteConversations.length > 0) {
+                selectedRemoteConvId = remoteConversations[0].id;
+                await fetchRemoteConversationDetail(selectedRemoteConvId, true);
+            }
+        } catch (_) {
+            remoteConversations = [];
+        } finally {
+            isLoadingRemoteConvs = false;
+        }
+    }
+
+    async function fetchRemoteConversationDetail(convId, silent = false) {
+        if (!convId) return;
+        if (!silent) isLoadingRemoteConvDetail = true;
+        try {
+            const data = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}`);
+            selectedRemoteConvId = convId;
+            selectedRemoteConvData = data;
+            if (data.conversation && data.conversation.runState === 'RUN_STATE_RUNNING') {
+                startRemoteConvPolling(convId);
+            } else if (remoteConvPollTimer) {
+                clearInterval(remoteConvPollTimer);
+                remoteConvPollTimer = null;
+            }
+        } catch (err) {
+            selectedRemoteConvData = { error: err.message || '載入對話失敗', messages: [] };
+        } finally {
+            isLoadingRemoteConvDetail = false;
+            if (activeTab === 'remote') renderAdminBody();
+        }
+    }
+
+    function startRemoteConvPolling(convId) {
+        if (remoteConvPollTimer) clearInterval(remoteConvPollTimer);
+        remoteConvPollTimer = setInterval(async () => {
+            if (activeTab !== 'remote' || selectedRemoteConvId !== convId) {
+                clearInterval(remoteConvPollTimer);
+                remoteConvPollTimer = null;
+                return;
+            }
+            await fetchRemoteConversationDetail(convId, true);
+        }, 3000);
+    }
+
+    async function fetchRemoteBuildStatus(resetLogs = false) {
+        try {
+            const since = resetLogs ? 0 : remoteBuildLogOffset;
+            const data = await remoteBridgeFetch(`/api/build/status?since=${since}`);
+            const job = data.job || null;
+            if (!job) return;
+            const jobChanged = !remoteBuildJob || (job.id && remoteBuildJob.id !== job.id);
+            remoteBuildJob = job;
+            if (resetLogs || jobChanged) {
+                remoteBuildLogs = Array.isArray(job.logs) ? job.logs.slice() : [];
+            } else if (Array.isArray(job.logs) && job.logs.length > 0) {
+                remoteBuildLogs = remoteBuildLogs.concat(job.logs).slice(-1200);
+            }
+            remoteBuildLogOffset = Number(job.totalLines) || remoteBuildLogs.length;
+
+            if (job.status === 'running') {
+                startRemoteBuildPolling();
+            } else if (remoteBuildPollTimer) {
+                clearInterval(remoteBuildPollTimer);
+                remoteBuildPollTimer = null;
+            }
+        } catch (_) {}
+    }
+
+    function startRemoteBuildPolling() {
+        if (remoteBuildPollTimer) return;
+        remoteBuildPollTimer = setInterval(async () => {
+            if (activeTab !== 'remote') {
+                clearInterval(remoteBuildPollTimer);
+                remoteBuildPollTimer = null;
+                return;
+            }
+            await fetchRemoteBuildStatus(false);
+            updateRemoteLogBoxInPlace();
+        }, 1600);
+    }
+
+    function updateRemoteLogBoxInPlace() {
+        const logEl = document.getElementById('adminRemoteBuildLogBox');
+        const badgeEl = document.getElementById('adminRemoteBuildStatusBadge');
+        if (!logEl || !remoteBuildJob) {
+            if (activeTab === 'remote') renderAdminBody();
+            return;
+        }
+        logEl.innerHTML = remoteBuildLogs.length > 0
+            ? remoteBuildLogs.map((l) => `<div class="${l.level === 'err' ? 'text-rose-400' : 'text-emerald-300/90'} leading-relaxed"><span class="text-slate-500 mr-1.5">[${escapeHtml(l.ts || '')}]</span>${escapeHtml(l.text || '')}</div>`).join('')
+            : `<div class="text-slate-500">${escapeHtml(trRem('等待本機輸出建置日誌...', 'Waiting for build output...', 'ビルドログ待機中...'))}</div>`;
+        logEl.scrollTop = logEl.scrollHeight;
+        if (badgeEl) {
+            const st = remoteBuildJob.status || 'idle';
+            badgeEl.textContent = st === 'running'
+                ? trRem('⏳ 建置與上傳執行中...', '⏳ Building & Uploading...', '⏳ ビルド＆アップロード中...')
+                : st === 'success'
+                    ? trRem('✅ 建置與上傳完成', '✅ Completed', '✅ 完了')
+                    : st === 'cancelled'
+                        ? trRem('🛑 已中止', '🛑 Cancelled', '🛑 中止済み')
+                        : st === 'failed'
+                            ? trRem('❌ 執行失敗', '❌ Failed', '❌ 失敗')
+                            : trRem('待命中', 'Idle', '待機中');
+        }
+        if (remoteBuildJob.status !== 'running') {
+            renderAdminBody();
+        }
+    }
+
+    function formatRemoteInstallerRow(label, info) {
+        if (!info || !info.exists) {
+            return `<span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 text-[10px] font-bold">${escapeHtml(label)}: —</span>`;
+        }
+        const dt = info.mtime ? new Date(info.mtime).toLocaleString() : '';
+        return `<span class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">${escapeHtml(label)}: ${info.sizeMb} MB · ${escapeHtml(dt)}</span>`;
+    }
+
+    function renderAdminRemoteHtml() {
+        const cfg = getSavedRemoteConfig();
+        const isOnline = Boolean(remoteStatus && remoteStatus.ok);
+        const agyOk = Boolean(isOnline && remoteStatus.antigravity && remoteStatus.antigravity.reachable);
+        const buildRunning = Boolean(remoteBuildJob && remoteBuildJob.status === 'running');
+        const isProd = remoteBuildDraft.targetEnv !== 'staging';
+
+        const statusPill = isLoadingRemoteStatus
+            ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">⏳ ${escapeHtml(trRem('連線檢測中...', 'Connecting...', '接続確認中...'))}</span>`
+            : isOnline
+                ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">🟢 ${escapeHtml(trRem('本機橋接已連線', 'PC Bridge Online', 'PCブリッジ接続済み'))} (${escapeHtml(remoteStatus.hostname || 'PC')})</span>`
+                : `<span class="px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-extrabold">⚪ ${escapeHtml(trRem('尚未連線', 'Offline', '未接続'))}</span>`;
+
+        const convRowsHtml = remoteConversations.length > 0
+            ? remoteConversations.map((c) => {
+                const active = c.id === selectedRemoteConvId;
+                const running = c.runState === 'RUN_STATE_RUNNING';
+                return `
+                    <button type="button" data-remote-conv-id="${escapeHtml(c.id)}"
+                        class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active
+                            ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-400 dark:border-brand-600'
+                            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(c.title || trRem('未命名對話', 'Untitled', '無題の会話'))}</span>
+                            <span class="text-[10px] font-bold shrink-0 ${running ? 'text-sky-600 animate-pulse' : 'text-emerald-600'}">${running ? '🔵 執行中' : '🟢 IDLE'}</span>
+                        </div>
+                        <div class="text-[10px] text-slate-400 mt-0.5 truncate">${c.updateTime ? escapeHtml(new Date(c.updateTime).toLocaleString()) : escapeHtml(c.id.slice(0, 12))}</div>
+                    </button>
+                `;
+            }).join('')
+            : `<div class="py-6 text-center text-xs text-slate-400">${escapeHtml(isLoadingRemoteConvs ? trRem('讀取對話中...', 'Loading...', '読み込み中...') : trRem('尚無可顯示的 Antigravity 對話', 'No conversations yet', '会話履歴がありません'))}</div>`;
+
+        const activeMsgs = (selectedRemoteConvData && Array.isArray(selectedRemoteConvData.messages)) ? selectedRemoteConvData.messages : [];
+        const convDetailHtml = isLoadingRemoteConvDetail
+            ? `<div class="py-10 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>${escapeHtml(trRem('載入對話紀錄中...', 'Loading transcript...', '履歴を読み込み中...'))}</div>`
+            : activeMsgs.length > 0
+                ? activeMsgs.map((m) => {
+                    const isUser = m.role === 'user';
+                    return `
+                        <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                            <div class="max-w-[88%] px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words leading-relaxed ${isUser
+                                ? 'bg-brand-600 text-white rounded-br-sm'
+                                : 'bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'}">${escapeHtml(m.text)}</div>
+                        </div>
+                    `;
+                }).join('')
+                : `<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(selectedRemoteConvData?.error || trRem('點選左側對話檢視紀錄，或直接在下方輸入新任務交辦給 Antigravity', 'Select a conversation on the left or send a new prompt below', '左の会話を選ぶか、下から新しい指示を送信してください'))}</div>`;
+
+        const buildLogsHtml = remoteBuildLogs.length > 0
+            ? remoteBuildLogs.map((l) => `<div class="${l.level === 'err' ? 'text-rose-400' : 'text-emerald-300/90'} leading-relaxed"><span class="text-slate-500 mr-1.5">[${escapeHtml(l.ts || '')}]</span>${escapeHtml(l.text || '')}</div>`).join('')
+            : `<div class="text-slate-500">${escapeHtml(trRem('尚未執行遠端建置；按下上方「確認開始建置並上傳」即可即時查看電腦端終端輸出。', 'No build logs yet. Click Start Build above to stream live output.', 'まだビルドログはありません。上のボタンで開始すると出力が表示されます。'))}</div>`;
+
+        return `
+            <div class="space-y-4">
+                <!-- 1. 連線設定與電腦端健康狀態 -->
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-sm font-black text-slate-900 dark:text-white">🖥️ ${escapeHtml(trRem('本機 Windows 遠端橋接（Tailscale HTTPS）', 'Local PC Bridge (Tailscale HTTPS)', 'ローカルPCブリッジ（Tailscale HTTPS）'))}</span>
+                            ${statusPill}
+                        </div>
+                        <button type="button" id="adminRemoteRefreshBtn" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-brand-400 cursor-pointer">
+                            🔄 ${escapeHtml(trRem('刷新狀態', 'Refresh', '更新'))}
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">${escapeHtml(trRem('Tailscale HTTPS 橋接網址', 'Tailscale HTTPS Bridge URL', 'Tailscale HTTPS URL'))}</label>
+                            <input id="adminRemoteUrlInput" type="url" value="${escapeHtml(cfg.url)}" placeholder="https://your-pc.tailee5605.ts.net"
+                                class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">${escapeHtml(trRem('32 碼本機配對密鑰（雙重驗證）', '32-Char Local Pairing Token', '32文字ペアリングキー'))}</label>
+                            <div class="flex gap-1.5">
+                                <input id="adminRemoteTokenInput" type="password" value="${escapeHtml(cfg.token)}" placeholder="貼上啟動遠端中控橋接.bat 顯示的密鑰"
+                                    class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
+                                <button type="button" id="adminRemoteSaveConnBtn" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shrink-0 cursor-pointer">
+                                    ${escapeHtml(trRem('連線', 'Connect', '接続'))}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${remoteStatusError ? `
+                        <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
+                            ⚠️ ${escapeHtml(remoteStatusError)} — ${escapeHtml(trRem('請確認電腦已執行「啟動遠端中控橋接.bat」或已啟用開機自動啟動。', 'Ensure start-remote-bridge is running on your PC.', 'PCでリモートブリッジが起動しているか確認してください。'))}
+                        </div>
+                    ` : ''}
+
+                    ${isOnline ? `
+                        <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                            <span class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold">🌿 Git: ${escapeHtml(remoteStatus.git?.branch || 'main')} (${Number(remoteStatus.git?.dirtyCount) || 0} ${escapeHtml(trRem('未提交', 'dirty', '未コミット'))})</span>
+                            <span class="px-2 py-1 rounded-lg ${agyOk ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800'} text-[10px] font-bold">
+                                🤖 Antigravity: ${escapeHtml(agyOk ? trRem('已接通', 'Connected', '接続済み') : trRem('待重整連線', 'Not Linked', '未連携'))}
+                            </span>
+                            ${formatRemoteInstallerRow('🍎 IPA', remoteStatus.installers?.iosIpa)}
+                            ${formatRemoteInstallerRow('🤖 APK', remoteStatus.installers?.androidApk)}
+                            ${formatRemoteInstallerRow('🪟 EXE', remoteStatus.installers?.windowsExe)}
+                        </div>
+                    ` : ''}
+                </div>
+
+                <!-- 2. 遠端觸發三端建置與 Google 雲端硬碟雙軌發佈 -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3 shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-900 dark:text-white">🚀 ${escapeHtml(trRem('遠端一鍵建置並上傳 Google 雲端硬碟', 'Remote Build & Google Drive Release', 'リモート一括ビルド＆Googleドライブ配布'))}</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('不改設定直接點確認＝預設全三端一次到位；可自由切換測試服／正式服與複選輸出平台', 'Click Confirm directly for full all-in-one build, or customize branch & platforms below', '設定を変えずに実行で全3プラットフォーム一括ビルド＆配布'))}</p>
+                        </div>
+                        <span id="adminRemoteBuildStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${buildRunning ? 'bg-sky-100 text-sky-700 animate-pulse' : (remoteBuildJob?.status === 'success' ? 'bg-emerald-100 text-emerald-700' : (remoteBuildJob?.status === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'))}">
+                            ${escapeHtml(buildRunning
+                                ? trRem('⏳ 建置與上傳執行中...', '⏳ Building & Uploading...', '⏳ ビルド＆アップロード中...')
+                                : remoteBuildJob?.status === 'success'
+                                    ? trRem('✅ 建置與上傳完成', '✅ Completed', '✅ 完了')
+                                    : remoteBuildJob?.status === 'failed'
+                                        ? trRem('❌ 執行失敗', '❌ Failed', '❌ 失敗')
+                                        : trRem('待命中', 'Idle', '待機中'))}
+                        </span>
+                    </div>
+
+                    <!-- 目標環境雙軌選擇 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button type="button" data-remote-env="prod" class="p-3 rounded-xl border-2 text-left transition cursor-pointer ${isProd
+                            ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/35'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:border-slate-300'}">
+                            <div class="text-xs font-black text-emerald-700 dark:text-emerald-300">🚀 ${escapeHtml(trRem('正式服（連帶更新測試服）', 'Production (+ Sync Staging)', '本番環境（テスト環境も同時更新）'))}</div>
+                            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('推 main + staging 分支 → 覆蓋 lzhcard/蘋果・安卓・Windows電腦 並同步更新「你看不到我」', 'Push main + staging → Overwrite public folders & private staging folder', 'main+stagingへpushし公開フォルダ＆非公開フォルダを同時更新'))}</div>
+                        </button>
+                        <button type="button" data-remote-env="staging" class="p-3 rounded-xl border-2 text-left transition cursor-pointer ${!isProd
+                            ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35'
+                            : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:border-slate-300'}">
+                            <div class="text-xs font-black text-amber-700 dark:text-amber-300">🧪 ${escapeHtml(trRem('僅測試服（私人資料夾）', 'Staging Only (Private Folder)', 'テスト環境のみ（非公開フォルダ）'))}</div>
+                            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('只推 staging 分支 → 僅傳入「lzhcard/你看不到我」內的蘋果／安卓／Windows（不動正式區）', 'Push staging only → Upload only to private folder (production untouched)', 'stagingのみpushし非公開テストフォルダのみ更新'))}</div>
+                        </button>
+                    </div>
+
+                    <!-- 三端輸出可複選 -->
+                    <div class="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                        <span class="text-slate-500 dark:text-slate-400 text-[11px]">${escapeHtml(trRem('輸出平台（可複選）：', 'Platforms:', '出力対象：'))}</span>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="adminRemotePlatIos" ${remoteBuildDraft.ios ? 'checked' : ''} class="w-4 h-4 accent-brand-600">
+                            <span>🍎 iOS (.ipa → D:\)</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="adminRemotePlatAndroid" ${remoteBuildDraft.android ? 'checked' : ''} class="w-4 h-4 accent-brand-600">
+                            <span>🤖 Android (.apk)</span>
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" id="adminRemotePlatWindows" ${remoteBuildDraft.windows ? 'checked' : ''} class="w-4 h-4 accent-brand-600">
+                            <span>🪟 Windows (.exe)</span>
+                        </label>
+                    </div>
+
+                    <!-- Git Commit 與選用 Hosting -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                        <div class="sm:col-span-2">
+                            <input id="adminRemoteCommitMsg" type="text" value="${escapeHtml(remoteBuildDraft.commitMessage)}"
+                                placeholder="${escapeHtml(trRem('Commit 說明（留空自動填入今日日期時間，例：2026-12-03 23:45）', 'Commit message (leave blank to auto-fill current date & time)', 'コミットメッセージ（空欄時は現在日時を自動入力）'))}"
+                                class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" id="adminRemoteAutoPush" ${remoteBuildDraft.autoPush ? 'checked' : ''} class="w-4 h-4 accent-brand-600">
+                                <span>${escapeHtml(trRem('自動 git push', 'Auto git push', '自動 git push'))}</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                                <input type="checkbox" id="adminRemoteDeployHosting" ${remoteBuildDraft.deployHosting ? 'checked' : ''} class="w-4 h-4 accent-emerald-600">
+                                <span>${escapeHtml(trRem('同步網頁版', 'Deploy Web', 'Web版も更新'))}</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="adminRemoteStartBuildBtn" ${(!isOnline || buildRunning) ? 'disabled' : ''}
+                            class="flex-1 min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-700 hover:to-indigo-700 disabled:opacity-50 text-white text-xs font-black shadow-sm transition cursor-pointer">
+                            🚀 ${escapeHtml(isProd
+                                ? trRem('確認開始建置並上傳（正式服＋測試服全更新）', 'Confirm Build & Upload (Prod + Staging)', 'ビルド＆アップロード開始（本番＋テスト全更新）')
+                                : trRem('確認開始建置並上傳（僅測試服 → 你看不到我）', 'Confirm Build & Upload (Staging Private Only)', 'ビルド＆アップロード開始（テスト非公開のみ）'))}
+                        </button>
+                        ${buildRunning ? `
+                            <button type="button" id="adminRemoteCancelBuildBtn" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">
+                                🛑 ${escapeHtml(trRem('中止任務', 'Cancel', '中止'))}
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <div id="adminRemoteBuildLogBox" class="p-3 rounded-xl bg-slate-950 text-slate-100 font-mono text-[11px] max-h-56 overflow-y-auto border border-slate-800 space-y-0.5">
+                        ${buildLogsHtml}
+                    </div>
+                </div>
+
+                <!-- 3. Antigravity 遠端對話與任務下達 -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3 shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-900 dark:text-white">🤖 ${escapeHtml(trRem('遠端連線 Antigravity AI 對話與派工', 'Remote Antigravity AI Conversations', 'Antigravity AI リモート会話・指示'))}</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('檢視電腦端 Antigravity 最新對話進度與回覆，或直接下達新開發／除錯指令', 'Inspect live Antigravity conversations on your PC or launch a new task remotely', 'PC上のAntigravity会話履歴・進行状況の確認や新規タスク指示が可能'))}</p>
+                        </div>
+                        <button type="button" id="adminRemoteReloadConvsBtn" ${!isOnline ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                            🔄 ${escapeHtml(trRem('重整對話', 'Reload', '再読込'))}
+                        </button>
+                    </div>
+
+                    <!-- 發送新任務給 Antigravity -->
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input id="adminRemoteNewConvTitle" type="text" placeholder="${escapeHtml(trRem('任務標題（選填）', 'Task title (optional)', 'タスクタイトル（任意）'))}"
+                                class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                            <select id="adminRemoteModelSelect" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
+                                <option value="pro" ${remoteModelChoice === 'pro' ? 'selected' : ''}>🧠 Pro (${escapeHtml(trRem('完整思考・推薦', 'Deep Reasoning', '高精度'))})</option>
+                                <option value="flash" ${remoteModelChoice === 'flash' ? 'selected' : ''}>⚡ Flash (${escapeHtml(trRem('快速回應', 'Fast', '高速'))})</option>
+                                <option value="flash_lite" ${remoteModelChoice === 'flash_lite' ? 'selected' : ''}>🪶 Flash Lite (${escapeHtml(trRem('輕量查詢', 'Lite', '軽量'))})</option>
+                            </select>
+                        </div>
+                        <textarea id="adminRemotePromptInput" rows="3" placeholder="${escapeHtml(trRem('直接輸入想交辦給 Antigravity 的需求、修 Bug 指令或提問...', 'Type your prompt or task for Antigravity...', 'Antigravity への指示や質問を入力...'))}"
+                            class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
+                        <div class="flex justify-end">
+                            <button type="button" id="adminRemoteSendPromptBtn" ${(!isOnline || !agyOk || remoteSendingPrompt) ? 'disabled' : ''}
+                                class="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
+                                ✨ ${escapeHtml(remoteSendingPrompt ? trRem('發送中...', 'Sending...', '送信中...') : trRem('送出給 Antigravity 執行', 'Send to Antigravity', 'Antigravity へ送信'))}
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 對話列表與即時內容 -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                            ${convRowsHtml}
+                        </div>
+                        <div class="md:col-span-2 p-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 max-h-72 overflow-y-auto space-y-2.5" id="adminRemoteConvMessagesBox">
+                            ${convDetailHtml}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function bindAdminRemoteEvents() {
+        const saveConnBtn = document.getElementById('adminRemoteSaveConnBtn');
+        if (saveConnBtn) {
+            saveConnBtn.onclick = async () => {
+                const urlVal = document.getElementById('adminRemoteUrlInput')?.value || '';
+                const tokVal = document.getElementById('adminRemoteTokenInput')?.value || '';
+                saveRemoteConfig(urlVal, tokVal);
+                await refreshRemoteHubAll();
+                renderAdminBody();
+                if (remoteStatus && remoteStatus.ok && typeof global.showToast === 'function') {
+                    global.showToast(trRem('🟢 已成功連線至本機遠端橋接伺服器！', '🟢 Connected to local PC bridge!', '🟢 ローカルPCブリッジに接続しました！'), 'success');
+                }
+            };
+        }
+
+        const refreshBtn = document.getElementById('adminRemoteRefreshBtn');
+        if (refreshBtn) {
+            refreshBtn.onclick = async () => {
+                await refreshRemoteHubAll();
+                renderAdminBody();
+            };
+        }
+
+        document.querySelectorAll('[data-remote-env]').forEach((btn) => {
+            btn.onclick = () => {
+                remoteBuildDraft.targetEnv = btn.getAttribute('data-remote-env') === 'staging' ? 'staging' : 'prod';
+                renderAdminBody();
+            };
+        });
+
+        const bindChk = (id, key) => {
+            const el = document.getElementById(id);
+            if (el) el.onchange = () => { remoteBuildDraft[key] = Boolean(el.checked); };
+        };
+        bindChk('adminRemotePlatIos', 'ios');
+        bindChk('adminRemotePlatAndroid', 'android');
+        bindChk('adminRemotePlatWindows', 'windows');
+        bindChk('adminRemoteAutoPush', 'autoPush');
+        bindChk('adminRemoteDeployHosting', 'deployHosting');
+
+        const commitInp = document.getElementById('adminRemoteCommitMsg');
+        if (commitInp) {
+            commitInp.oninput = () => { remoteBuildDraft.commitMessage = commitInp.value; };
+        }
+
+        const startBuildBtn = document.getElementById('adminRemoteStartBuildBtn');
+        if (startBuildBtn) {
+            startBuildBtn.onclick = async () => {
+                if (!remoteBuildDraft.ios && !remoteBuildDraft.android && !remoteBuildDraft.windows) {
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(trRem('請至少勾選一個輸出平台！', 'Please select at least one platform!', '出力対象を1つ以上選択してください！'), 'warning');
+                    }
+                    return;
+                }
+                startBuildBtn.disabled = true;
+                try {
+                    const data = await remoteBridgeFetch('/api/build/start', {
+                        method: 'POST',
+                        body: {
+                            targetEnv: remoteBuildDraft.targetEnv,
+                            platforms: {
+                                ios: remoteBuildDraft.ios,
+                                android: remoteBuildDraft.android,
+                                windows: remoteBuildDraft.windows
+                            },
+                            autoPush: remoteBuildDraft.autoPush,
+                            deployHosting: remoteBuildDraft.deployHosting,
+                            commitMessage: remoteBuildDraft.commitMessage
+                        }
+                    });
+                    remoteBuildJob = data.job || { status: 'running' };
+                    remoteBuildLogs = Array.isArray(remoteBuildJob.logs) ? remoteBuildJob.logs.slice() : [];
+                    remoteBuildLogOffset = Number(remoteBuildJob.totalLines) || remoteBuildLogs.length;
+                    startRemoteBuildPolling();
+                    renderAdminBody();
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(trRem('🚀 已遠端啟動三端建置與雲端硬碟上架任務！', '🚀 Remote build & Drive upload started!', '🚀 リモートビルド＆アップロードを開始しました！'), 'success');
+                    }
+                } catch (err) {
+                    if (typeof global.showToast === 'function') global.showToast(err.message || '啟動失敗', 'error');
+                    renderAdminBody();
+                }
+            };
+        }
+
+        const cancelBuildBtn = document.getElementById('adminRemoteCancelBuildBtn');
+        if (cancelBuildBtn) {
+            cancelBuildBtn.onclick = async () => {
+                try {
+                    await remoteBridgeFetch('/api/build/cancel', { method: 'POST' });
+                    await fetchRemoteBuildStatus(false);
+                    renderAdminBody();
+                } catch (err) {
+                    if (typeof global.showToast === 'function') global.showToast(err.message || '中止失敗', 'error');
+                }
+            };
+        }
+
+        const reloadConvsBtn = document.getElementById('adminRemoteReloadConvsBtn');
+        if (reloadConvsBtn) {
+            reloadConvsBtn.onclick = async () => {
+                await fetchRemoteConversations();
+                if (selectedRemoteConvId) await fetchRemoteConversationDetail(selectedRemoteConvId, false);
+                else renderAdminBody();
+            };
+        }
+
+        const modelSel = document.getElementById('adminRemoteModelSelect');
+        if (modelSel) {
+            modelSel.onchange = () => { remoteModelChoice = modelSel.value || 'pro'; };
+        }
+
+        document.querySelectorAll('[data-remote-conv-id]').forEach((btn) => {
+            btn.onclick = () => {
+                const cid = btn.getAttribute('data-remote-conv-id');
+                if (cid) fetchRemoteConversationDetail(cid, false);
+            };
+        });
+
+        const sendPromptBtn = document.getElementById('adminRemoteSendPromptBtn');
+        if (sendPromptBtn) {
+            sendPromptBtn.onclick = async () => {
+                const promptEl = document.getElementById('adminRemotePromptInput');
+                const titleEl = document.getElementById('adminRemoteNewConvTitle');
+                const prompt = String(promptEl?.value || '').trim();
+                const title = String(titleEl?.value || '').trim();
+                if (!prompt) {
+                    if (typeof global.showToast === 'function') global.showToast(trRem('請先輸入指令內容', 'Please enter a prompt', '指示内容を入力してください'), 'warning');
+                    return;
+                }
+                remoteSendingPrompt = true;
+                renderAdminBody();
+                try {
+                    const data = await remoteBridgeFetch('/api/conversations', {
+                        method: 'POST',
+                        body: { prompt, title, model: remoteModelChoice }
+                    });
+                    if (data.conversation && data.conversation.id) {
+                        selectedRemoteConvId = data.conversation.id;
+                        await fetchRemoteConversations();
+                        await fetchRemoteConversationDetail(selectedRemoteConvId, false);
+                        startRemoteConvPolling(selectedRemoteConvId);
+                    }
+                    if (typeof global.showToast === 'function') {
+                        global.showToast(trRem('✨ 已送出指令給本機 Antigravity 開始執行！', '✨ Prompt sent to Antigravity!', '✨ Antigravity へ指示を送信しました！'), 'success');
+                    }
+                } catch (err) {
+                    if (typeof global.showToast === 'function') global.showToast(err.message || '送出失敗', 'error');
+                } finally {
+                    remoteSendingPrompt = false;
+                    renderAdminBody();
+                }
+            };
+        }
+
+        const logBox = document.getElementById('adminRemoteBuildLogBox');
+        if (logBox) logBox.scrollTop = logBox.scrollHeight;
+        const msgBox = document.getElementById('adminRemoteConvMessagesBox');
+        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
     }
 
     async function fetchAdminReferrals() {
@@ -1173,12 +1829,51 @@
 
     async function fetchAdminAnnouncements() {
         isLoadingAnnouncements = true;
+        const rtdbItems = [];
+        const apiItems = [];
+        // 1. 讀取 Firebase RTDB announcements（與聊天室公告即時來源一致）
+        try {
+            if (typeof firebase !== 'undefined' && typeof firebase.database === 'function') {
+                const snap = await firebase.database().ref('announcements').once('value');
+                const val = snap.val() || {};
+                Object.keys(val).forEach((key) => {
+                    if (val[key] && typeof val[key] === 'object') {
+                        rtdbItems.push({ id: key, rtdbKey: key, source: 'rtdb', ...val[key] });
+                    }
+                });
+            }
+        } catch (_) {}
+
+        // 2. 讀取自架後端 PostgreSQL 公告與排程清單
         try {
             if (global.LzhApi && global.LzhApi.adminAnnouncements) {
                 const res = await global.LzhApi.adminAnnouncements.list();
-                if (res && res.ok) adminAnnouncementsList = res.announcements || [];
+                if (res && res.ok && Array.isArray(res.announcements)) {
+                    res.announcements.forEach((a) => {
+                        apiItems.push({ ...a, pgId: String(a.id || ''), source: 'api' });
+                    });
+                }
             }
-        } catch (e) {}
+        } catch (_) {}
+
+        // 3. 統一雙源合併去重（確保管理員面板與聊天室面板顯示完全一致）
+        if (global.LZHUnifiedAnnouncements && typeof global.LZHUnifiedAnnouncements.merge === 'function') {
+            adminAnnouncementsList = global.LZHUnifiedAnnouncements.merge(rtdbItems, apiItems, {
+                includeScheduled: true,
+                includeCancelled: true,
+                includeExpired: true
+            });
+        } else {
+            const seen = new Set();
+            adminAnnouncementsList = [...rtdbItems, ...apiItems]
+                .filter((a) => {
+                    const fp = `${String(a.title || '').trim().toLowerCase()}||${String(a.content || '').trim().toLowerCase()}`;
+                    if (seen.has(fp)) return false;
+                    seen.add(fp);
+                    return true;
+                })
+                .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        }
         isLoadingAnnouncements = false;
     }
 
@@ -1188,7 +1883,9 @@
                 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">⏰ 排程中 (${a.scheduledAt ? new Date(a.scheduledAt).toLocaleString() : ''})</span>`
                 : a.status === 'cancelled'
                     ? `<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">已取消</span>`
-                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">✅ 已發布</span>`;
+                    : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">✅ 已發布（全服同步）</span>`;
+            const safeRtdb = escapeHtml(a.rtdbKey || '');
+            const safePg = escapeHtml(a.pgId || '');
             return `
                 <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-start justify-between gap-2">
                     <div class="min-w-0 space-y-1">
@@ -1196,17 +1893,18 @@
                             ${stBadge}
                             ${a.priority === 'high' ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">重要</span>' : ''}
                             <span class="text-xs font-extrabold text-slate-900 dark:text-white">${escapeHtml(a.title || '無標題')}</span>
+                            ${a.time ? `<span class="text-[10px] text-slate-400 font-mono">${escapeHtml(a.time)}</span>` : ''}
                         </div>
                         <div class="text-[11px] text-slate-600 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(a.content || '')}</div>
                     </div>
-                    ${a.status !== 'cancelled' ? `<button type="button" data-cancel-ann="${escapeHtml(a.id)}" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-[11px] font-bold shrink-0">取消／下架</button>` : ''}
+                    ${a.status !== 'cancelled' ? `<button type="button" data-cancel-ann="${escapeHtml(a.id)}" data-rtdb-key="${safeRtdb}" data-pg-id="${safePg}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold shrink-0 cursor-pointer">取消／下架</button>` : ''}
                 </div>`;
         }).join('');
 
         return `
             <div class="space-y-4">
                 <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
-                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">📢 發布或預約排程全服公告</div>
+                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">📢 發布或預約排程全服公告（與聊天室公告即時同步）</div>
                     <input id="adminAnnTitle" type="text" placeholder="公告標題" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     <textarea id="adminAnnContent" rows="3" placeholder="公告內容..." class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -1218,12 +1916,12 @@
                         <input id="adminAnnExpires" type="datetime-local" title="選填：公告自動過期下架時間" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
                     </div>
                     <div class="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>時間欄留空＝立即發布；設定未來時間＝系統每 30 秒自動掃描並全服推播</span>
+                        <span>時間欄留空＝立即發布至全服聊天室公告；設定未來時間＝預約排程推播</span>
                         <button type="button" id="adminAnnSubmitBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer">發布／排程公告</button>
                     </div>
                 </div>
                 <div class="space-y-2">
-                    <div class="text-xs font-bold text-slate-600 dark:text-slate-300">公告與排程清單（${adminAnnouncementsList.length} 則）</div>
+                    <div class="text-xs font-bold text-slate-600 dark:text-slate-300">全服公告與排程清單（共 ${adminAnnouncementsList.length} 則 · 與聊天室面板完全同步）</div>
                     ${isLoadingAnnouncements ? '<div class="py-6 text-center text-xs text-slate-400">載入中...</div>' : (rows || '<div class="py-6 text-center text-xs text-slate-400">尚無公告紀錄</div>')}
                 </div>
             </div>`;
@@ -1234,26 +1932,78 @@
         if (submitBtn) {
             submitBtn.onclick = async () => {
                 const title = document.getElementById('adminAnnTitle')?.value?.trim() || '';
-                const content = document.getElementById('adminAnnContent')?.value?.trim() || '';
+                const content = document.getElementById('adminAnnContent')?.value?.replace(/\r\n/g, '\n').trim() || '';
                 const priority = document.getElementById('adminAnnPriority')?.value || 'normal';
                 const schedVal = document.getElementById('adminAnnSchedule')?.value || '';
                 const expVal = document.getElementById('adminAnnExpires')?.value || '';
                 if (!title && !content) return;
                 submitBtn.disabled = true;
                 try {
-                    const res = await global.LzhApi.adminAnnouncements.create({
-                        title,
-                        content,
-                        priority,
-                        scheduledAt: schedVal ? new Date(schedVal).toISOString() : null,
-                        expiresAt: expVal ? new Date(expVal).toISOString() : null
-                    });
-                    if (res && res.ok) {
+                    const scheduledIso = schedVal ? new Date(schedVal).toISOString() : null;
+                    const expiresIso = expVal ? new Date(expVal).toISOString() : null;
+                    const isFutureSchedule = Boolean(scheduledIso && Date.parse(scheduledIso) > Date.now() + 15000);
+                    let apiOk = false;
+                    let pgId = '';
+                    let rtdbOk = false;
+                    let lastErr = null;
+
+                    // 1. 嘗試同步建立至自架後端 PostgreSQL
+                    if (global.LzhApi && global.LzhApi.adminAnnouncements) {
+                        try {
+                            const res = await global.LzhApi.adminAnnouncements.create({
+                                title,
+                                content,
+                                priority,
+                                scheduledAt: scheduledIso,
+                                expiresAt: expiresIso
+                            });
+                            if (res && res.ok) {
+                                apiOk = true;
+                                pgId = String(res.announcement?.id || '');
+                            }
+                        } catch (e) {
+                            lastErr = e;
+                        }
+                    }
+
+                    // 2. 立即發布的公告務必同步寫入 Firebase RTDB，確保聊天室公告面板與全服即時同步
+                    if (!isFutureSchedule && typeof firebase !== 'undefined' && typeof firebase.database === 'function') {
+                        try {
+                            const now = new Date();
+                            const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                            const authorName = global.userData?.nickname || firebase.auth?.()?.currentUser?.displayName || '官方管理員';
+                            await firebase.database().ref('announcements').push().set({
+                                title: title || '最新系統公告',
+                                content,
+                                priority,
+                                status: 'published',
+                                author: authorName,
+                                time: dateStr,
+                                createdAt: Date.now(),
+                                ...(expiresIso ? { expiresAt: Date.parse(expiresIso) } : {}),
+                                ...(pgId ? { pgId } : {})
+                            });
+                            rtdbOk = true;
+                        } catch (e) {
+                            lastErr = lastErr || e;
+                        }
+                    }
+
+                    if (rtdbOk || apiOk) {
+                        const titleEl = document.getElementById('adminAnnTitle');
+                        const contentEl = document.getElementById('adminAnnContent');
+                        if (titleEl) titleEl.value = '';
+                        if (contentEl) contentEl.value = '';
                         if (typeof global.showToast === 'function') {
-                            global.showToast(res.announcement?.status === 'scheduled' ? '已建立排程公告！時間到將自動全服推播' : '公告已立即發布！', 'success');
+                            global.showToast(isFutureSchedule ? '已建立排程公告！時間到將自動全服推播' : '🎉 公告已立即發布並同步至聊天室面板！', 'success');
+                        }
+                        if (typeof global.refreshUnifiedAnnouncements === 'function') {
+                            await global.refreshUnifiedAnnouncements(true);
                         }
                         await fetchAdminAnnouncements();
                         renderAdminBody();
+                    } else {
+                        throw (lastErr || new Error('無法連線至公告資料庫'));
                     }
                 } catch (e) {
                     if (typeof global.showToast === 'function') global.showToast('公告發布失敗：' + (e.message || e), 'error');
@@ -1264,13 +2014,44 @@
         }
         document.querySelectorAll('[data-cancel-ann]').forEach((btn) => {
             btn.onclick = async () => {
-                const id = btn.getAttribute('data-cancel-ann');
-                if (!id) return;
+                const id = btn.getAttribute('data-cancel-ann') || '';
+                const rtdbKey = btn.getAttribute('data-rtdb-key') || '';
+                const pgId = btn.getAttribute('data-pg-id') || '';
+                if (!id && !rtdbKey && !pgId) return;
+                btn.disabled = true;
+                let removedAny = false;
                 try {
-                    await global.LzhApi.adminAnnouncements.cancel(id);
+                    if (rtdbKey && typeof firebase !== 'undefined' && typeof firebase.database === 'function') {
+                        try {
+                            await firebase.database().ref(`announcements/${rtdbKey}`).remove();
+                            removedAny = true;
+                        } catch (_) {}
+                    }
+                    if (pgId && global.LzhApi && global.LzhApi.adminAnnouncements) {
+                        try {
+                            await global.LzhApi.adminAnnouncements.cancel(pgId);
+                            removedAny = true;
+                        } catch (_) {}
+                    }
+                    if (!rtdbKey && !pgId && id && global.LzhApi && global.LzhApi.adminAnnouncements) {
+                        try {
+                            await global.LzhApi.adminAnnouncements.cancel(id);
+                            removedAny = true;
+                        } catch (_) {}
+                    }
+                    if (typeof global.refreshUnifiedAnnouncements === 'function') {
+                        await global.refreshUnifiedAnnouncements(true);
+                    }
                     await fetchAdminAnnouncements();
                     renderAdminBody();
-                } catch (_) {}
+                    if (removedAny && typeof global.showToast === 'function') {
+                        global.showToast('已下架該則公告並同步更新聊天室面板', 'info');
+                    }
+                } catch (e) {
+                    if (typeof global.showToast === 'function') global.showToast('下架公告失敗：' + (e.message || e), 'error');
+                } finally {
+                    btn.disabled = false;
+                }
             };
         });
     }
