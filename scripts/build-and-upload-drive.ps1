@@ -9,6 +9,7 @@
     [switch]$SkipWindows,
     [switch]$SkipUpload,
     [switch]$DeployHosting,
+    [switch]$ReuseLocalBuilds,
     [long]$AttachRunId = 0,
     [string]$DriveRemote = 'gdrive',
     [string]$DriveRoot = 'lzhcard',
@@ -121,6 +122,76 @@ function Ensure-RcloneCli {
         throw '找不到 rclone.exe！請手動執行 winget install Rclone.Rclone 後重試。'
     }
     return $exe
+}
+
+function Find-LatestLocalApk {
+    $apk = Get-ChildItem (Join-Path $AndroidDir 'app\build\outputs\apk') -Recurse -Filter '*.apk' -ErrorAction SilentlyContinue |
+           Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $apk -or $apk.Length -lt 102400) { return $null }
+    return $apk.FullName
+}
+
+function Find-LatestLocalExe {
+    $distDir = if (Test-Path (Join-Path $DesktopDir 'dist-widget')) { Join-Path $DesktopDir 'dist-widget' } else { Join-Path $DesktopDir 'dist' }
+    $exe = Get-ChildItem $distDir -Filter '*Setup*.exe' -ErrorAction SilentlyContinue |
+           Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $exe) {
+        $exe = Get-ChildItem $distDir -Filter '*.exe' -ErrorAction SilentlyContinue |
+               Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    }
+    if (-not $exe -or $exe.Length -lt 1048576) { return $null }
+    return $exe.FullName
+}
+
+function Start-IosWorkflowRun([string]$GhExe, [string]$RepoSlug, [string]$WfFile, [string]$Branch) {
+    $triggerUtc = (Get-Date).ToUniversalTime().AddSeconds(-15)
+    $dispatchLines = & $GhExe workflow run $WfFile --repo $RepoSlug --ref $Branch 2>&1
+    $dispatchExit = $LASTEXITCODE
+    $dispatchText = ($dispatchLines | ForEach-Object { [string]$_ }) -join "`n"
+    if (-not [string]::IsNullOrWhiteSpace($dispatchText)) {
+        Write-Host $dispatchText -ForegroundColor Gray
+    }
+    if ($dispatchExit -ne 0) { throw "觸發 GitHub Workflow ($WfFile @ $Branch) 失敗！" }
+
+    if ($dispatchText -match '/actions/runs/(\d+)') {
+        $runId = [long]$Matches[1]
+        Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$runId" -ForegroundColor Green
+        Write-Host "     即時進度網址：https://github.com/$RepoSlug/actions/runs/$runId" -ForegroundColor Gray
+        return $runId
+    }
+
+    Write-Host '[*] 等待 GitHub 建立建置任務 ID...' -ForegroundColor Cyan
+    for ($try = 1; $try -le 12; $try++) {
+        Start-Sleep -Seconds 3
+        $runsRes = Invoke-NativeSilent $GhExe @('run', 'list', '--repo', $RepoSlug, '--workflow', $WfFile, '--branch', $Branch, '--limit', '5', '--json', 'databaseId,createdAt,status,url')
+        if ($runsRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($runsRes.Output)) {
+            $runs = @($runsRes.Output | ConvertFrom-Json)
+            foreach ($r in $runs) {
+                if (-not $r -or -not $r.createdAt) { continue }
+                $cUtc = ConvertTo-UtcDateTime $r.createdAt
+                if ($cUtc -and $cUtc -ge $triggerUtc) {
+                    $runId = [long]$r.databaseId
+                    Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$runId" -ForegroundColor Green
+                    Write-Host "     即時進度網址：$($r.url)" -ForegroundColor Gray
+                    return $runId
+                }
+            }
+        }
+    }
+    throw '已觸發 Workflow 但 36 秒內未取得 Run ID，請至 GitHub Actions 頁面確認。'
+}
+
+function Test-RunWasRunnerCapacityTimeout([string]$GhExe, [string]$RepoSlug, [long]$RunId) {
+    $viewRes = Invoke-NativeSilent $GhExe @('run', 'view', "$RunId", '--repo', $RepoSlug, '--json', 'jobs')
+    if ($viewRes.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($viewRes.Output)) { return $false }
+    try {
+        $data = $viewRes.Output | ConvertFrom-Json
+        $jobs = @($data.jobs)
+        if ($jobs.Count -gt 0 -and @($jobs[0].steps).Count -eq 0) {
+            return $true
+        }
+    } catch {}
+    return $false
 }
 
 function Get-AppVersion {
@@ -446,44 +517,7 @@ if (-not $SkipIos) {
         Write-Host "     即時進度網址：https://github.com/$repoSlug/actions/runs/$iosRunId" -ForegroundColor Gray
     } else {
         Write-Section "步驟 3/6：觸發 GitHub Actions 雲端建置 iOS IPA ($WorkflowFile @ $workflowBranch)"
-        $triggerUtc = (Get-Date).ToUniversalTime().AddSeconds(-15)
-        $dispatchLines = & $ghExe workflow run $WorkflowFile --repo $repoSlug --ref $workflowBranch 2>&1
-        $dispatchExit = $LASTEXITCODE
-        $dispatchText = ($dispatchLines | ForEach-Object { [string]$_ }) -join "`n"
-        if (-not [string]::IsNullOrWhiteSpace($dispatchText)) {
-            Write-Host $dispatchText -ForegroundColor Gray
-        }
-        if ($dispatchExit -ne 0) { throw "觸發 GitHub Workflow ($WorkflowFile @ $workflowBranch) 失敗！" }
-
-        # 優先直接從 gh workflow run 輸出解析精準 Run ID（零延遲、不受系統語系日期格式影響）
-        if ($dispatchText -match '/actions/runs/(\d+)') {
-            $iosRunId = [long]$Matches[1]
-            Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$iosRunId" -ForegroundColor Green
-            Write-Host "     即時進度網址：https://github.com/$repoSlug/actions/runs/$iosRunId" -ForegroundColor Gray
-        } else {
-            Write-Host '[*] 等待 GitHub 建立建置任務 ID...' -ForegroundColor Cyan
-            for ($try = 1; $try -le 12; $try++) {
-                Start-Sleep -Seconds 3
-                $runsRes = Invoke-NativeSilent $ghExe @('run', 'list', '--repo', $repoSlug, '--workflow', $WorkflowFile, '--branch', $workflowBranch, '--limit', '5', '--json', 'databaseId,createdAt,status,url')
-                if ($runsRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($runsRes.Output)) {
-                    $runs = @($runsRes.Output | ConvertFrom-Json)
-                    foreach ($r in $runs) {
-                        if (-not $r -or -not $r.createdAt) { continue }
-                        $cUtc = ConvertTo-UtcDateTime $r.createdAt
-                        if ($cUtc -and $cUtc -ge $triggerUtc) {
-                            $iosRunId = [long]$r.databaseId
-                            Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$iosRunId" -ForegroundColor Green
-                            Write-Host "     即時進度網址：$($r.url)" -ForegroundColor Gray
-                            break
-                        }
-                    }
-                }
-                if ($iosRunId -gt 0) { break }
-            }
-            if ($iosRunId -le 0) {
-                throw '已觸發 Workflow 但 36 秒內未取得 Run ID，請至 GitHub Actions 頁面確認。'
-            }
-        }
+        $iosRunId = Start-IosWorkflowRun -GhExe $ghExe -RepoSlug $repoSlug -WfFile $WorkflowFile -Branch $workflowBranch
     }
 }
 
@@ -493,10 +527,22 @@ $exePath = $null
 Write-Section '步驟 4/6：本機同步建置已勾選之 Android / Windows 安裝包'
 
 if (-not $SkipAndroid) {
-    $apkPath = Build-AndroidApkLocal
+    if ($ReuseLocalBuilds) {
+        $apkPath = Find-LatestLocalApk
+        if ($apkPath) {
+            Write-Host "[OK] 沿用甫建置完成的 Android APK：$apkPath ($([math]::Round((Get-Item $apkPath).Length / 1MB, 2)) MB)" -ForegroundColor Green
+        }
+    }
+    if (-not $apkPath) { $apkPath = Build-AndroidApkLocal }
 }
 if (-not $SkipWindows) {
-    $exePath = Build-WindowsExeLocal
+    if ($ReuseLocalBuilds) {
+        $exePath = Find-LatestLocalExe
+        if ($exePath) {
+            Write-Host "[OK] 沿用甫建置完成的 Windows EXE：$exePath ($([math]::Round((Get-Item $exePath).Length / 1MB, 2)) MB)" -ForegroundColor Green
+        }
+    }
+    if (-not $exePath) { $exePath = Build-WindowsExeLocal }
 }
 
 if ($DeployHosting) {
@@ -507,13 +553,29 @@ if ($DeployHosting) {
     }
 }
 
-# 5. 等待 GitHub iOS 建置完成 -> 下載 ZIP 到 D 槽 -> 自動解壓
+# 5. 等待 GitHub iOS 建置完成（若遇 GitHub macOS 機房暫時排隊滿載則自動重試最多 2 次）-> 下載 ZIP 到 D 槽 -> 自動解壓
 $ipaPath = $null
 if (-not $SkipIos -and $iosRunId -gt 0) {
     Write-Section "步驟 5/6：接軌等待 GitHub iOS Run #$iosRunId 完成並下載解壓至 D 槽"
-    & $ghExe run watch $iosRunId --repo $repoSlug --exit-status --interval 10
-    if ($LASTEXITCODE -ne 0) {
-        throw "GitHub iOS 建置 Run #$iosRunId 失敗！請點開 GitHub Actions 查看錯誤日誌。"
+    $maxIosAttempts = 3
+    $iosSucceeded = $false
+    for ($attempt = 1; $attempt -le $maxIosAttempts; $attempt++) {
+        & $ghExe run watch $iosRunId --repo $repoSlug --exit-status --interval 10
+        if ($LASTEXITCODE -eq 0) {
+            $iosSucceeded = $true
+            break
+        }
+        $isCapacity = Test-RunWasRunnerCapacityTimeout -GhExe $ghExe -RepoSlug $repoSlug -RunId $iosRunId
+        if ($isCapacity -and $attempt -lt $maxIosAttempts) {
+            Write-Host "`n[自動重試 $attempt/$($maxIosAttempts - 1)] GitHub macOS 雲端主機暫時排隊滿載未配發機台（非程式錯誤），15 秒後自動重新觸發建置..." -ForegroundColor Yellow
+            Start-Sleep -Seconds 15
+            $iosRunId = Start-IosWorkflowRun -GhExe $ghExe -RepoSlug $repoSlug -WfFile $WorkflowFile -Branch $workflowBranch
+        } else {
+            break
+        }
+    }
+    if (-not $iosSucceeded) {
+        throw "GitHub iOS 建置 Run #$iosRunId 失敗（請至 https://github.com/$repoSlug/actions/runs/$iosRunId 查看狀態）。"
     }
     $ipaPath = Download-AndExtractIosIpa -GhExe $ghExe -RepoSlug $repoSlug -RunId $iosRunId
 }
