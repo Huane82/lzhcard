@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lzhcard-pwa-shell-v15.4.2';
+const CACHE_NAME = 'lzhcard-pwa-shell-v15.4.3';
 const PRESERVED_PREFIXES = ['lzh-offline-', 'lzhcard-dict-', 'lzhcard-audio-'];
 
 const APP_SHELL_ASSETS = [
@@ -15,6 +15,8 @@ const APP_SHELL_ASSETS = [
   '/images/apple-touch-icon.png',
   '/data/morphology-extended.json',
   '/data/dict-en-core.json',
+  '/data/dict-en-phrases.json',
+  '/data/dict-en-freq-1.json',
   '/data/starter-100-en.json',
   '/data/starter-100-ja.json',
   '/data/starter-100-zh.json'

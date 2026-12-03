@@ -632,3 +632,125 @@ main > section:not(.hidden) {
   background: rgba(255, 149, 0, 0.18);
 }
 
+/* ==========================================================================
+   LZHCard v15.4.3 — 全螢幕自適應聊天室（桌機雙欄滿版＋行動端單對話 100% 全螢幕）
+   ========================================================================== */
+.lzh-chat-layout {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 899px) {
+  .lzh-chat-sidebar {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    border-right: none !important;
+  }
+  .lzh-chat-main {
+    width: 0 !important;
+    flex: 0 0 0 !important;
+    overflow: visible !important;
+  }
+  .lzh-chat-empty {
+    display: none !important;
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-window {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 65 !important;
+    animation: lzhSheetSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-header {
+    padding-top: max(10px, env(safe-area-inset-top)) !important;
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-composer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (min-width: 900px) {
+  .lzh-chat-sidebar {
+    width: 360px !important;
+    flex: 0 0 360px !important;
+  }
+  .lzh-chat-main {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    position: relative !important;
+  }
+  .lzh-active-chat-window {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #chatDrawer.lzh-chat-room-fullscreen .lzh-active-chat-window {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 65 !important;
+  }
+}
+
+/* ==========================================================================
+   LZHCard v15.4.3 — 圖片辨識片語成塊、縮放平移與全螢幕看圖器
+   ========================================================================== */
+.ocr-word-box.ocr-phrase-box {
+  border: 1.5px solid rgba(99, 102, 241, 0.9) !important;
+  background-color: rgba(99, 102, 241, 0.17) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+.ocr-word-box.ocr-phrase-box:hover {
+  background-color: rgba(99, 102, 241, 0.28) !important;
+}
+.ocr-word-box.ocr-phrase-box.ocr-selected {
+  border-color: rgba(16, 185, 129, 0.95) !important;
+  background-color: rgba(16, 185, 129, 0.26) !important;
+}
+.ocr-word-box.ocr-merge-pending {
+  border: 2px dashed #F59E0B !important;
+  background-color: rgba(245, 158, 11, 0.28) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background-color: #07090F !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrZoomBar {
+  padding-top: max(10px, env(safe-area-inset-top)) !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(14px);
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrViewport {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrLookupCard {
+  position: fixed !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  max-width: 560px;
+  margin: 0 auto;
+  z-index: 130 !important;
+}
+
+

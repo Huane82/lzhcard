@@ -1388,6 +1388,8 @@ function openChatDrawer(options = {}) {
     if (drawer) {
         // 每次打開抽屜時先收起舊的單一對話視窗，確保對話與群組列表清晰可見
         document.getElementById('activeChatWindow')?.classList.add('hidden');
+        drawer.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
+        document.getElementById('chatDesktopEmptyState')?.classList.remove('hidden');
         const currentUid = firebase.auth()?.currentUser ? firebase.auth().currentUser.uid : '';
         if (currentUid) {
             userChatThreads = mergeLocalCachedGroups(userChatThreads, currentUid);
@@ -1421,8 +1423,12 @@ function closeChatDrawer() {
     currentActiveChatId = null;
     currentChatMessages = [];
     document.getElementById('activeChatWindow')?.classList.add('hidden');
+    document.getElementById('chatDesktopEmptyState')?.classList.remove('hidden');
     const drawer = document.getElementById('chatDrawer');
-    if (drawer) drawer.classList.add('hidden');
+    if (drawer) {
+        drawer.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
+        drawer.classList.add('hidden');
+    }
 }
 
 let _currentLeaderboardMetric = 'rank'; // 'rank' | 'level'
@@ -1649,6 +1655,8 @@ function switchChatTab(tab) {
 
     [noticeView, leaderboardView, chatsView, friendsView, activeChatWindow].forEach(el => el && el.classList.add('hidden'));
     if (adminReportsContainer) adminReportsContainer.classList.add('hidden');
+    document.getElementById('chatDrawer')?.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
+    document.getElementById('chatDesktopEmptyState')?.classList.remove('hidden');
 
     const defaultBtnClass = "flex-1 py-3 text-center text-slate-400 border-b-2 border-transparent font-bold text-xs transition";
     if (tabNoticeBtn) tabNoticeBtn.className = defaultBtnClass;
@@ -2810,9 +2818,15 @@ async function openChatWindow(chatId, encodedName = '') {
 
     const displayName = encodedName ? decodeURIComponent(encodedName) : (currentActiveChatData?.name || (typeof t === 'function' ? t('defaultChatTitle') : '對話'));
 
-    document.getElementById('chatsView')?.classList.add('hidden');
-    document.getElementById('friendsView')?.classList.add('hidden');
-    
+    // v15.4.3：行動端與滿版模式以全螢幕覆蓋整個聊天室；桌機寬螢幕同步保留左側清單方便一鍵切換
+    if (window.innerWidth < 900) {
+        document.getElementById('chatsView')?.classList.add('hidden');
+        document.getElementById('friendsView')?.classList.add('hidden');
+    }
+    const drawer = document.getElementById('chatDrawer');
+    if (drawer) drawer.classList.add('lzh-chat-room-open');
+    document.getElementById('chatDesktopEmptyState')?.classList.add('hidden');
+
     const activeWindow = document.getElementById('activeChatWindow');
     if (activeWindow) activeWindow.classList.remove('hidden');
 
@@ -2889,12 +2903,43 @@ function backToChatThreads() {
     }
     currentChatMessages = [];
     document.getElementById('activeChatWindow')?.classList.add('hidden');
+    document.getElementById('chatDesktopEmptyState')?.classList.remove('hidden');
+    const drawer = document.getElementById('chatDrawer');
+    if (drawer) drawer.classList.remove('lzh-chat-room-open', 'lzh-chat-room-fullscreen');
+    const lblFull = document.getElementById('lblToggleChatRoomFull');
+    if (lblFull) lblFull.textContent = '滿版';
     document.getElementById('chatsView')?.classList.remove('hidden');
     
     const isAdmin = isChatUserAdmin();
     const tabAdminBtn = document.getElementById('tabAdminBtn');
     const isInspectorMode = isAdmin && tabAdminBtn && tabAdminBtn.className.includes('border-rose-600');
     renderChatThreads(isInspectorMode);
+}
+
+function toggleChatRoomFullscreen() {
+    const drawer = document.getElementById('chatDrawer');
+    if (!drawer) return;
+    const isNowFull = drawer.classList.toggle('lzh-chat-room-fullscreen');
+    const btn = document.getElementById('btnToggleChatRoomFull');
+    const lbl = document.getElementById('lblToggleChatRoomFull');
+    if (lbl) lbl.textContent = isNowFull ? '雙欄' : '滿版';
+    if (btn) {
+        const icon = btn.querySelector('i');
+        if (icon) icon.className = isNowFull ? 'fa-solid fa-compress text-xs' : 'fa-solid fa-expand text-xs';
+    }
+}
+
+function toggleChatOnlinePanel() {
+    const body = document.getElementById('chatOnlineCollapsibleBody');
+    const chev = document.getElementById('chatOnlineChevron');
+    if (!body) return;
+    const isHidden = body.classList.toggle('hidden');
+    if (chev) chev.style.transform = isHidden ? '' : 'rotate(180deg)';
+}
+
+if (typeof window !== 'undefined') {
+    window.toggleChatRoomFullscreen = toggleChatRoomFullscreen;
+    window.toggleChatOnlinePanel = toggleChatOnlinePanel;
 }
 
 function getChatDayKey(tsMs) {

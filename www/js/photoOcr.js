@@ -23,8 +23,13 @@
         naturalHeight: 0,
         ocrLang: DEFAULT_OCR_LANG,
         isRecognizing: false,
-        mode: 'lookup', // 'lookup' | 'select'
-        tokens: [],     // [{ id, rawText, cleanWord, normKey, bbox: { x0, y0, x1, y1 } }]
+        mode: 'lookup', // 'lookup' | 'select' | 'merge'
+        tokens: [],     // [{ id, rawText, cleanWord, normKey, bbox, isPhrase?, children?, lemmaPhrase? }]
+        mergeSelectionIds: [], // 手動合併片語時暫存之 token id
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        isImageFullscreen: false,
         fullRawText: '',
         articleTranslation: '',
         isTranslatingArticle: false,
@@ -32,7 +37,8 @@
         selectedItems: [], // [{ id, word, normKey, sourceTokenId }]
         activeTokenId: null,
         lookupSeq: 0,
-        lastRecognizeToken: 0
+        lastRecognizeToken: 0,
+        suppressNextTap: false
     };
 
     function escapeOcrHtml(str) {
@@ -47,6 +53,10 @@
 
     function normalizeOcrWordKey(raw) {
         const cleaned = cleanOcrWordToken(raw);
+        if (!cleaned) return '';
+        if (cleaned.includes(' ')) {
+            return cleaned.toLowerCase().replace(/[^a-z0-9\s'\-\u3040-\u30ff\u4e00-\u9faf]/g, '').replace(/\s+/g, ' ').trim();
+        }
         if (typeof global.normalizeWordKey === 'function') {
             return global.normalizeWordKey(cleaned);
         }
@@ -56,20 +66,21 @@
     function cleanOcrWordToken(raw) {
         if (!raw) return '';
         let str = String(raw).trim();
-        // 保留英文單字、連字號與內部撇號（例如 don't / well-known），去除前後標點與數字雜訊
+        // 保留英文單字、片語空格、連字號與內部撇號（例如 look forward to / don't / well-known），去除前後標點與雜訊
         str = str.replace(/^[^a-zA-Z\u3040-\u30ff\u4e00-\u9faf]+|[^a-zA-Z\u3040-\u30ff\u4e00-\u9faf]+$/g, '');
-        str = str.replace(/[’‘]/g, "'");
+        str = str.replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
         return str.trim();
     }
 
-    function isValidOcrWord(raw, ocrLang = state.ocrLang) {
+    function isValidOcrWord(raw, ocrLang = state.ocrLang, allowSingleArticle = false) {
         const cleaned = cleanOcrWordToken(raw);
         if (!cleaned) return false;
         // 過濾純數字或純符號
         if (/^[0-9\s.,:;!?'"()\[\]{}\-_/\\|@#$%^&*+=~`<>]+$/.test(cleaned)) return false;
 
         if (ocrLang === 'eng') {
-            // 英文單字至少含 2 個英文字母（避免單一雜訊字母點誤判），允許 I/a 例外略過
+            if (allowSingleArticle && /^(a|i)$/i.test(cleaned)) return true;
+            // 英文單字／片語至少含 2 個英文字母
             return /[a-zA-Z]{2,}/.test(cleaned) && !/\d/.test(cleaned);
         }
         // 中英切換模式下也接受日/中文或英文詞彙
@@ -192,38 +203,184 @@
     function updateModeToolbarUI() {
         const lookupBtn = document.getElementById('photoOcrModeLookupBtn');
         const selectBtn = document.getElementById('photoOcrModeSelectBtn');
+        const mergeBtn = document.getElementById('photoOcrModeMergeBtn');
         const langSelect = document.getElementById('photoOcrLangSelect');
         const modeHint = document.getElementById('photoOcrModeHint');
 
-        if (lookupBtn) {
-            const active = state.mode === 'lookup';
-            lookupBtn.className = active
-                ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-brand-600 text-white shadow-xs cursor-pointer flex items-center gap-1.5'
-                : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer flex items-center gap-1.5';
-        }
-        if (selectBtn) {
-            const active = state.mode === 'select';
-            selectBtn.className = active
-                ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold transition bg-emerald-600 text-white shadow-xs cursor-pointer flex items-center gap-1.5'
-                : 'px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer flex items-center gap-1.5';
-        }
+        const activeBtnCls = (bg) => `min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${bg} text-white shadow-xs cursor-pointer flex items-center gap-1.5`;
+        const idleBtnCls = 'min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 cursor-pointer flex items-center gap-1.5';
+
+        if (lookupBtn) lookupBtn.className = state.mode === 'lookup' ? activeBtnCls('bg-[#007AFF]') : idleBtnCls;
+        if (selectBtn) selectBtn.className = state.mode === 'select' ? activeBtnCls('bg-emerald-600') : idleBtnCls;
+        if (mergeBtn) mergeBtn.className = state.mode === 'merge' ? activeBtnCls('bg-indigo-600') : idleBtnCls;
+
+        // 同步全螢幕浮動頂欄內的模式切換鈕
+        document.querySelectorAll('[data-ocr-fs-mode]').forEach((btn) => {
+            const m = btn.getAttribute('data-ocr-fs-mode');
+            const isCur = m === state.mode;
+            btn.className = isCur
+                ? 'px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#007AFF] text-white cursor-pointer'
+                : 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 hover:bg-white/20 cursor-pointer';
+        });
+
         if (langSelect) {
             langSelect.value = state.ocrLang;
         }
         if (modeHint) {
-            modeHint.textContent = state.mode === 'select'
-                ? '目前為「選取入庫模式」：點擊圖片上的單字框可複選，再按確認加入與 AI 生成'
-                : '目前為「點擊查翻譯模式」：點擊圖片上的任何英文單字立即顯示中文釋義';
+            if (state.mode === 'select') {
+                modeHint.textContent = '目前為「選取入庫模式」：點擊圖片上的單字或紫色片語塊可複選，確認後優先由免費辭典秒填（0 AI 額度）';
+            } else if (state.mode === 'merge') {
+                modeHint.textContent = '目前為「合併片語模式」：依序點選 2 個以上相鄰單字，再按「合併成片語塊」即可自訂片語並查釋義／入庫';
+            } else {
+                modeHint.textContent = '目前為「點擊查翻譯模式」：常見片語已自動合成紫色片語塊；點擊單字／片語即查釋義，支援滾輪／雙指縮放與全螢幕展示';
+            }
         }
+        renderMergeActionBar();
     }
 
     function setMode(mode) {
-        state.mode = mode === 'select' ? 'select' : 'lookup';
+        if (mode === 'select' || mode === 'merge') {
+            state.mode = mode;
+        } else {
+            state.mode = 'lookup';
+        }
+        if (state.mode !== 'merge') {
+            state.mergeSelectionIds = [];
+        }
         updateModeToolbarUI();
         renderHotspotsOverlay();
-        if (state.mode === 'select') {
+        if (state.mode !== 'lookup') {
             hideLookupCard();
         }
+    }
+
+    function renderMergeActionBar() {
+        const bar = document.getElementById('photoOcrMergeActionBar');
+        if (!bar) return;
+        if (state.mode !== 'merge') {
+            bar.classList.add('hidden');
+            return;
+        }
+        const chosen = state.mergeSelectionIds
+            .map((id) => state.tokens.find((t) => t.id === id))
+            .filter(Boolean);
+        bar.classList.remove('hidden');
+        const preview = chosen.length
+            ? chosen.map((t) => escapeOcrHtml(t.cleanWord)).join(' <span class="text-indigo-400">+</span> ')
+            : '<span class="text-slate-400">請點選圖片上 2 個以上的相鄰單字…</span>';
+        bar.innerHTML = `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-700/70">
+                <div class="text-xs font-bold text-indigo-900 dark:text-indigo-200 truncate">
+                    🔗 待合併（${chosen.length}）：${preview}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="PhotoOcrImporter.confirmManualPhraseMerge()" ${chosen.length < 2 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${chosen.length >= 2 ? 'bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer' : 'bg-slate-200 dark:bg-slate-700 text-slate-400 cursor-not-allowed'}">✓ 合併成片語塊</button>
+                    <button type="button" onclick="PhotoOcrImporter.cancelManualPhraseMerge()" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 cursor-pointer">取消</button>
+                </div>
+            </div>
+        `;
+    }
+
+    function computeUnionBbox(tokenList) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        tokenList.forEach((t) => {
+            if (!t || !t.bbox) return;
+            x0 = Math.min(x0, Number(t.bbox.x0) || 0);
+            y0 = Math.min(y0, Number(t.bbox.y0) || 0);
+            x1 = Math.max(x1, Number(t.bbox.x1) || 0);
+            y1 = Math.max(y1, Number(t.bbox.y1) || 0);
+        });
+        if (!Number.isFinite(x0)) return { x0: 0, y0: 0, x1: 0, y1: 0 };
+        return { x0, y0, x1, y1 };
+    }
+
+    function confirmManualPhraseMerge() {
+        const chosen = state.mergeSelectionIds
+            .map((id) => state.tokens.find((t) => t.id === id))
+            .filter(Boolean);
+        if (chosen.length < 2) {
+            if (typeof global.showToast === 'function') global.showToast('請至少點選 2 個單字來合併成片語塊', 'warning');
+            return null;
+        }
+        // 依閱讀順序排序（先上而下，同行左而右）
+        chosen.sort((a, b) => {
+            const cyA = (a.bbox.y0 + a.bbox.y1) / 2;
+            const cyB = (b.bbox.y0 + b.bbox.y1) / 2;
+            const hMin = Math.max(8, Math.min(a.bbox.y1 - a.bbox.y0, b.bbox.y1 - b.bbox.y0));
+            if (Math.abs(cyA - cyB) <= hMin * 0.65) {
+                return a.bbox.x0 - b.bbox.x0;
+            }
+            return cyA - cyB;
+        });
+
+        const phraseText = chosen.map((t) => t.cleanWord).join(' ').replace(/\s+/g, ' ').trim();
+        const children = [];
+        chosen.forEach((t) => {
+            if (Array.isArray(t.children) && t.children.length > 0) {
+                children.push(...t.children);
+            } else {
+                children.push({ ...t });
+            }
+        });
+        const newTok = {
+            id: `phr_m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            rawText: phraseText,
+            cleanWord: phraseText,
+            normKey: normalizeOcrWordKey(phraseText),
+            isPhrase: true,
+            autoPhrase: false,
+            children,
+            bbox: computeUnionBbox(chosen)
+        };
+
+        const chosenSet = new Set(chosen.map((t) => t.id));
+        const firstIdx = state.tokens.findIndex((t) => chosenSet.has(t.id));
+        const remaining = state.tokens.filter((t) => !chosenSet.has(t.id));
+        remaining.splice(Math.max(0, firstIdx), 0, newTok);
+        state.tokens = remaining;
+        state.mergeSelectionIds = [];
+        state.mode = 'lookup';
+        updateModeToolbarUI();
+        renderHotspotsOverlay();
+        handleTokenLookupClick(newTok);
+
+        if (typeof global.showToast === 'function') {
+            global.showToast(`🔗 已合併成片語塊「${phraseText}」`, 'success');
+        }
+        return newTok;
+    }
+
+    function cancelManualPhraseMerge() {
+        state.mergeSelectionIds = [];
+        setMode('lookup');
+    }
+
+    function startManualPhraseMergeFromToken(tokenId) {
+        const tok = state.tokens.find((t) => t.id === tokenId);
+        state.mode = 'merge';
+        state.mergeSelectionIds = tok ? [tok.id] : [];
+        hideLookupCard();
+        updateModeToolbarUI();
+        renderHotspotsOverlay();
+    }
+
+    function splitPhraseToken(tokenId) {
+        const idx = state.tokens.findIndex((t) => t.id === tokenId);
+        if (idx < 0) return false;
+        const tok = state.tokens[idx];
+        if (!tok || !tok.isPhrase || !Array.isArray(tok.children) || tok.children.length < 2) return false;
+        const restored = tok.children.map((ch, i) => ({
+            ...ch,
+            id: ch.id || `tok_split_${Date.now()}_${i}`,
+            isPhrase: false
+        }));
+        state.tokens.splice(idx, 1, ...restored);
+        hideLookupCard();
+        renderHotspotsOverlay();
+        if (typeof global.showToast === 'function') {
+            global.showToast(`✂️ 已將片語「${tok.cleanWord}」拆回 ${restored.length} 個單字`, 'info');
+        }
+        return true;
     }
 
     function setOcrLang(lang) {
@@ -273,25 +430,40 @@
             const pct = computeBoxPercentages(tok.bbox, natW, natH);
             const selected = isTokenSelected(tok.cleanWord);
             const activeLookup = state.mode === 'lookup' && state.activeTokenId === tok.id;
+            const mergePicked = state.mode === 'merge' && state.mergeSelectionIds.includes(tok.id);
+            const isPhrase = Boolean(tok.isPhrase);
 
             let boxClass = 'ocr-word-box absolute rounded transition-all cursor-pointer focus:outline-none ';
-            if (state.mode === 'select') {
+            if (isPhrase) boxClass += 'ocr-phrase-box ';
+            if (selected) boxClass += 'ocr-selected ';
+            if (mergePicked) {
+                boxClass += 'ocr-merge-pending ';
+            } else if (state.mode === 'select') {
                 boxClass += selected
                     ? 'border-2 border-emerald-500 bg-emerald-500/25 shadow-sm'
-                    : 'border border-sky-400/50 bg-sky-400/10 hover:bg-emerald-400/20 hover:border-emerald-400';
+                    : (isPhrase
+                        ? 'hover:bg-emerald-400/25 hover:border-emerald-400'
+                        : 'border border-sky-400/50 bg-sky-400/10 hover:bg-emerald-400/20 hover:border-emerald-400');
             } else {
                 boxClass += activeLookup
-                    ? 'border-2 border-blue-500 bg-blue-500/25 ring-2 ring-blue-400/50'
-                    : 'border border-blue-400/35 bg-blue-400/5 hover:bg-blue-500/20 hover:border-blue-500';
+                    ? 'border-2 border-[#007AFF] bg-[#007AFF]/25 ring-2 ring-[#007AFF]/50'
+                    : (isPhrase
+                        ? 'hover:bg-indigo-500/25'
+                        : 'border border-blue-400/35 bg-blue-400/5 hover:bg-blue-500/20 hover:border-blue-500');
             }
 
             const checkHtml = (state.mode === 'select' && selected)
                 ? '<span class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center shadow pointer-events-none">✓</span>'
-                : '';
+                : (mergePicked
+                    ? `<span class="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-black flex items-center justify-center shadow pointer-events-none">${state.mergeSelectionIds.indexOf(tok.id) + 1}</span>`
+                    : (isPhrase && (activeLookup || selected)
+                        ? '<span class="absolute -top-3 left-0 px-1 py-0 rounded bg-indigo-600 text-white text-[8px] font-black leading-tight shadow pointer-events-none whitespace-nowrap">片語</span>'
+                        : ''));
 
             return `<button type="button"
                 data-ocr-token-id="${escapeOcrHtml(tok.id)}"
-                title="${escapeOcrHtml(tok.cleanWord)}"
+                data-ocr-is-phrase="${isPhrase ? '1' : '0'}"
+                title="${escapeOcrHtml(isPhrase ? `片語：${tok.cleanWord}` : tok.cleanWord)}"
                 aria-label="${escapeOcrHtml(tok.cleanWord)}"
                 class="${boxClass}"
                 style="left:${pct.leftPct.toFixed(3)}%;top:${pct.topPct.toFixed(3)}%;width:${pct.widthPct.toFixed(3)}%;height:${pct.heightPct.toFixed(3)}%;">${checkHtml}</button>`;
@@ -425,6 +597,29 @@
         const norm = normalizeOcrWordKey(cleanWord);
         if (!cleanWord || !norm) return null;
 
+        // 0. 優先查 v15.4.3 三層免費辭典與片語庫（24,000+ 單字＋1,600+ 片語＋免費開源 API，全程 0 AI 額度！）
+        if (global.LZHDictionary && typeof global.LZHDictionary.lookup === 'function') {
+            try {
+                const freeHit = await global.LZHDictionary.lookup(cleanWord, 'en', { wantExample: true });
+                if (freeHit && freeHit.meaning) {
+                    const hitObj = {
+                        word: freeHit.word || cleanWord,
+                        lemma: freeHit.word || cleanWord,
+                        pos: freeHit.pos || (cleanWord.includes(' ') ? 'phr.' : ''),
+                        phonetic: freeHit.phonetic || '',
+                        meaning: freeHit.meaning,
+                        sentence: freeHit.sentence || '',
+                        translation: freeHit.translation || '',
+                        source: freeHit.source === 'free_api'
+                            ? '免費開源辭典 · 0 AI 額度'
+                            : (freeHit.source === 'community' ? '社群共享辭典 · 0 AI 額度' : '內建免費辭典 · 0 AI 額度')
+                    };
+                    sessionLookupCache.set(norm, hitObj);
+                    return hitObj;
+                }
+            } catch (e) {}
+        }
+
         // 1. 優先檢索 ReaderPopover 管道（本機 wordList ➔ IndexedDB + VOCAB_7000_DATA ➔ sessionCache）
         if (global.ReaderPopover) {
             if (typeof global.ReaderPopover.lookupInWordList === 'function') {
@@ -521,15 +716,32 @@ Return ONLY raw JSON object:
         const meaningEl = document.getElementById('photoOcrLookupMeaning');
         const addBtn = document.getElementById('photoOcrLookupAddBtn');
         const speakBtn = document.getElementById('photoOcrLookupSpeakBtn');
+        const phraseActionBtn = document.getElementById('photoOcrLookupPhraseActionBtn');
 
         state.activeTokenId = tok.id;
         renderHotspotsOverlay();
 
         const seq = ++state.lookupSeq;
         if (card) card.classList.remove('hidden');
-        if (wordEl) wordEl.textContent = tok.cleanWord;
+        if (wordEl) {
+            wordEl.innerHTML = tok.isPhrase
+                ? `<span class="inline-flex items-center px-1.5 py-0.5 mr-1.5 rounded-md bg-indigo-600 text-white text-[10px] font-black align-middle">片語</span>${escapeOcrHtml(tok.cleanWord)}`
+                : escapeOcrHtml(tok.cleanWord);
+        }
         if (metaEl) metaEl.textContent = '查詢釋義中...';
-        if (meaningEl) meaningEl.textContent = '⏳ 正在比對本機字庫與離線字典...';
+        if (meaningEl) meaningEl.textContent = '⏳ 正在比對免費辭典與片語庫（0 AI 額度）...';
+
+        if (phraseActionBtn) {
+            if (tok.isPhrase && Array.isArray(tok.children) && tok.children.length >= 2) {
+                phraseActionBtn.classList.remove('hidden');
+                phraseActionBtn.textContent = '✂️ 拆回單字';
+                phraseActionBtn.onclick = () => splitPhraseToken(tok.id);
+            } else {
+                phraseActionBtn.classList.remove('hidden');
+                phraseActionBtn.textContent = '🔗 合併片語';
+                phraseActionBtn.onclick = () => startManualPhraseMergeFromToken(tok.id);
+            }
+        }
 
         if (speakBtn) {
             speakBtn.onclick = () => {
@@ -555,22 +767,31 @@ Return ONLY raw JSON object:
 
         if (!result) {
             if (metaEl) metaEl.textContent = '未命中字典';
-            if (meaningEl) meaningEl.textContent = '找不到此字的現成釋義，可直接加入下方清單由 AI 批次補齊！';
+            if (meaningEl) meaningEl.textContent = '找不到此詞的現成釋義，可直接加入下方清單由 AI 批次補齊！';
             return;
         }
 
         const displayWord = result.lemma && result.lemma.toLowerCase() !== tok.cleanWord.toLowerCase()
             ? `${tok.cleanWord} → ${result.lemma}`
             : (result.word || tok.cleanWord);
-        if (wordEl) wordEl.textContent = displayWord;
+        if (wordEl) {
+            wordEl.innerHTML = tok.isPhrase
+                ? `<span class="inline-flex items-center px-1.5 py-0.5 mr-1.5 rounded-md bg-indigo-600 text-white text-[10px] font-black align-middle">片語</span>${escapeOcrHtml(displayWord)}`
+                : escapeOcrHtml(displayWord);
+        }
 
         const metaParts = [result.pos, result.phonetic, result.source].filter(Boolean);
         if (metaEl) metaEl.textContent = metaParts.join(' · ') || '詞義解析';
-        if (meaningEl) meaningEl.textContent = result.meaning || '尚無釋義';
+        if (meaningEl) {
+            const extraSent = result.sentence
+                ? `<div class="mt-1 text-[11px] font-normal text-slate-500 dark:text-slate-400">${escapeOcrHtml(result.sentence)}${result.translation ? ` — ${escapeOcrHtml(result.translation)}` : ''}</div>`
+                : '';
+            meaningEl.innerHTML = `<div>${escapeOcrHtml(result.meaning || '尚無釋義')}</div>${extraSent}`;
+        }
 
         if (addBtn) {
             addBtn.onclick = () => {
-                const targetWord = (result.lemma || result.word || tok.cleanWord).trim();
+                const targetWord = (tok.isPhrase ? (result.lemma || tok.cleanWord) : (result.lemma || result.word || tok.cleanWord)).trim();
                 const added = addSelectedWord(targetWord, tok.id);
                 if (typeof global.showToast === 'function') {
                     global.showToast(added ? `已將「${targetWord}」加入下方入庫清單` : `「${targetWord}」已在下方清單中`, added ? 'success' : 'info');
@@ -580,8 +801,24 @@ Return ONLY raw JSON object:
     }
 
     function handleOverlayTokenClick(tokenId) {
+        if (state.suppressNextTap) {
+            state.suppressNextTap = false;
+            return;
+        }
         const tok = state.tokens.find(t => t.id === tokenId);
         if (!tok) return;
+
+        if (state.mode === 'merge') {
+            const idx = state.mergeSelectionIds.indexOf(tok.id);
+            if (idx >= 0) {
+                state.mergeSelectionIds.splice(idx, 1);
+            } else {
+                state.mergeSelectionIds.push(tok.id);
+            }
+            renderMergeActionBar();
+            renderHotspotsOverlay();
+            return;
+        }
 
         if (state.mode === 'select') {
             if (isTokenSelected(tok.cleanWord)) {
@@ -593,6 +830,70 @@ Return ONLY raw JSON object:
         }
 
         handleTokenLookupClick(tok);
+    }
+
+    function groupLineTokensIntoPhrases(lineTokens) {
+        if (!Array.isArray(lineTokens) || lineTokens.length === 0) return [];
+        const canMatchPhrase = Boolean(global.LZHDictionary && typeof global.LZHDictionary.matchPhraseAt === 'function');
+        const sorted = [...lineTokens].sort((a, b) => a.bbox.x0 - b.bbox.x0);
+        const heights = sorted.map((t) => Math.max(8, t.bbox.y1 - t.bbox.y0)).sort((a, b) => a - b);
+        const medianH = heights[Math.floor(heights.length / 2)] || 18;
+        const maxGap = Math.max(medianH * 2.5, 36);
+
+        // 依水平間距切成連續詞段（避免跨欄誤合併）
+        const runs = [];
+        let curRun = [sorted[0]];
+        for (let i = 1; i < sorted.length; i++) {
+            const prev = curRun[curRun.length - 1];
+            const next = sorted[i];
+            const gap = next.bbox.x0 - prev.bbox.x1;
+            if (gap > maxGap) {
+                runs.push(curRun);
+                curRun = [next];
+            } else {
+                curRun.push(next);
+            }
+        }
+        runs.push(curRun);
+
+        const out = [];
+        const ts = Date.now();
+        let phrSeq = 0;
+
+        for (const run of runs) {
+            const wordStrs = run.map((t) => t.cleanWord);
+            let i = 0;
+            while (i < run.length) {
+                let matched = null;
+                if (canMatchPhrase && run.length - i >= 2) {
+                    matched = global.LZHDictionary.matchPhraseAt(wordStrs, i);
+                }
+                if (matched && matched.length >= 2) {
+                    const sliceTokens = run.slice(i, i + matched.length);
+                    const displayPhrase = sliceTokens.map((t) => t.cleanWord).join(' ').replace(/\s+/g, ' ').trim();
+                    out.push({
+                        id: `phr_a_${phrSeq++}_${ts}`,
+                        rawText: displayPhrase,
+                        cleanWord: displayPhrase,
+                        lemmaPhrase: matched.entry && matched.entry.word ? matched.entry.word : displayPhrase,
+                        normKey: normalizeOcrWordKey(displayPhrase),
+                        isPhrase: true,
+                        autoPhrase: true,
+                        children: sliceTokens.map((t) => ({ ...t })),
+                        bbox: computeUnionBbox(sliceTokens)
+                    });
+                    i += matched.length;
+                } else {
+                    const tok = run[i];
+                    // 單字 a / I 僅供組成片語使用，未組成片語則維持過濾
+                    if (isValidOcrWord(tok.rawText, state.ocrLang, false)) {
+                        out.push(tok);
+                    }
+                    i += 1;
+                }
+            }
+        }
+        return out;
     }
 
     function extractOcrTokensFromData(data) {
@@ -607,20 +908,23 @@ Return ONLY raw JSON object:
             });
         }
 
-        const tokens = [];
+        const ts = Date.now();
+        const baseTokens = [];
         rawWords.forEach((w, idx) => {
             if (!w || !w.bbox) return;
             const rawText = String(w.text || '').trim();
-            if (!isValidOcrWord(rawText, state.ocrLang)) return;
+            // 允許單字母 a/I 進入行內片語比對（如 a lot of / take a break）
+            if (!isValidOcrWord(rawText, state.ocrLang, true)) return;
             const cleanWord = cleanOcrWordToken(rawText);
             const normKey = normalizeOcrWordKey(cleanWord);
             if (!cleanWord || !normKey) return;
 
-            tokens.push({
-                id: `tok_${idx}_${Date.now()}`,
+            baseTokens.push({
+                id: `tok_${idx}_${ts}`,
                 rawText,
                 cleanWord,
                 normKey,
+                isPhrase: false,
                 bbox: {
                     x0: Number(w.bbox.x0) || 0,
                     y0: Number(w.bbox.y0) || 0,
@@ -629,7 +933,34 @@ Return ONLY raw JSON object:
                 }
             });
         });
-        return tokens;
+
+        // 依縱座標聚類成視覺行，逐行執行最長優先片語成塊
+        baseTokens.sort((a, b) => ((a.bbox.y0 + a.bbox.y1) / 2) - ((b.bbox.y0 + b.bbox.y1) / 2));
+        const lines = [];
+        for (const tok of baseTokens) {
+            const cy = (tok.bbox.y0 + tok.bbox.y1) / 2;
+            const h = Math.max(8, tok.bbox.y1 - tok.bbox.y0);
+            let placed = false;
+            for (const ln of lines) {
+                const tol = Math.max(8, Math.min(h, ln.avgH) * 0.65);
+                if (Math.abs(cy - ln.avgCy) <= tol) {
+                    ln.items.push(tok);
+                    ln.avgCy = ((ln.avgCy * (ln.items.length - 1)) + cy) / ln.items.length;
+                    ln.avgH = ((ln.avgH * (ln.items.length - 1)) + h) / ln.items.length;
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) {
+                lines.push({ avgCy: cy, avgH: h, items: [tok] });
+            }
+        }
+
+        const mergedAll = [];
+        for (const ln of lines) {
+            mergedAll.push(...groupLineTokensIntoPhrases(ln.items));
+        }
+        return mergedAll;
     }
 
     function ensurePhotoOcrModalDom() {
@@ -650,45 +981,75 @@ Return ONLY raw JSON object:
                         <input type="file" id="photoOcrGalleryInput" accept="image/*" class="hidden">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(true)" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-extrabold cursor-pointer">拍照</button>
-                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(false)" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">相簿選圖</button>
-                                <button type="button" id="photoOcrModeLookupBtn" onclick="PhotoOcrImporter.setMode('lookup')" class="min-h-[44px] px-3 py-2 rounded-lg text-xs font-extrabold bg-brand-600 text-white cursor-pointer">👆 點擊查翻譯</button>
-                                <button type="button" id="photoOcrModeSelectBtn" onclick="PhotoOcrImporter.setMode('select')" class="min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">☑️ 選取入庫</button>
+                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(true)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#007AFF] text-white text-xs font-extrabold cursor-pointer">📷 拍照</button>
+                                <button type="button" onclick="PhotoOcrImporter.triggerCapture(false)" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">🖼️ 相簿選圖</button>
+                                <button type="button" id="photoOcrModeLookupBtn" onclick="PhotoOcrImporter.setMode('lookup')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#007AFF] text-white cursor-pointer">👆 點擊查翻譯</button>
+                                <button type="button" id="photoOcrModeSelectBtn" onclick="PhotoOcrImporter.setMode('select')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">☑️ 選取入庫</button>
+                                <button type="button" id="photoOcrModeMergeBtn" onclick="PhotoOcrImporter.setMode('merge')" class="min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-700 text-slate-600 cursor-pointer">🔗 合併片語</button>
                             </div>
-                            <select id="photoOcrLangSelect" onchange="PhotoOcrImporter.setOcrLang(this.value)" class="min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none">
+                            <select id="photoOcrLangSelect" onchange="PhotoOcrImporter.setOcrLang(this.value)" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none">
                                 <option value="eng">英文 OCR</option>
                                 <option value="eng+chi_tra">中英混排 OCR</option>
                             </select>
                         </div>
                         <div id="photoOcrModeHint" class="text-[11px] text-slate-500 dark:text-slate-400"></div>
+                        <div id="photoOcrMergeActionBar" class="hidden"></div>
                         <div id="photoOcrProgressBox" class="hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1.5">
                             <div class="flex justify-between text-[11px] font-bold text-slate-600 dark:text-slate-300">
                                 <span id="photoOcrProgressText">正在辨識...</span>
                                 <span id="photoOcrProgressPct">0%</span>
                             </div>
                             <div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                <div id="photoOcrProgressBar" class="h-full bg-brand-600 transition-all" style="width:0%"></div>
+                                <div id="photoOcrProgressBar" class="h-full bg-[#007AFF] transition-all" style="width:0%"></div>
                             </div>
                         </div>
-                        <div id="photoOcrStageHost" class="flex justify-center bg-slate-100 dark:bg-slate-950 rounded-2xl p-2 border border-slate-200 dark:border-slate-800 min-h-[160px] items-center">
-                            <div id="photoOcrEmptyPlaceholder" class="text-xs text-slate-500 py-8">請拍照或從相簿選擇照片開始辨識</div>
-                            <div id="photoOcrImageWrapper" class="hidden relative">
-                                <img id="photoOcrImage" alt="OCR Preview">
-                                <div id="photoOcrOverlay" class="absolute inset-0"></div>
-                            </div>
-                        </div>
-                        <div id="photoOcrLookupCard" class="hidden p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-brand-200 dark:border-brand-700 space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <div>
-                                    <span id="photoOcrLookupWord" class="text-sm font-black text-slate-900 dark:text-white"></span>
-                                    <span id="photoOcrLookupMeta" class="ml-2 text-[11px] text-slate-500"></span>
-                                </div>
+                        <!-- 可縮放、可拖曳、可一鍵全螢幕展開之 OCR 圖片舞台 -->
+                        <div id="photoOcrStageShell" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 overflow-hidden flex flex-col">
+                            <div id="photoOcrZoomBar" class="px-3 py-2 bg-white/90 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-1.5">
-                                    <button type="button" id="photoOcrLookupSpeakBtn" class="px-2 py-1 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-xs font-bold cursor-pointer">🔊 發音</button>
-                                    <button type="button" id="photoOcrLookupAddBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">＋ 入庫</button>
+                                    <button type="button" id="photoOcrExitFsBtn" onclick="PhotoOcrImporter.toggleImageFullscreen(false)" class="hidden px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer items-center gap-1">
+                                        <i class="fa-solid fa-chevron-left"></i><span>退出全螢幕</span>
+                                    </button>
+                                    <div id="photoOcrFsModeGroup" class="hidden items-center gap-1">
+                                        <button type="button" data-ocr-fs-mode="lookup" onclick="PhotoOcrImporter.setMode('lookup')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-[#007AFF] text-white cursor-pointer">點查</button>
+                                        <button type="button" data-ocr-fs-mode="select" onclick="PhotoOcrImporter.setMode('select')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">多選</button>
+                                        <button type="button" data-ocr-fs-mode="merge" onclick="PhotoOcrImporter.setMode('merge')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-white/10 text-slate-200 cursor-pointer">合片語</button>
+                                    </div>
+                                    <span id="photoOcrPhraseBadgeCount" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"></span>
+                                </div>
+                                <div class="flex items-center gap-1.5 ml-auto">
+                                    <button type="button" id="photoOcrZoomOutBtn" onclick="PhotoOcrImporter.zoomOut()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="縮小圖片" aria-label="縮小">−</button>
+                                    <button type="button" id="photoOcrZoomResetBtn" onclick="PhotoOcrImporter.resetZoom()" class="px-2.5 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-mono font-bold cursor-pointer" title="重設縮放 100%">100%</button>
+                                    <button type="button" id="photoOcrZoomInBtn" onclick="PhotoOcrImporter.zoomIn()" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-black flex items-center justify-center cursor-pointer" title="放大圖片" aria-label="放大">＋</button>
+                                    <button type="button" id="photoOcrFullscreenBtn" onclick="PhotoOcrImporter.toggleImageFullscreen()" class="px-2.5 h-8 rounded-lg bg-[#007AFF]/12 hover:bg-[#007AFF]/20 text-[#007AFF] dark:text-[#64D2FF] text-xs font-bold flex items-center gap-1 cursor-pointer" title="全螢幕展示圖片">
+                                        <i class="fa-solid fa-expand text-[11px]"></i><span id="photoOcrFullscreenBtnLabel">全螢幕</span>
+                                    </button>
                                 </div>
                             </div>
-                            <div id="photoOcrLookupMeaning" class="text-xs font-semibold text-slate-700 dark:text-slate-200"></div>
+                            <div id="photoOcrViewport" class="relative overflow-hidden flex items-center justify-center p-2 min-h-[200px] max-h-[62vh] select-none" style="touch-action:none;">
+                                <div id="photoOcrEmptyPlaceholder" class="text-xs text-slate-500 py-10">請拍照或從相簿選擇照片開始辨識（辨識後自動將片語做成獨立塊，支援縮放與全螢幕看圖）</div>
+                                <div id="photoOcrTransformLayer" class="will-change-transform origin-center transition-transform duration-75 ease-out">
+                                    <div id="photoOcrImageWrapper" class="hidden relative">
+                                        <img id="photoOcrImage" alt="OCR Preview" draggable="false">
+                                        <div id="photoOcrOverlay" class="absolute inset-0"></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="photoOcrLookupCard" class="hidden m-2.5 p-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-[#007AFF]/30 shadow-lg space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="min-w-0">
+                                        <span id="photoOcrLookupWord" class="text-sm font-black text-slate-900 dark:text-white"></span>
+                                        <span id="photoOcrLookupMeta" class="ml-2 text-[11px] text-slate-500 dark:text-slate-400"></span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <button type="button" id="photoOcrLookupPhraseActionBtn" class="hidden px-2 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700 text-[11px] font-bold cursor-pointer"></button>
+                                        <button type="button" id="photoOcrLookupSpeakBtn" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-xs font-bold cursor-pointer">🔊 發音</button>
+                                        <button type="button" id="photoOcrLookupAddBtn" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">＋ 入庫</button>
+                                        <button type="button" onclick="PhotoOcrImporter.hideLookupCard()" class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 dark:hover:text-white text-xs font-bold cursor-pointer" aria-label="關閉釋義">✕</button>
+                                    </div>
+                                </div>
+                                <div id="photoOcrLookupMeaning" class="text-xs font-semibold text-slate-700 dark:text-slate-200"></div>
+                            </div>
                         </div>
                         <div id="photoOcrArticleTranslateBar"></div>
                         <div class="p-3 rounded-2xl bg-emerald-50/70 dark:bg-slate-800/80 border border-emerald-200 dark:border-emerald-800 space-y-2">
@@ -921,14 +1282,24 @@ Return ONLY raw JSON object:
 
             if (myRunToken !== state.lastRecognizeToken) return;
 
+            if (global.LZHDictionary && typeof global.LZHDictionary.loadCorePacks === 'function') {
+                try { await global.LZHDictionary.loadCorePacks(false); } catch (e) {}
+            }
+
             const result = await worker.recognize(state.imageSrc);
             if (myRunToken !== state.lastRecognizeToken) return;
 
             const data = result && result.data ? result.data : {};
             state.fullRawText = String(data.text || '').trim();
             state.tokens = extractOcrTokensFromData(data);
+            const phraseCount = state.tokens.filter((t) => t.isPhrase).length;
 
-            updateProgressUI(true, 100, `辨識完成，共找到 ${state.tokens.length} 個單字熱區`);
+            updatePhraseCountBadge();
+            updateProgressUI(
+                true,
+                100,
+                `辨識完成：共 ${state.tokens.length} 個熱區${phraseCount > 0 ? `（含 ${phraseCount} 個自動片語塊）` : ''}`
+            );
             setTimeout(() => {
                 if (myRunToken === state.lastRecognizeToken) updateProgressUI(false);
             }, 900);
@@ -992,6 +1363,114 @@ Return ONLY raw JSON object:
         }
     }
 
+    function updatePhraseCountBadge() {
+        const badge = document.getElementById('photoOcrPhraseBadgeCount');
+        if (!badge) return;
+        const phraseCount = state.tokens.filter((t) => t && t.isPhrase).length;
+        if (phraseCount > 0) {
+            badge.textContent = `🧩 ${phraseCount} 組片語塊`;
+            badge.classList.remove('hidden');
+        } else {
+            badge.classList.add('hidden');
+        }
+    }
+
+    function applyZoomTransform() {
+        const layer = document.getElementById('photoOcrTransformLayer');
+        const label = document.getElementById('photoOcrZoomResetBtn');
+        const vp = document.getElementById('photoOcrViewport');
+        if (state.zoom <= 1.01) {
+            state.zoom = 1;
+            state.panX = 0;
+            state.panY = 0;
+        } else if (vp) {
+            const maxX = Math.max(80, (vp.clientWidth || 320) * (state.zoom - 1) * 0.65);
+            const maxY = Math.max(80, (vp.clientHeight || 320) * (state.zoom - 1) * 0.65);
+            state.panX = Math.max(-maxX, Math.min(maxX, state.panX));
+            state.panY = Math.max(-maxY, Math.min(maxY, state.panY));
+        }
+        if (layer) {
+            layer.style.transform = `translate3d(${state.panX.toFixed(1)}px, ${state.panY.toFixed(1)}px, 0) scale(${state.zoom.toFixed(3)})`;
+        }
+        if (label) {
+            label.textContent = `${Math.round(state.zoom * 100)}%`;
+        }
+        if (vp) {
+            vp.style.cursor = state.zoom > 1.01 ? 'grab' : 'default';
+        }
+    }
+
+    function setZoom(nextZoom) {
+        const clamped = Math.max(1, Math.min(4.5, Number(nextZoom) || 1));
+        state.zoom = Math.round(clamped * 100) / 100;
+        applyZoomTransform();
+    }
+
+    function zoomIn() {
+        setZoom(state.zoom + 0.35);
+    }
+
+    function zoomOut() {
+        setZoom(state.zoom - 0.35);
+    }
+
+    function resetZoom() {
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        applyZoomTransform();
+    }
+
+    let fsStageAnchor = null;
+
+    function toggleImageFullscreen(forceState) {
+        const shell = document.getElementById('photoOcrStageShell');
+        if (!shell) return false;
+        const next = forceState !== undefined ? Boolean(forceState) : !state.isImageFullscreen;
+        state.isImageFullscreen = next;
+
+        // Portal 至 document.body，確保在 iOS WKWebView / Safari 捲動容器中亦絕對不被裁切且 100% 滿版
+        if (next) {
+            if (shell.parentElement && shell.parentElement !== document.body) {
+                if (!fsStageAnchor) {
+                    fsStageAnchor = document.createComment('photoOcrStageAnchor');
+                }
+                shell.parentElement.insertBefore(fsStageAnchor, shell);
+                document.body.appendChild(shell);
+            }
+        } else if (fsStageAnchor && fsStageAnchor.parentNode) {
+            fsStageAnchor.parentNode.insertBefore(shell, fsStageAnchor);
+            fsStageAnchor.parentNode.removeChild(fsStageAnchor);
+            fsStageAnchor = null;
+        }
+
+        shell.classList.toggle('lzh-ocr-viewer-fullscreen', next);
+
+        const exitBtn = document.getElementById('photoOcrExitFsBtn');
+        const fsModeGroup = document.getElementById('photoOcrFsModeGroup');
+        const fsBtnLabel = document.getElementById('photoOcrFullscreenBtnLabel');
+        const fsBtn = document.getElementById('photoOcrFullscreenBtn');
+
+        if (exitBtn) {
+            exitBtn.classList.toggle('hidden', !next);
+            exitBtn.classList.toggle('inline-flex', next);
+        }
+        if (fsModeGroup) {
+            fsModeGroup.classList.toggle('hidden', !next);
+            fsModeGroup.classList.toggle('inline-flex', next);
+        }
+        if (fsBtnLabel) fsBtnLabel.textContent = next ? '縮小視窗' : '全螢幕';
+        if (fsBtn) {
+            const ic = fsBtn.querySelector('i');
+            if (ic) ic.className = next ? 'fa-solid fa-compress text-[11px]' : 'fa-solid fa-expand text-[11px]';
+        }
+
+        syncStageBoxDimensions();
+        applyZoomTransform();
+        updateModeToolbarUI();
+        return next;
+    }
+
     function syncStageBoxDimensions() {
         const stage = document.getElementById('photoOcrImageWrapper');
         const img = document.getElementById('photoOcrImage');
@@ -1004,8 +1483,8 @@ Return ONLY raw JSON object:
         stage.style.maxWidth = '100%';
         stage.style.lineHeight = '0';
         img.style.display = 'block';
-        img.style.maxWidth = '100%';
-        img.style.maxHeight = '62vh';
+        img.style.maxWidth = state.isImageFullscreen ? '96vw' : '100%';
+        img.style.maxHeight = state.isImageFullscreen ? '84dvh' : '58vh';
         img.style.width = 'auto';
         img.style.height = 'auto';
         img.style.objectFit = 'contain';
@@ -1023,9 +1502,12 @@ Return ONLY raw JSON object:
 
         state.imageSrc = dataUrl;
         state.tokens = [];
+        state.mergeSelectionIds = [];
         state.fullRawText = '';
         state.articleTranslation = '';
         state.activeTokenId = null;
+        resetZoom();
+        updatePhraseCountBadge();
         hideLookupCard();
         renderHotspotsOverlay();
         renderArticleTranslationSection();
@@ -1182,16 +1664,24 @@ Return ONLY raw JSON object:
                 ? global.generateDeterministicDeckId(targetCategory)
                 : undefined;
 
+            // v15.4.3：若其他字庫無現成資料，優先查三層免費辭典＆片語庫（0 AI 額度秒填！）
+            let freeDictHit = null;
+            if ((!bestMatch || !isValidFn(bestMatch.meaning, 'meaning')) && global.LZHDictionary && typeof global.LZHDictionary.lookup === 'function') {
+                try {
+                    freeDictHit = await global.LZHDictionary.lookup(cleanWord, 'en', { wantExample: true });
+                } catch (e) {}
+            }
+
             const newCard = {
                 id: detCardId,
                 deckId: detDeckId,
                 category: targetCategory,
                 word: cleanWord,
-                pos: bestMatch && isValidFn(bestMatch.pos, 'pos') ? bestMatch.pos : (cleanedObj.pos || ''),
-                phonetic: bestMatch && isValidFn(bestMatch.phonetic, 'phonetic') ? bestMatch.phonetic : '',
-                meaning: bestMatch && isValidFn(bestMatch.meaning, 'meaning') ? bestMatch.meaning : 'AI 自動解析中...',
-                sentence: bestMatch && isValidFn(bestMatch.sentence, 'sentence') ? bestMatch.sentence : '',
-                translation: bestMatch && isValidFn(bestMatch.translation, 'translation') ? bestMatch.translation : '',
+                pos: bestMatch && isValidFn(bestMatch.pos, 'pos') ? bestMatch.pos : ((freeDictHit && freeDictHit.pos) || cleanedObj.pos || (cleanWord.includes(' ') ? 'phr.' : '')),
+                phonetic: bestMatch && isValidFn(bestMatch.phonetic, 'phonetic') ? bestMatch.phonetic : ((freeDictHit && freeDictHit.phonetic) || ''),
+                meaning: bestMatch && isValidFn(bestMatch.meaning, 'meaning') ? bestMatch.meaning : ((freeDictHit && freeDictHit.meaning) || 'AI 自動解析中...'),
+                sentence: bestMatch && isValidFn(bestMatch.sentence, 'sentence') ? bestMatch.sentence : ((freeDictHit && freeDictHit.sentence) || ''),
+                translation: bestMatch && isValidFn(bestMatch.translation, 'translation') ? bestMatch.translation : ((freeDictHit && freeDictHit.translation) || ''),
                 level: bestMatch ? (bestMatch.level || 1) : 1,
                 knowStreak: bestMatch ? (bestMatch.knowStreak || 0) : 0,
                 state: bestMatch ? (bestMatch.state || 'new') : 'new',
@@ -1227,12 +1717,16 @@ Return ONLY raw JSON object:
 
         closeModalAndResetSelection();
 
+        const cardsNeedingAi = addedCards.filter(c => !isValidFn(c.meaning, 'meaning'));
         if (typeof global.showToast === 'function') {
-            const skipNote = skippedDuplicateCount > 0 ? `（略過 ${skippedDuplicateCount} 個重複字）` : '';
-            global.showToast(`已加入 ${addedCards.length} 個單字${skipNote}，AI 正在背景生成釋義與例句...`, 'success');
+            const skipNote = skippedDuplicateCount > 0 ? `（略過 ${skippedDuplicateCount} 個重複項）` : '';
+            const freeFilled = addedCards.length - cardsNeedingAi.length;
+            if (cardsNeedingAi.length === 0) {
+                global.showToast(`⚡ 已加入 ${addedCards.length} 個詞條${skipNote}，全部由免費辭典秒填（0 AI 額度）！`, 'success');
+            } else {
+                global.showToast(`已加入 ${addedCards.length} 個詞條${skipNote}（免費辭典秒填 ${freeFilled} 個，其餘 ${cardsNeedingAi.length} 個背景 AI 解析中）`, 'success');
+            }
         }
-
-        const cardsNeedingAi = addedCards.filter(c => !isValidFn(c.meaning, 'meaning') || !isValidFn(c.sentence, 'sentence'));
         if (cardsNeedingAi.length > 0 && typeof global.runBatchAiAutoFill === 'function') {
             try {
                 await global.runBatchAiAutoFill(cardsNeedingAi, () => {
@@ -1259,7 +1753,9 @@ Return ONLY raw JSON object:
     }
 
     function closeModalAndResetSelection() {
+        if (state.isImageFullscreen) toggleImageFullscreen(false);
         state.selectedItems = [];
+        state.mergeSelectionIds = [];
         renderSelectedChipsBar();
         if (typeof global.closeModal === 'function') {
             global.closeModal('photoOcrModal');
@@ -1278,6 +1774,7 @@ Return ONLY raw JSON object:
         updateModeToolbarUI();
         renderSelectedChipsBar();
         renderArticleTranslationSection();
+        applyZoomTransform();
 
         if (typeof global.openModal === 'function') {
             global.openModal('photoOcrModal');
@@ -1295,6 +1792,10 @@ Return ONLY raw JSON object:
     }
 
     function close() {
+        if (state.isImageFullscreen) {
+            toggleImageFullscreen(false);
+            return;
+        }
         if (typeof global.closeModal === 'function') {
             global.closeModal('photoOcrModal');
         } else {
@@ -1306,7 +1807,132 @@ Return ONLY raw JSON object:
         }
     }
 
+    function bindViewportZoomGestures() {
+        const vp = document.getElementById('photoOcrViewport');
+        if (!vp || vp.dataset.zoomBound === '1') return;
+        vp.dataset.zoomBound = '1';
+
+        // 1. 滑鼠滾輪順暢縮放
+        vp.addEventListener('wheel', (e) => {
+            if (!state.imageSrc) return;
+            e.preventDefault();
+            const step = e.deltaY < 0 ? 0.22 : -0.22;
+            setZoom(state.zoom + step);
+        }, { passive: false });
+
+        // 2. 雙擊快速放大 2.2x / 還原 100%
+        vp.addEventListener('dblclick', (e) => {
+            if (!state.imageSrc) return;
+            if (e.target && typeof e.target.closest === 'function' && e.target.closest('button[data-ocr-token-id]')) return;
+            if (state.zoom > 1.15) {
+                resetZoom();
+            } else {
+                setZoom(2.2);
+            }
+        });
+
+        // 3. 滑鼠拖曳平移（僅於放大狀態啟動，超過 6px 才抑制誤點熱區）
+        let dragActive = false;
+        let dragMoved = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let panStartX = 0;
+        let panStartY = 0;
+
+        vp.addEventListener('mousedown', (e) => {
+            if (!state.imageSrc || state.zoom <= 1.01 || e.button !== 0) return;
+            dragActive = true;
+            dragMoved = false;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+            panStartX = state.panX;
+            panStartY = state.panY;
+            vp.style.cursor = 'grabbing';
+        });
+
+        global.addEventListener('mousemove', (e) => {
+            if (!dragActive) return;
+            const dx = e.clientX - dragStartX;
+            const dy = e.clientY - dragStartY;
+            if (Math.hypot(dx, dy) > 6) dragMoved = true;
+            state.panX = panStartX + dx;
+            state.panY = panStartY + dy;
+            applyZoomTransform();
+        });
+
+        global.addEventListener('mouseup', () => {
+            if (!dragActive) return;
+            dragActive = false;
+            vp.style.cursor = state.zoom > 1.01 ? 'grab' : 'default';
+            if (dragMoved) {
+                state.suppressNextTap = true;
+                setTimeout(() => { state.suppressNextTap = false; }, 120);
+            }
+        });
+
+        // 4. 行動端雙指捏合縮放（Pinch-to-Zoom）與放大狀態單指拖曳平移
+        let pinchStartDist = 0;
+        let pinchStartZoom = 1;
+        let touchPanActive = false;
+        let touchPanMoved = false;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchPanStartX = 0;
+        let touchPanStartY = 0;
+
+        const touchDist = (t1, t2) => Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+        vp.addEventListener('touchstart', (e) => {
+            if (!state.imageSrc) return;
+            if (e.touches.length === 2) {
+                touchPanActive = false;
+                pinchStartDist = Math.max(10, touchDist(e.touches[0], e.touches[1]));
+                pinchStartZoom = state.zoom;
+                e.preventDefault();
+            } else if (e.touches.length === 1 && state.zoom > 1.01) {
+                touchPanActive = true;
+                touchPanMoved = false;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                touchPanStartX = state.panX;
+                touchPanStartY = state.panY;
+            }
+        }, { passive: false });
+
+        vp.addEventListener('touchmove', (e) => {
+            if (!state.imageSrc) return;
+            if (e.touches.length === 2 && pinchStartDist > 0) {
+                e.preventDefault();
+                const dist = touchDist(e.touches[0], e.touches[1]);
+                setZoom(pinchStartZoom * (dist / pinchStartDist));
+            } else if (e.touches.length === 1 && touchPanActive) {
+                const dx = e.touches[0].clientX - touchStartX;
+                const dy = e.touches[0].clientY - touchStartY;
+                if (Math.hypot(dx, dy) > 6) {
+                    touchPanMoved = true;
+                    e.preventDefault();
+                    state.panX = touchPanStartX + dx;
+                    state.panY = touchPanStartY + dy;
+                    applyZoomTransform();
+                }
+            }
+        }, { passive: false });
+
+        vp.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) pinchStartDist = 0;
+            if (e.touches.length === 0) {
+                if (touchPanMoved) {
+                    state.suppressNextTap = true;
+                    setTimeout(() => { state.suppressNextTap = false; }, 140);
+                }
+                touchPanActive = false;
+                touchPanMoved = false;
+            }
+        });
+    }
+
     function bindModalEvents() {
+        bindViewportZoomGestures();
         const overlay = document.getElementById('photoOcrOverlay');
         if (overlay && overlay.dataset.bound !== '1') {
             overlay.dataset.bound = '1';
@@ -1367,6 +1993,16 @@ Return ONLY raw JSON object:
         close,
         setMode,
         setOcrLang,
+        zoomIn,
+        zoomOut,
+        resetZoom,
+        setZoom,
+        toggleImageFullscreen,
+        confirmManualPhraseMerge,
+        cancelManualPhraseMerge,
+        startManualPhraseMergeFromToken,
+        splitPhraseToken,
+        extractOcrTokensFromData,
         triggerCapture,
         handleFileSelected,
         displayLoadedImage,

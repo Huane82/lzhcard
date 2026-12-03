@@ -536,7 +536,12 @@
 
             let resolved = null;
 
-            if (typeof callGeminiApi === 'function') {
+            // v15.4.3：優先走免金鑰免費公開字典（0 AI 額度），真的查無結果才動用 AI 額度
+            try {
+                resolved = await fetchWordMeaningViaPublicDict(clean);
+            } catch (pubErr) {}
+
+            if (!resolved && typeof callGeminiApi === 'function') {
                 const prompt = `You are a concise bilingual dictionary.
 Analyze the English word: "${clean}"
 Target explanation language: ${nativeLabel}
@@ -561,13 +566,12 @@ Return ONLY a single JSON object (no markdown, no explanation):
                         };
                     }
                 } catch (aiErr) {
-                    // AI 失敗（無 Key、限流或 Proxy 異常）時靜默降級至公開字典翻譯，確保字庫外單字仍可翻譯
-                    console.warn('[ReaderPopover] AI 查字降級至公開字典備援:', aiErr && aiErr.message ? aiErr.message : aiErr);
+                    console.warn('[ReaderPopover] AI fallback failed:', aiErr && aiErr.message ? aiErr.message : aiErr);
                 }
             }
 
             if (!resolved) {
-                resolved = await fetchWordMeaningViaPublicDict(clean);
+                throw new Error('查無此單字釋義，請確認網路連線');
             }
 
             const lemma = normalizeLookupKey(resolved.lemma || clean) || clean;
@@ -629,7 +633,33 @@ Return ONLY a single JSON object (no markdown, no explanation):
         const hitSession = lookupInSession(clean);
         if (hitSession) return hitSession;
 
-        // 4. AI On-demand fallback
+        // 3.5. 內建 24,000+ 免費離線辭典＋1,600 片語＋社群共享字庫（0 AI 額度秒查！）
+        if (global.LZHDictionary && typeof global.LZHDictionary.lookup === 'function') {
+            try {
+                const freeHit = await global.LZHDictionary.lookup(rawWord.includes(' ') ? String(rawWord).trim() : clean, 'en');
+                if (freeHit && isMeaningUsable(freeHit.meaning)) {
+                    const lemma = freeHit.word || clean;
+                    const diffInfo = resolveDiffInfoForWord(lemma);
+                    const resObj = {
+                        word: String(rawWord).trim() || clean,
+                        lemma,
+                        phonetic: freeHit.phonetic || '',
+                        pos: freeHit.pos || '',
+                        meaning: freeHit.meaning,
+                        sentence: freeHit.sentence || '',
+                        translation: freeHit.translation || '',
+                        diffLevel: diffInfo.level,
+                        diffInfo,
+                        inDeck: isWordInDeck(lemma),
+                        source: freeHit.source === 'free_api' ? '免費開源辭典 (0額度)' : '內建免費辭典 (0額度)'
+                    };
+                    writeSessionEntry(clean, resObj);
+                    return resObj;
+                }
+            } catch (e) {}
+        }
+
+        // 4. 免費開源辭典 / AI 最後後援
         return await fetchWordMeaningViaAI(clean);
     }
 

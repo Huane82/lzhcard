@@ -138,9 +138,6 @@
             unlock('paimon_is_here');
             const teaseLine = '喂，今天單字背了嗎？還有心情玩我～';
             updateVolumeGuideHint(teaseLine, true);
-            if (global.LZHAudioEngine && typeof global.LZHAudioEngine.speakGuideCue === 'function') {
-                global.LZHAudioEngine.speakGuideCue('vol_paimon_easter', teaseLine, 'zh-TW', 'tease');
-            }
             return;
         }
 
@@ -153,11 +150,8 @@
             if (previewDebounceTimer) clearTimeout(previewDebounceTimer);
             previewDebounceTimer = setTimeout(() => {
                 if (Date.now() < teaseHoldUntil) return;
-                const line = '這樣的音量會太吵嗎？';
+                const line = `單字發音音量已設為 ${pct}%，這樣的音量會太吵嗎？`;
                 updateVolumeGuideHint(line, false);
-                if (global.LZHAudioEngine && typeof global.LZHAudioEngine.speakGuideCue === 'function') {
-                    global.LZHAudioEngine.speakGuideCue('vol_check', line, 'zh-TW', '');
-                }
             }, 140);
         }
     }
@@ -178,14 +172,14 @@
                 <div class="flex items-center justify-between text-xs">
                     <span class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
                         <i class="fa-solid fa-volume-high text-[#007AFF]"></i>
-                        <span>語音與嚮導音量（獨立於系統主音量）</span>
+                        <span>單字發音音量（獨立於系統主音量）</span>
                     </span>
                     <span data-lzh-vol-label class="font-mono font-bold text-[#007AFF]">${curPct}%</span>
                 </div>
                 <input type="range" min="0" max="100" value="${curPct}" data-lzh-vol-slider
                     class="w-full accent-[#007AFF] cursor-pointer h-2 rounded-lg">
                 <div data-lzh-vol-speech class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    小狐：「拖拉試試看，這樣的音量會太吵嗎？」
+                    小狐：「拖拉調整單字發音音量，這樣的音量會太吵嗎？（伴侶已改純文字模式）」
                 </div>
             </div>
         `;

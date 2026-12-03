@@ -490,9 +490,7 @@
     }
 
     function speakCue(cueId, overrideText = '') {
-        if (!global.LZHAudioEngine) return;
         const ch = getEffectiveChar();
-        const lang = state.activeCharacterId === 'custom' ? (state.guideVoiceLang || 'zh') : (state.guideVoiceLang || 'zh');
         const fallbackMap = {
             welcome_01: ch.lines.greet[0],
             goal_done: tr('恭喜完成今日目標！獎勵我都幫你準備好囉！', 'Daily goal complete! Your rewards are ready!', '今日の目標達成おめでとう！ご褒美を用意したよ！'),
@@ -501,6 +499,13 @@
             poke: ch.lines.poke[0]
         };
         const text = String(overrideText || fallbackMap[cueId] || ch.lines.greet[0]);
+        // v15.4.3：伴侶與嚮導全面採用純文字氣泡互動（暫停人機語音；單字卡英文／日文發音維持開啟）
+        const bubble = document.getElementById('lzhCompanionSpeechBubble');
+        if (bubble) bubble.textContent = `「${text}」`;
+        if (!global.LZHAudioEngine || (typeof global.LZHAudioEngine.isCompanionVoiceEnabled === 'function' && !global.LZHAudioEngine.isCompanionVoiceEnabled())) {
+            return;
+        }
+        const lang = state.guideVoiceLang || 'zh';
         const style = cueId === 'angry_miss_01' ? 'angry' : (cueId === 'poke' ? 'tease' : 'guide');
         global.LZHAudioEngine.speakGuideCue(cueId, text, lang, style, {
             voiceProfile: ch.voiceProfile || ch.id,
@@ -978,16 +983,9 @@
                         </div>
                     </div>
 
-                    <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">${tr('語音聲線語言', 'Voice Language', 'ボイス言語')}</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">${tr('依所選角色與性別自動匹配多角色情感神經聲線', 'Automatically matches expressive neural voice by character & gender', 'キャラに合わせた感情豊かなニューラル音声を自動選択')}</div>
-                        </div>
-                        <div class="apple-segmented">
-                            <button type="button" data-voice-lang="zh" class="${state.guideVoiceLang === 'zh' ? 'active' : ''} cursor-pointer">繁中</button>
-                            <button type="button" data-voice-lang="ja" class="${state.guideVoiceLang === 'ja' ? 'active' : ''} cursor-pointer">日本語</button>
-                            <button type="button" data-voice-lang="en" class="${state.guideVoiceLang === 'en' ? 'active' : ''} cursor-pointer">English</button>
-                        </div>
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#2C2C2E] border border-slate-200/80 dark:border-slate-700/80 flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300">
+                        <span class="w-7 h-7 rounded-xl bg-[#007AFF]/10 text-[#007AFF] flex items-center justify-center shrink-0"><i class="fa-solid fa-comment-dots"></i></span>
+                        <span>${tr('伴侶與嚮導目前採「純文字互動」模式，閱讀更清爽專注；單字卡與例句的英文／日文發音維持開啟。', 'Companions currently use clean text-only interaction; English & Japanese flashcard pronunciation stays active.', 'パートナーは現在テキスト表示モードです。単語カード・例文の英語／日本語発音はそのまま利用できます。')}</span>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${cards}</div>
@@ -1142,8 +1140,8 @@
                             </div>
                         </div>
                         <div class="flex items-center justify-center sm:justify-start gap-2 pt-1">
-                            <button type="button" id="lzhCompanionSpeakBtn" class="px-3 py-1.5 rounded-lg bg-[#007AFF]/10 text-[#007AFF] text-xs font-semibold cursor-pointer">🔊 ${tr('聽她/他說話', 'Speak', '声を聞く')}</button>
-                            <button type="button" onclick="if(window.LZHDialogueMode){ LZHCompanion.close(); LZHDialogueMode.open(); }" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">💬 ${tr('開始情境對話', 'Dialogue', '会話モード')}</button>
+                            <button type="button" id="lzhCompanionSpeakBtn" class="px-3 py-1.5 rounded-lg bg-[#007AFF]/10 text-[#007AFF] text-xs font-semibold cursor-pointer">💬 ${tr('換一句台詞', 'Next Line', '別のセリフ')}</button>
+                            <button type="button" onclick="if(window.LZHDialogueMode){ LZHCompanion.close(); LZHDialogueMode.open(); }" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-xs font-semibold cursor-pointer">✨ ${tr('開始情境對話', 'Dialogue', '会話モード')}</button>
                         </div>
                     </div>
                 </div>
@@ -1201,7 +1199,13 @@
             };
         }
         const speakBtn = document.getElementById('lzhCompanionSpeakBtn');
-        if (speakBtn) speakBtn.onclick = () => speakCue(state.isAngry ? 'angry_miss_01' : 'welcome_01');
+        if (speakBtn) {
+            speakBtn.onclick = () => {
+                const pool = state.isAngry ? ch.lines.angry : [...(ch.lines.greet || []), ...(ch.lines.poke || [])];
+                const nextLine = pool[Math.floor(Math.random() * pool.length)] || ch.lines.greet[0];
+                speakCue(state.isAngry ? 'angry_miss_01' : 'welcome_01', nextLine);
+            };
+        }
 
         const toggleLaBtn = document.getElementById('lzhToggleIosLaBtn');
         if (toggleLaBtn) toggleLaBtn.onclick = () => toggleIosLiveActivity();

@@ -120,7 +120,7 @@
             }
         ];
         render();
-        speakLine(activeScenario.opening.text, activeScenario.lang);
+        // v15.4.3：情境對話改採純文字為主，不再自動播報伴侶語音（仍保留點擊英文／日文例句喇叭手動聽發音）
     }
 
     function speakLine(text, lang) {
@@ -246,7 +246,6 @@ Return ONLY valid JSON:
         }
 
         render();
-        speakLine(replyObj.text, activeScenario.lang);
     }
 
     function ensureModal() {

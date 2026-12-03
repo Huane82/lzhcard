@@ -1060,15 +1060,15 @@ async function handleQuickAddWords() {
         return;
     }
 
-    // v15.1：快速新增優先從內建離線辭典／社群免費字庫秒填（免會員、不消耗 AI 額度）
+    // v15.4.3：快速新增優先從三層超大免費辭典／片語庫秒填（免會員、0 AI 額度）
     let dictFilledCount = 0;
     const activeTargetLang = localStorage.getItem('lzhcard_target_lang') || 'en';
     if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
         for (const card of addedList) {
-            if (!isValidFieldValue(card.meaning, 'meaning') || !isValidFieldValue(card.sentence, 'sentence')) {
+            if (!isValidFieldValue(card.meaning, 'meaning')) {
                 try {
-                    const hit = await window.LZHDictionary.lookup(card.word, activeTargetLang || 'auto');
-                    if (hit && hit.meaning && hit.sentence) {
+                    const hit = await window.LZHDictionary.lookup(card.word, activeTargetLang || 'auto', { wantExample: true });
+                    if (hit && hit.meaning) {
                         if (!isValidFieldValue(card.pos, 'pos') && hit.pos) card.pos = hit.pos;
                         if (!isValidFieldValue(card.phonetic, 'phonetic') && hit.phonetic) card.phonetic = hit.phonetic;
                         if (!isValidFieldValue(card.meaning, 'meaning') && hit.meaning) card.meaning = hit.meaning;
@@ -1086,7 +1086,7 @@ async function handleQuickAddWords() {
     if (typeof updateCategorySelects === 'function') updateCategorySelects();
     if (typeof updateUI === 'function') updateUI();
 
-    const cardsNeedingAi = addedList.filter(c => !isValidFieldValue(c.meaning, 'meaning') || !isValidFieldValue(c.sentence, 'sentence'));
+    const cardsNeedingAi = addedList.filter(c => !isValidFieldValue(c.meaning, 'meaning'));
 
     if (typeof showToast === 'function') {
         if (dictFilledCount > 0 && cardsNeedingAi.length === 0) {

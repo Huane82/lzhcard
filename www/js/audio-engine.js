@@ -370,7 +370,13 @@
         return await speakWithConsistentWebSpeech(clean, langCode, seq, rate, style === 'tease' ? 1.14 : 1.04, gender);
     }
 
+    // v15.4.3：暫時全面停用伴侶／嚮導角色語音改純文字互動（單字卡／例句英文日文發音 speak() 維持開啟）
+    const COMPANION_VOICE_ENABLED = false;
+
     async function speakGuideCue(cueId, fallbackText, voiceLang = 'zh-TW', style = '', charMeta = null) {
+        if (!COMPANION_VOICE_ENABLED) {
+            return false;
+        }
         stop();
         const seq = playToken;
         const cleanText = String(fallbackText || '').trim();
@@ -426,6 +432,7 @@
         stop,
         getVolume,
         setVolume,
+        isCompanionVoiceEnabled: () => COMPANION_VOICE_ENABLED,
         getCustomTtsConfig,
         setCustomTtsConfig,
         slugifyWord,

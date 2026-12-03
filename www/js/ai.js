@@ -545,28 +545,30 @@ async function autoFillWithAI(word) {
     const cleanWord = cleaned.word;
     const { targetLang, targetName, nativeName } = getLanguageConfig();
 
-    // v15：優先查詢內建離線辭典與社群共享辭典（命中即秒填，0 AI 額度，斷網也可用）
+    // v15.4.3：優先查詢三層免費辭典（24,000+ 本機高頻＋7000 單＋1,600 片語＋社群辭典＋免費開源 API，全程 0 AI 額度）
     if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
         try {
-            const dictHit = await window.LZHDictionary.lookup(cleanWord, targetLang || 'auto');
-            if (dictHit && dictHit.meaning && dictHit.sentence) {
+            const dictHit = await window.LZHDictionary.lookup(cleanWord, targetLang || 'auto', { wantExample: true });
+            if (dictHit && dictHit.meaning) {
                 const wordInputElem = document.getElementById('formWord');
                 if (wordInputElem && dictHit.word && dictHit.word.trim() && dictHit.word.trim() !== cleanWord) {
                     wordInputElem.value = dictHit.word.trim();
                 }
+                const sourceLabel = dictHit.source === 'community'
+                    ? '社群共享免費字庫'
+                    : (dictHit.source === 'free_api' ? '免費開源辭典' : '內建免費辭典');
                 if (typeof showToast === 'function') {
-                    const label = dictHit.source === 'community' ? '社群共享字庫' : '內建辭典';
-                    showToast(`⚡ 已從${label}快速填入（不消耗 AI 額度）`, 'success');
+                    showToast(`⚡ 已從${sourceLabel}快速填入（0 AI 額度）`, 'success');
                 }
                 return {
                     word: dictHit.word || cleanWord,
                     phonetic: dictHit.phonetic || '',
                     pos: dictHit.pos || '',
                     meaning: dictHit.meaning,
-                    sentence: dictHit.sentence,
+                    sentence: dictHit.sentence || '',
                     translation: dictHit.translation || '',
                     _fromFreeDictionary: true,
-                    _freeSourceLabel: dictHit.source === 'community' ? '社群共享免費字庫' : '內建免費字庫'
+                    _freeSourceLabel: sourceLabel
                 };
             }
         } catch (e) {}
@@ -790,19 +792,19 @@ Return ONLY a valid JSON array with no markdown or extra text:
         }
     };
 
-    // v15：批次自動填入前先過內建離線辭典＋社群辭典，命中者直接秒填且 0 AI 額度
+    // v15.4.3：批次自動填入前先過三層免費辭典（24,000+ 本機高頻＋片語＋社群＋開源 API），命中直接秒填 0 AI 額度
     let remainingItems = targetItems;
     if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
         const localHits = [];
         const needAi = [];
         for (const item of targetItems) {
-            const hit = await window.LZHDictionary.lookup(item.word, targetLang || 'auto');
-            if (hit && hit.meaning && hit.sentence) {
+            const hit = await window.LZHDictionary.lookup(item.word, targetLang || 'auto', { wantExample: true });
+            if (hit && hit.meaning) {
                 if (forceOverwrite || isFieldIncomplete(item.meaning, 'meaning')) item.meaning = hit.meaning;
                 if (forceOverwrite || isFieldIncomplete(item.pos, 'pos')) item.pos = hit.pos || item.pos;
                 if (forceOverwrite || isFieldIncomplete(item.phonetic, 'phonetic')) item.phonetic = hit.phonetic || item.phonetic;
-                if (forceOverwrite || isFieldIncomplete(item.sentence, 'sentence')) item.sentence = hit.sentence;
-                if (forceOverwrite || isFieldIncomplete(item.translation, 'translation')) item.translation = hit.translation || item.translation;
+                if (hit.sentence && (forceOverwrite || isFieldIncomplete(item.sentence, 'sentence'))) item.sentence = hit.sentence;
+                if (hit.translation && (forceOverwrite || isFieldIncomplete(item.translation, 'translation'))) item.translation = hit.translation;
                 item.updatedAt = Date.now();
                 updatedKeys.add(item.id || item);
                 successUpdatedCount += 1;

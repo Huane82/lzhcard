@@ -244,6 +244,11 @@
     function closeTopmostSheet() {
         const top = getTopmostOpenSheet();
         if (!top) return false;
+        // v15.4.3：若聊天室正開啟單一全螢幕對話視窗，返回手勢／Esc 優先退回聊天列表
+        if (top.id === 'chatDrawer' && top.classList.contains('lzh-chat-room-open') && typeof global.backToChatThreads === 'function') {
+            global.backToChatThreads();
+            return true;
+        }
         getCustomCloseAction(top.id, top)();
         return true;
     }
