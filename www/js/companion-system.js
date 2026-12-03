@@ -532,41 +532,81 @@
         }
     }
 
-    function avatarToBase64Cached(url) {
-        return new Promise((resolve) => {
-            const cleanUrl = String(url || '').trim();
-            if (!cleanUrl) return resolve('');
-            if (avatarBase64Cache.has(cleanUrl)) {
-                return resolve(avatarBase64Cache.get(cleanUrl));
-            }
+    function drawImageToAvatarJpeg(img) {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return '';
+        const nw = img.naturalWidth || img.width || size;
+        const nh = img.naturalHeight || img.height || size;
+        const minSide = Math.min(nw, nh);
+        const sx = Math.max(0, (nw - minSide) / 2);
+        const sy = Math.max(0, (nh - minSide) / 4);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        return canvas.toDataURL('image/jpeg', 0.78);
+    }
+
+    async function avatarToBase64Cached(url) {
+        const cleanUrl = String(url || '').trim();
+        if (!cleanUrl) return '';
+        if (avatarBase64Cache.has(cleanUrl)) {
+            return avatarBase64Cache.get(cleanUrl);
+        }
+
+        const encodeFromSrc = (srcUrl, useCors) => new Promise((resolve) => {
             try {
                 const img = new Image();
-                img.crossOrigin = 'anonymous';
+                if (useCors) img.crossOrigin = 'anonymous';
                 img.onload = () => {
                     try {
-                        const size = 192;
-                        const canvas = document.createElement('canvas');
-                        canvas.width = size;
-                        canvas.height = size;
-                        const ctx = canvas.getContext('2d');
-                        if (!ctx) return resolve('');
-                        const minSide = Math.min(img.naturalWidth || size, img.naturalHeight || size);
-                        const sx = Math.max(0, ((img.naturalWidth || size) - minSide) / 2);
-                        const sy = Math.max(0, ((img.naturalHeight || size) - minSide) / 4);
-                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-                        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-                        avatarBase64Cache.set(cleanUrl, dataUrl);
-                        resolve(dataUrl);
+                        resolve(drawImageToAvatarJpeg(img));
                     } catch (err) {
                         resolve('');
                     }
                 };
                 img.onerror = () => resolve('');
-                img.src = cleanUrl;
+                img.src = srcUrl;
             } catch (e) {
                 resolve('');
             }
         });
+
+        try {
+            // 1. data: URL（使用者上傳立繪或管理員私人槽）直接無 CORS 壓縮編碼
+            if (cleanUrl.startsWith('data:')) {
+                const encoded = await encodeFromSrc(cleanUrl, false);
+                if (encoded) avatarBase64Cache.set(cleanUrl, encoded);
+                return encoded;
+            }
+
+            // 2. 本機同源資源（capacitor://localhost 或相對路徑）先用 fetch→Blob 避免 iOS WKWebView crossOrigin 失敗
+            let encoded = '';
+            try {
+                const res = await fetch(cleanUrl);
+                if (res && res.ok) {
+                    const blob = await res.blob();
+                    const objUrl = URL.createObjectURL(blob);
+                    try {
+                        encoded = await encodeFromSrc(objUrl, false);
+                    } finally {
+                        URL.revokeObjectURL(objUrl);
+                    }
+                }
+            } catch (e) {}
+
+            // 3. 退回直接載入（不帶 crossOrigin 防止本機方案擋圖）
+            if (!encoded) {
+                encoded = await encodeFromSrc(cleanUrl, false);
+            }
+            if (encoded) {
+                avatarBase64Cache.set(cleanUrl, encoded);
+            }
+            return encoded;
+        } catch (e) {
+            return '';
+        }
     }
 
     /**
@@ -598,11 +638,13 @@
                 ? extraStudyInfo.featuredMeaning
                 : (featured ? String(featured.meaning || '').trim() : '');
 
+            const resolvedCharId = state.mode === 'pet' ? 'fox_pet' : state.activeCharacterId;
+            const isCustomSlot = resolvedCharId === 'custom' || String(resolvedCharId || '').startsWith('priv_');
             const avatarUrl = getActiveAvatarUrl();
             const avatarBase64 = await avatarToBase64Cached(avatarUrl);
 
             const payload = {
-                characterId: state.mode === 'pet' ? 'fox_pet' : state.activeCharacterId,
+                characterId: resolvedCharId,
                 companionName: getActiveCharacterName(),
                 mode: state.mode,
                 affectionPoints: aff.points,
@@ -617,7 +659,8 @@
                 featuredMeaning,
                 greeting: getHomeGreeting(todayReviews, targetReviews, dueCount),
                 lang: getUiLang(),
-                avatarBase64
+                avatarBase64,
+                clearCustomAvatar: !isCustomSlot
             };
 
             await plugin.syncCompanionProgress(payload).catch(() => {});
@@ -1367,7 +1410,10 @@
     warmCustomMedia();
     setTimeout(() => {
         drainIosWidgetPokes();
-    }, 1200);
+        if (isIosPlatform()) {
+            syncToIosEcosystem();
+        }
+    }, 1500);
 
     global.LZHCompanion = {
         open,

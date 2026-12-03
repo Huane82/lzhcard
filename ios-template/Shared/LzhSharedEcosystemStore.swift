@@ -24,6 +24,7 @@ public enum LzhSharedEcosystemStore {
     private static let kSnapshotUpdatedAtKey = "lzh_eco_updated_at"
     private static let kPendingSaveCardsKey = "lzh_pending_save_subtitle_cards_v1"
     private static let kCompanionSnapshotKey = "lzh_v15_companion_snapshot_json"
+    private static let kCompanionAvatarDataKey = "lzh_v15_companion_avatar_data"
     private static let kPendingCompanionPokesKey = "lzh_v15_pending_companion_pokes"
 
     public struct StudySnapshot: Codable, Equatable {
@@ -230,13 +231,46 @@ public enum LzhSharedEcosystemStore {
 
     @discardableResult
     public static func saveCompanionAvatarData(_ data: Data) -> Bool {
-        guard !data.isEmpty, let url = companionAvatarFileUrl() else { return false }
-        do {
-            try data.write(to: url, options: .atomic)
-            return true
-        } catch {
-            return false
+        guard !data.isEmpty else { return false }
+        var saved = false
+        if let url = companionAvatarFileUrl() {
+            do {
+                try data.write(to: url, options: .atomic)
+                saved = true
+            } catch {}
         }
+        if data.count <= 262_144 {
+            for ud in resolveUserDefaultsTargets() {
+                ud.set(data, forKey: kCompanionAvatarDataKey)
+                ud.synchronize()
+            }
+            saved = true
+        }
+        return saved
+    }
+
+    public static func clearCompanionAvatarData() {
+        if let url = companionAvatarFileUrl() {
+            try? FileManager.default.removeItem(at: url)
+        }
+        for ud in resolveUserDefaultsTargets() {
+            ud.removeObject(forKey: kCompanionAvatarDataKey)
+            ud.synchronize()
+        }
+    }
+
+    public static func loadCompanionAvatarData() -> Data? {
+        if let url = companionAvatarFileUrl(),
+           let data = try? Data(contentsOf: url),
+           !data.isEmpty {
+            return data
+        }
+        for ud in resolveUserDefaultsTargets() {
+            if let data = ud.data(forKey: kCompanionAvatarDataKey), !data.isEmpty {
+                return data
+            }
+        }
+        return nil
     }
 
     public static func saveSnapshot(_ snapshot: StudySnapshot) {

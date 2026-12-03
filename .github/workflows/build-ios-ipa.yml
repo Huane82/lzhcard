@@ -155,6 +155,19 @@ jobs:
           if [ -d "ios/App/LiveActivityWidget" ] && [ -d "ios/App/App/Assets.xcassets" ]; then
             rm -rf ios/App/LiveActivityWidget/Assets.xcassets
             cp -R ios/App/App/Assets.xcassets ios/App/LiveActivityWidget/Assets.xcassets
+            if [ -d "www/images/companions" ]; then
+              for img in www/images/companions/*.png; do
+                [ -f "$img" ] || continue
+                base=$(basename "$img" .png)
+                case "$base" in *_cutout) continue ;; esac
+                setdir="ios/App/LiveActivityWidget/Assets.xcassets/${base}.imageset"
+                mkdir -p "$setdir"
+                cp "$img" "${setdir}/${base}.png"
+                sips -z 256 256 "${setdir}/${base}.png" --out "${setdir}/${base}.png" >/dev/null 2>&1 || true
+                printf '{"images":[{"filename":"%s.png","idiom":"universal"}],"info":{"author":"xcode","version":1}}\n' "$base" > "${setdir}/Contents.json"
+              done
+              echo "Bundled companion imagesets (256x256) into LiveActivityWidget/Assets.xcassets"
+            fi
             echo "Copied Assets.xcassets to ios/App/LiveActivityWidget/Assets.xcassets"
           fi
 

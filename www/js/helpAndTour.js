@@ -1364,6 +1364,10 @@
 
     function replayOnboardingFromManual() {
         closeHelpManual();
+        if (global.LZHInteractiveTour && typeof global.LZHInteractiveTour.open === 'function') {
+            global.LZHInteractiveTour.open({ replay: true });
+            return;
+        }
         startOnboardingTour({ replay: true });
     }
 

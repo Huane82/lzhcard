@@ -1699,6 +1699,7 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
         let greeting = (call.getString("greeting") ?? "準備好一起背單字了嗎？").trimmingCharacters(in: .whitespacesAndNewlines)
         let lang = (call.getString("lang") ?? "zh-TW").trimmingCharacters(in: .whitespacesAndNewlines)
 
+        let clearCustomAvatar = call.getBool("clearCustomAvatar") ?? false
         var hasAvatar = false
         if let rawB64 = call.getString("avatarBase64"), !rawB64.isEmpty {
             let cleanedB64: String
@@ -1709,11 +1710,26 @@ public class IosScreenTranslatePlugin: CAPPlugin, CAPBridgedPlugin, AVPictureInP
             }
             if let imgData = Data(base64Encoded: cleanedB64, options: .ignoreUnknownCharacters),
                !imgData.isEmpty {
-                hasAvatar = LzhSharedEcosystemStore.saveCompanionAvatarData(imgData)
+                var finalData = imgData
+                if let uiImg = UIImage(data: imgData) {
+                    let maxDim: CGFloat = 200
+                    let scale = min(1.0, maxDim / max(uiImg.size.width, uiImg.size.height, 1.0))
+                    let targetSize = CGSize(width: max(64, floor(uiImg.size.width * scale)), height: max(64, floor(uiImg.size.height * scale)))
+                    let renderer = UIGraphicsImageRenderer(size: targetSize)
+                    let resized = renderer.image { _ in
+                        uiImg.draw(in: CGRect(origin: .zero, size: targetSize))
+                    }
+                    if let jpeg = resized.jpegData(compressionQuality: 0.78), !jpeg.isEmpty {
+                        finalData = jpeg
+                    }
+                }
+                hasAvatar = LzhSharedEcosystemStore.saveCompanionAvatarData(finalData)
             }
+        } else if clearCustomAvatar {
+            LzhSharedEcosystemStore.clearCompanionAvatarData()
         }
-        if !hasAvatar, let existingUrl = LzhSharedEcosystemStore.companionAvatarFileUrl() {
-            hasAvatar = FileManager.default.fileExists(atPath: existingUrl.path)
+        if !hasAvatar && !clearCustomAvatar {
+            hasAvatar = (LzhSharedEcosystemStore.loadCompanionAvatarData() != nil)
         }
 
         let snap = LzhSharedEcosystemStore.CompanionSnapshot(

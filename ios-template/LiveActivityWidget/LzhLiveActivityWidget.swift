@@ -13,16 +13,38 @@ import AppIntents
 // MARK: - Helper: Companion Avatar Loader & Trilingual Widget Strings
 
 #if canImport(UIKit)
-private func lzhLoadCompanionUIImage() -> UIImage? {
-    guard let url = LzhSharedEcosystemStore.companionAvatarFileUrl(),
-          FileManager.default.fileExists(atPath: url.path) else {
-        return nil
+private func lzhLoadCompanionUIImage(characterId: String, isAngry: Bool) -> UIImage? {
+    let cid = characterId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let mood = isAngry ? "angry" : "happy"
+    let isCustomSlot = cid == "custom" || cid.hasPrefix("priv_")
+
+    if isCustomSlot {
+        if let data = LzhSharedEcosystemStore.loadCompanionAvatarData(),
+           let img = UIImage(data: data) {
+            return img
+        }
+        return UIImage(named: isAngry ? "sakura_angry" : "sakura_happy")
+            ?? UIImage(named: "kohaku_happy")
     }
-    return UIImage(contentsOfFile: url.path)
+
+    let safeId = cid.isEmpty ? "kohaku" : cid
+    if let bundled = UIImage(named: "\(safeId)_\(mood)") {
+        return bundled
+    }
+    if let bundledHappy = UIImage(named: "\(safeId)_happy") {
+        return bundledHappy
+    }
+    if let data = LzhSharedEcosystemStore.loadCompanionAvatarData(),
+       let img = UIImage(data: data) {
+        return img
+    }
+    return UIImage(named: isAngry ? "kohaku_angry" : "kohaku_happy")
+        ?? UIImage(named: "kohaku_happy")
 }
 #endif
 
 private struct LzhCompanionAvatarView: View {
+    let characterId: String
     let isAngry: Bool
     let isGoalDone: Bool
     let size: CGFloat
@@ -34,7 +56,7 @@ private struct LzhCompanionAvatarView: View {
                 .fill(ringColor.opacity(0.22))
                 .frame(width: size + 6, height: size + 6)
             #if canImport(UIKit)
-            if let img = lzhLoadCompanionUIImage() {
+            if let img = lzhLoadCompanionUIImage(characterId: characterId, isAngry: isAngry) {
                 Image(uiImage: img)
                     .resizable()
                     .scaledToFill()
@@ -252,9 +274,11 @@ struct LzhCompanionLiveActivityWidget: Widget {
             let target = max(1, context.state.targetReviews)
             let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
             let goalDone = context.state.todayReviews >= target
+            let storedCharId = LzhSharedEcosystemStore.loadCompanionSnapshot().characterId.trimmingCharacters(in: .whitespacesAndNewlines)
+            let activeCharId = storedCharId.isEmpty ? context.attributes.characterId : storedCharId
 
             HStack(spacing: 12) {
-                LzhCompanionAvatarView(isAngry: context.state.isAngry, isGoalDone: goalDone, size: 46)
+                LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 46)
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
@@ -320,11 +344,13 @@ struct LzhCompanionLiveActivityWidget: Widget {
             let target = max(1, context.state.targetReviews)
             let progress = min(1.0, Double(context.state.todayReviews) / Double(target))
             let goalDone = context.state.todayReviews >= target
+            let storedCharId = LzhSharedEcosystemStore.loadCompanionSnapshot().characterId.trimmingCharacters(in: .whitespacesAndNewlines)
+            let activeCharId = storedCharId.isEmpty ? context.attributes.characterId : storedCharId
 
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) {
-                        LzhCompanionAvatarView(isAngry: context.state.isAngry, isGoalDone: goalDone, size: 30)
+                        LzhCompanionAvatarView(characterId: activeCharId, isAngry: context.state.isAngry, isGoalDone: goalDone, size: 30)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(context.state.companionName)
                                 .font(.caption.weight(.bold))
@@ -517,7 +543,7 @@ struct LzhCompanionWidgetEntryView: View {
         case .systemLarge:
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
-                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 78)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 78)
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 6) {
                             Text(s.companionName)
@@ -614,7 +640,7 @@ struct LzhCompanionWidgetEntryView: View {
         case .systemMedium:
             HStack(spacing: 12) {
                 VStack(spacing: 6) {
-                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 64)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 64)
                     Text(s.companionName)
                         .font(.caption.weight(.black))
                         .foregroundColor(.white)
@@ -693,7 +719,7 @@ struct LzhCompanionWidgetEntryView: View {
             // .systemSmall
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    LzhCompanionAvatarView(isAngry: s.isAngry, isGoalDone: goalDone, size: 42)
+                    LzhCompanionAvatarView(characterId: s.characterId, isAngry: s.isAngry, isGoalDone: goalDone, size: 42)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(s.companionName)
                             .font(.caption.weight(.black))
@@ -755,6 +781,11 @@ struct LzhStudyEntry: TimelineEntry {
     let totalWords: Int
     let featuredWord: String
     let featuredMeaning: String
+    let characterId: String
+    let companionName: String
+    let isAngry: Bool
+    let todayReviews: Int
+    let targetReviews: Int
 }
 
 struct LzhStudyTimelineProvider: TimelineProvider {
@@ -765,7 +796,12 @@ struct LzhStudyTimelineProvider: TimelineProvider {
             streakDays: 7,
             totalWords: 320,
             featuredWord: "resilient",
-            featuredMeaning: "有韌性的、能迅速恢復的"
+            featuredMeaning: "有韌性的、能迅速恢復的",
+            characterId: "kohaku",
+            companionName: "小狐",
+            isAngry: false,
+            todayReviews: 12,
+            targetReviews: 20
         )
     }
 
@@ -781,13 +817,20 @@ struct LzhStudyTimelineProvider: TimelineProvider {
 
     private func loadCurrentEntry() -> LzhStudyEntry {
         let snap = LzhSharedEcosystemStore.loadSnapshot()
+        let comp = LzhSharedEcosystemStore.loadCompanionSnapshot()
+        let useCompStudy = comp.updatedAt >= snap.updatedAt && (comp.totalWords > 0 || comp.dueCount > 0 || !comp.featuredWord.isEmpty)
         return LzhStudyEntry(
             date: Date(),
-            dueCount: max(0, snap.dueCount),
-            streakDays: max(0, snap.streakDays),
-            totalWords: max(0, snap.totalWords),
-            featuredWord: snap.featuredWord,
-            featuredMeaning: snap.featuredMeaning
+            dueCount: max(0, useCompStudy ? comp.dueCount : snap.dueCount),
+            streakDays: max(0, max(snap.streakDays, comp.streakDays)),
+            totalWords: max(0, useCompStudy ? comp.totalWords : snap.totalWords),
+            featuredWord: (useCompStudy && !comp.featuredWord.isEmpty) ? comp.featuredWord : snap.featuredWord,
+            featuredMeaning: (useCompStudy && !comp.featuredMeaning.isEmpty) ? comp.featuredMeaning : snap.featuredMeaning,
+            characterId: comp.characterId.isEmpty ? "kohaku" : comp.characterId,
+            companionName: comp.companionName.isEmpty ? "小狐" : comp.companionName,
+            isAngry: comp.isAngry,
+            todayReviews: max(0, comp.todayReviews),
+            targetReviews: max(1, comp.targetReviews)
         )
     }
 }
@@ -819,6 +862,7 @@ struct LzhStudyProgressWidgetEntryView: View {
     let entry: LzhStudyEntry
 
     var body: some View {
+        let goalDone = entry.todayReviews >= max(1, entry.targetReviews)
         switch family {
         case .accessoryCircular:
             ZStack {
@@ -858,16 +902,20 @@ struct LzhStudyProgressWidgetEntryView: View {
         case .systemMedium:
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "sparkles")
-                            .font(.caption2)
-                            .foregroundColor(.mint)
-                        Text("LZHCard")
-                            .font(.caption2.weight(.black))
-                            .foregroundColor(.white.opacity(0.85))
+                    HStack(spacing: 6) {
+                        LzhCompanionAvatarView(characterId: entry.characterId, isAngry: entry.isAngry, isGoalDone: goalDone, size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(entry.companionName)
+                                .font(.caption2.weight(.black))
+                                .foregroundColor(.white)
+                                .lineLimit(1)
+                            Text("LZHCard")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(.white.opacity(0.62))
+                        }
                     }
                     Text("\(entry.dueCount)")
-                        .font(.system(size: 32, weight: .black, design: .rounded))
+                        .font(.system(size: 30, weight: .black, design: .rounded))
                         .foregroundColor(.mint)
                         .lineLimit(1)
                     Text("今日待複習卡片")
@@ -920,12 +968,13 @@ struct LzhStudyProgressWidgetEntryView: View {
                                 .foregroundColor(.black)
                         }
                         Link(destination: URL(string: "lzhcard://companion")!) {
-                            Text("伴侶")
+                            Text(entry.companionName)
                                 .font(.caption2.weight(.bold))
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
                                 .background(Color.white.opacity(0.16), in: Capsule())
                                 .foregroundColor(.white)
+                                .lineLimit(1)
                         }
                     }
                 }
@@ -939,21 +988,22 @@ struct LzhStudyProgressWidgetEntryView: View {
 
         default:
             VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 4) {
-                    Image(systemName: "rectangle.stack.fill")
-                        .font(.caption2)
-                        .foregroundColor(.mint)
-                    Text("LZHCard")
-                        .font(.caption2.weight(.black))
-                        .foregroundColor(.white.opacity(0.85))
-                    Spacer()
-                    Text("🔥 \(entry.streakDays)d")
-                        .font(.caption2.weight(.bold))
-                        .foregroundColor(.orange)
+                HStack(spacing: 6) {
+                    LzhCompanionAvatarView(characterId: entry.characterId, isAngry: entry.isAngry, isGoalDone: goalDone, size: 28)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.companionName)
+                            .font(.caption2.weight(.black))
+                            .foregroundColor(.white)
+                            .lineLimit(1)
+                        Text("🔥 \(entry.streakDays)d")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundColor(.orange)
+                    }
+                    Spacer(minLength: 0)
                 }
                 Spacer(minLength: 2)
                 Text("\(entry.dueCount)")
-                    .font(.system(size: 34, weight: .black, design: .rounded))
+                    .font(.system(size: 32, weight: .black, design: .rounded))
                     .foregroundColor(.mint)
                 Text("今日待複習")
                     .font(.caption2.weight(.bold))
