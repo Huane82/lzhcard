@@ -9,6 +9,7 @@
     [switch]$SkipWindows,
     [switch]$SkipUpload,
     [switch]$DeployHosting,
+    [long]$AttachRunId = 0,
     [string]$DriveRemote = 'gdrive',
     [string]$DriveRoot = 'lzhcard',
     [string]$PrivateStagingFolder = '你看不到我',
@@ -40,6 +41,21 @@ function Invoke-NativeSilent([string]$ExePath, [string[]]$ArgList) {
     } finally {
         $ErrorActionPreference = $prevPref
     }
+}
+
+function ConvertTo-UtcDateTime($Val) {
+    if ($null -eq $Val) { return $null }
+    if ($Val -is [DateTime]) { return $Val.ToUniversalTime() }
+    if ($Val -is [DateTimeOffset]) { return $Val.UtcDateTime }
+    $s = [string]$Val
+    $dto = [DateTimeOffset]::MinValue
+    if ([DateTimeOffset]::TryParse($s, [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$dto)) {
+        return $dto.UtcDateTime
+    }
+    if ([DateTimeOffset]::TryParse($s, [ref]$dto)) {
+        return $dto.UtcDateTime
+    }
+    return $null
 }
 
 function Write-Section([string]$Title) {
@@ -423,32 +439,51 @@ if (-not $SkipPush) {
 # 3. 觸發 GitHub Actions iOS IPA 建置（同時保留空檔給本機平行編譯）
 $iosRunId = 0
 if (-not $SkipIos) {
-    Write-Section "步驟 3/6：觸發 GitHub Actions 雲端建置 iOS IPA ($WorkflowFile @ $workflowBranch)"
-    $triggerUtc = (Get-Date).ToUniversalTime().AddSeconds(-15)
-    & $ghExe workflow run $WorkflowFile --repo $repoSlug --ref $workflowBranch
-    if ($LASTEXITCODE -ne 0) { throw "觸發 GitHub Workflow ($WorkflowFile @ $workflowBranch) 失敗！" }
+    if ($AttachRunId -gt 0) {
+        $iosRunId = $AttachRunId
+        Write-Section "步驟 3/6：接軌已啟動之 GitHub Actions iOS 建置 Run #$iosRunId"
+        Write-Host "[OK] 直接接軌既有的 GitHub iOS 雲端建置 Run #$iosRunId" -ForegroundColor Green
+        Write-Host "     即時進度網址：https://github.com/$repoSlug/actions/runs/$iosRunId" -ForegroundColor Gray
+    } else {
+        Write-Section "步驟 3/6：觸發 GitHub Actions 雲端建置 iOS IPA ($WorkflowFile @ $workflowBranch)"
+        $triggerUtc = (Get-Date).ToUniversalTime().AddSeconds(-15)
+        $dispatchLines = & $ghExe workflow run $WorkflowFile --repo $repoSlug --ref $workflowBranch 2>&1
+        $dispatchExit = $LASTEXITCODE
+        $dispatchText = ($dispatchLines | ForEach-Object { [string]$_ }) -join "`n"
+        if (-not [string]::IsNullOrWhiteSpace($dispatchText)) {
+            Write-Host $dispatchText -ForegroundColor Gray
+        }
+        if ($dispatchExit -ne 0) { throw "觸發 GitHub Workflow ($WorkflowFile @ $workflowBranch) 失敗！" }
 
-    Write-Host '[*] 等待 GitHub 建立建置任務 ID...' -ForegroundColor Cyan
-    for ($try = 1; $try -le 12; $try++) {
-        Start-Sleep -Seconds 3
-        $runsRes = Invoke-NativeSilent $ghExe @('run', 'list', '--repo', $repoSlug, '--workflow', $WorkflowFile, '--branch', $workflowBranch, '--limit', '5', '--json', 'databaseId,createdAt,status,url')
-        if ($runsRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($runsRes.Output)) {
-            $runs = @($runsRes.Output | ConvertFrom-Json)
-            foreach ($r in $runs) {
-                if (-not $r -or -not $r.createdAt) { continue }
-                $cUtc = ([DateTimeOffset]::Parse([string]$r.createdAt)).UtcDateTime
-                if ($cUtc -ge $triggerUtc) {
-                    $iosRunId = [long]$r.databaseId
-                    Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$iosRunId" -ForegroundColor Green
-                    Write-Host "     即時進度網址：$($r.url)" -ForegroundColor Gray
-                    break
+        # 優先直接從 gh workflow run 輸出解析精準 Run ID（零延遲、不受系統語系日期格式影響）
+        if ($dispatchText -match '/actions/runs/(\d+)') {
+            $iosRunId = [long]$Matches[1]
+            Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$iosRunId" -ForegroundColor Green
+            Write-Host "     即時進度網址：https://github.com/$repoSlug/actions/runs/$iosRunId" -ForegroundColor Gray
+        } else {
+            Write-Host '[*] 等待 GitHub 建立建置任務 ID...' -ForegroundColor Cyan
+            for ($try = 1; $try -le 12; $try++) {
+                Start-Sleep -Seconds 3
+                $runsRes = Invoke-NativeSilent $ghExe @('run', 'list', '--repo', $repoSlug, '--workflow', $WorkflowFile, '--branch', $workflowBranch, '--limit', '5', '--json', 'databaseId,createdAt,status,url')
+                if ($runsRes.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($runsRes.Output)) {
+                    $runs = @($runsRes.Output | ConvertFrom-Json)
+                    foreach ($r in $runs) {
+                        if (-not $r -or -not $r.createdAt) { continue }
+                        $cUtc = ConvertTo-UtcDateTime $r.createdAt
+                        if ($cUtc -and $cUtc -ge $triggerUtc) {
+                            $iosRunId = [long]$r.databaseId
+                            Write-Host "[OK] GitHub iOS 雲端建置已啟動！Run ID: #$iosRunId" -ForegroundColor Green
+                            Write-Host "     即時進度網址：$($r.url)" -ForegroundColor Gray
+                            break
+                        }
+                    }
                 }
+                if ($iosRunId -gt 0) { break }
+            }
+            if ($iosRunId -le 0) {
+                throw '已觸發 Workflow 但 36 秒內未取得 Run ID，請至 GitHub Actions 頁面確認。'
             }
         }
-        if ($iosRunId -gt 0) { break }
-    }
-    if ($iosRunId -le 0) {
-        throw '已觸發 Workflow 但 36 秒內未取得 Run ID，請至 GitHub Actions 頁面確認。'
     }
 }
 
