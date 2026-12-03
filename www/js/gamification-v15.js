@@ -342,7 +342,8 @@
             return false;
         }
         if (itemId === 'hint_card' || itemId === 'time_freeze') {
-            if (typeof global.showToast === 'function') global.showToast('此道具請在「聽音拼字挑戰」或「3D 大世界戰鬥」中直接使用！', 'info');
+            const hasW3d = Boolean(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled());
+            if (typeof global.showToast === 'function') global.showToast(hasW3d ? '此道具請在「聽音拼字挑戰」或「3D 大世界戰鬥」中直接使用！' : '此道具請在「聽音拼字挑戰」中直接使用！', 'info');
             return false;
         }
         return false;
@@ -808,6 +809,7 @@
             ? global.LZHCompanion.getHomeGreeting(state.today.reviews, state.goals.targetReviews, dueCount)
             : `今天目標 ${state.today.reviews}/${state.goals.targetReviews} 張，一起加油！`;
 
+        const showWorld3dBtn = Boolean(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled());
         v15Strip.innerHTML = `
             <div class="apple-card p-4 bg-white dark:bg-[#1C1C1E] rounded-2xl border ${isAngry ? 'border-rose-400/80 dark:border-rose-600' : 'border-slate-200/80 dark:border-slate-700/80'} space-y-3">
                 <div class="flex items-center gap-3.5">
@@ -827,7 +829,7 @@
                             <button type="button" onclick="LZHGamification.open('missions')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎯 每日任務</button>
                             <button type="button" onclick="LZHGamification.open('challenge')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🎧 聽音挑戰</button>
                             <button type="button" onclick="if(window.LZHDialogueMode) LZHDialogueMode.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">💬 情境對話</button>
-                            <button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 冒險模式</button>
+                            ${showWorld3dBtn ? `<button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🌍 冒險模式</button>` : ''}
                             <button type="button" onclick="if(window.LZHCompanion) LZHCompanion.open();" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-slate-200 hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-[11px] font-semibold transition cursor-pointer">🦊 伴侶裝扮</button>
                         </div>
                     </div>

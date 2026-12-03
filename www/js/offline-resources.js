@@ -285,9 +285,11 @@
         const totalInstalledBytes = Object.values(reg).reduce((sum, item) => sum + (Number(item && item.bytes) || 0), 0);
         const installedCount = Object.values(reg).filter((x) => x && x.installed).length;
 
-        // 依分類分組
+        // 依分類分組（正式服非管理員隱藏 3D 大世界資源包）
+        const world3dAllowed = Boolean(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled());
+        const visiblePacks = PACKS.filter((p) => p.id !== 'world-3d-pack' || world3dAllowed);
         const groups = new Map();
-        PACKS.forEach((p) => {
+        visiblePacks.forEach((p) => {
             if (!groups.has(p.category)) groups.set(p.category, []);
             groups.get(p.category).push(p);
         });

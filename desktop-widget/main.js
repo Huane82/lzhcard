@@ -408,7 +408,7 @@ function updateTrayMenu() {
     tray.setToolTip(`LZHCard 桌面翻譯小工具 (${shortcutLabel})`);
     const menu = Menu.buildFromTemplate([
         {
-            label: '開啟 LZHCard 完整電腦版（刷卡・3D 大世界）',
+            label: '開啟 LZHCard 完整電腦版（刷卡・單字學習）',
             click: () => createOrShowFullAppWindow()
         },
         {

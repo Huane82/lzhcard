@@ -17,8 +17,8 @@
         { id: 'combo_10', title: '十連斬', icon: '⚡', desc: '單局連續答對 10 個單字不中斷', rewardCoins: 40, secret: false },
         { id: 'streak_7', title: '七日不斷簽', icon: '🔥', desc: '連續學習達 7 天', rewardCoins: 100, secret: false },
         { id: 'dialogue_fan', title: '情境話癆', icon: '💬', desc: '與伴侶完成情境對話練習', rewardCoins: 40, secret: false },
-        { id: 'abyss_slayer', title: '深淵討伐者', icon: '🐉', desc: '在 3D 大世界擊敗深淵魔王（頑固單字）', rewardCoins: 120, secret: false },
-        { id: 'wish_master', title: '星海祈願師', icon: '✨', desc: '在 3D 大世界完成首次十連祈願抽卡', rewardCoins: 60, secret: false }
+        { id: 'abyss_slayer', title: '深淵討伐者', icon: '🐉', desc: '在 3D 大世界擊敗深淵魔王（頑固單字）', rewardCoins: 120, secret: false, world3dOnly: true },
+        { id: 'wish_master', title: '星海祈願師', icon: '✨', desc: '在 3D 大世界完成首次十連祈願抽卡', rewardCoins: 60, secret: false, world3dOnly: true }
     ];
 
     let unlocked = loadUnlocked();
@@ -210,15 +210,17 @@
     }
 
     function renderAchievementsGridHtml() {
-        const count = Object.keys(unlocked).length;
+        const w3dAllowed = Boolean(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled());
+        const visibleList = ACHIEVEMENTS.filter((a) => !a.world3dOnly || w3dAllowed);
+        const count = visibleList.filter((a) => isUnlocked(a.id)).length;
         return `
             <div class="p-4 rounded-2xl bg-white dark:bg-[#1C1C1E] border border-slate-200/80 dark:border-slate-700/80 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="text-sm font-bold text-slate-900 dark:text-white">🏆 成就殿堂</div>
-                    <span class="text-xs font-mono font-bold text-[#007AFF]">${count} / ${ACHIEVEMENTS.length}</span>
+                    <span class="text-xs font-mono font-bold text-[#007AFF]">${count} / ${visibleList.length}</span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    ${ACHIEVEMENTS.map((a) => {
+                    ${visibleList.map((a) => {
                         const got = isUnlocked(a.id);
                         return `
                             <div class="p-3 rounded-xl border ${got ? 'border-amber-400/60 bg-amber-50/40 dark:bg-amber-950/20' : 'border-slate-200/70 dark:border-slate-700/60 opacity-65'} flex items-center gap-2.5">

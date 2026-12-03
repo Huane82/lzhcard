@@ -1733,7 +1733,78 @@
         isClimbing = false; climbBox = null; playerVy = 0; isGrounded = true;
     }
 
+    function isStagingEnvironment() {
+        try {
+            if (global.LZH_ENV === 'staging') return true;
+            if (localStorage.getItem('lzh_env_mode') === 'staging') return true;
+            const host = String(global.location ? global.location.hostname : '').toLowerCase();
+            const port = String(global.location ? global.location.port : '');
+            if (host.includes('--staging') || host.includes('staging.') || port === '8443' || port === '3001') return true;
+        } catch (e) {}
+        return false;
+    }
+
+    function isCurrentUserAdmin() {
+        try {
+            if (global.LZHEntitlements && typeof global.LZHEntitlements.isAdmin === 'function') {
+                return Boolean(global.LZHEntitlements.isAdmin(global.userData));
+            }
+            const u = global.userData;
+            return Boolean(u && (u.isAdmin === true || u.role === 'admin'));
+        } catch (e) {
+            return false;
+        }
+    }
+
+    /**
+     * 3D 冒險大世界開放閘道：
+     * - 體驗服（Staging）：對所有使用者開放
+     * - 正式服（Production）：對一般玩家與訪客全面隱藏，僅保留給管理員帳號（isAdmin）測試
+     */
+    function isWorld3dEnabled() {
+        if (isStagingEnvironment()) return true;
+        return isCurrentUserAdmin();
+    }
+
+    function syncEntryVisibility() {
+        try {
+            const enabled = isWorld3dEnabled();
+            const wrap = document.getElementById('homeCardWorld3dWrap');
+            if (wrap) {
+                wrap.classList.toggle('hidden', !enabled);
+            }
+            const envBadge = document.getElementById('homeCardWorld3dEnvBadge');
+            if (envBadge && enabled) {
+                envBadge.textContent = isStagingEnvironment()
+                    ? tr('🧪 體驗服', '🧪 Staging', '🧪 テスト版')
+                    : tr('🔐 管理員測試', '🔐 Admin Preview', '🔐 管理者テスト');
+            }
+            if (global.LZHGamification && typeof global.LZHGamification.updateHomePortalSnippet === 'function') {
+                global.LZHGamification.updateHomePortalSnippet();
+            }
+            if (global.LZHCompanionAnalytics && typeof global.LZHCompanionAnalytics.renderIntoStats === 'function') {
+                const statsSec = document.getElementById('sec-stats');
+                if (statsSec && !statsSec.classList.contains('hidden')) {
+                    global.LZHCompanionAnalytics.renderIntoStats();
+                }
+            }
+        } catch (e) {}
+    }
+
     function open(initialFocus = '') {
+        if (!isWorld3dEnabled()) {
+            if (typeof global.showToast === 'function') {
+                global.showToast(
+                    tr(
+                        '🧪 3D 冒險大世界目前僅於體驗服（Staging）開放測試',
+                        '🧪 3D Adventure World is currently available on Staging only',
+                        '🧪 3Dアドベンチャーモードは現在テスト版（Staging）限定です'
+                    ),
+                    'info'
+                );
+            }
+            return false;
+        }
         portraitDismissed = false;
         const el = ensureModal();
         el.classList.remove('hidden');
@@ -1758,9 +1829,24 @@
         if (el) { el.classList.add('hidden'); el.classList.remove('flex'); }
     }
 
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', syncEntryVisibility);
+        } else {
+            setTimeout(syncEntryVisibility, 0);
+        }
+    }
+    if (typeof global.addEventListener === 'function') {
+        global.addEventListener('lzh:state-updated', syncEntryVisibility);
+        global.addEventListener('lzh:language-changed', syncEntryVisibility);
+    }
+
     global.LZHWorld3D = {
         open,
         close,
+        isEnabled: isWorld3dEnabled,
+        isStagingEnvironment,
+        syncEntryVisibility,
         jump: triggerPlayerJump,
         getPhysicsDebug: () => ({
             isGrounded,

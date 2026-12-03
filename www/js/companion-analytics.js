@@ -99,9 +99,10 @@
                         <i class="fa-solid fa-comments"></i>
                         <span>請${charName}針對弱點單字開情境對話特訓</span>
                     </button>
+                    ${(global.LZHWorld3D && typeof global.LZHWorld3D.isEnabled === 'function' && global.LZHWorld3D.isEnabled()) ? `
                     <button type="button" onclick="if(window.LZHWorld3D) LZHWorld3D.open('abyss');" class="py-2.5 px-3.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-rose-500/15 hover:text-rose-500 transition cursor-pointer">
                         🐉 大世界討伐頑固字
-                    </button>
+                    </button>` : ''}
                 </div>
             </div>
             ${achHtml}
