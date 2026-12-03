@@ -57,17 +57,62 @@
     let banCountdownTimer = null;
     let activeBanState = null;
 
-    // v15.7.0 遠端中控狀態（Tailscale HTTPS 加密直連本機橋接器）
+    // v15.8.0 遠端中控狀態（Tailscale HTTPS 加密直連本機橋接器・全量對話與全模型思考深度）
     const REMOTE_LS_URL = 'lzh_remote_bridge_url';
     const REMOTE_LS_TOKEN = 'lzh_remote_bridge_token';
+    const REMOTE_LS_MODEL_PREF = 'lzh_remote_bridge_model_pref';
+    const OFFICIAL_REMOTE_CONTROL_URL = 'https://antigravity.google.com/';
+    const DEFAULT_REMOTE_MODELS = [
+        { family: 'gemini-4-neon', label: 'Gemini 4 Neon', provider: 'Google', efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'xhigh', recommended: true },
+        { family: 'gemini-4-carbon', label: 'Gemini 4 Carbon', provider: 'Google', efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'high' },
+        { family: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', provider: 'Google', efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' },
+        { family: 'claude-opus-5-5', label: 'Claude Opus 5.5', provider: 'Anthropic', efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+        { family: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', provider: 'Anthropic', efforts: ['low', 'medium', 'high'], defaultEffort: 'high' },
+        { family: 'pro', label: 'Auto Pro (官方層級別名)', provider: 'Antigravity', efforts: [], defaultEffort: '' },
+        { family: 'flash', label: 'Auto Flash (官方層級別名)', provider: 'Antigravity', efforts: [], defaultEffort: '' },
+        { family: 'flash_lite', label: 'Auto Flash Lite (官方層級別名)', provider: 'Antigravity', efforts: [], defaultEffort: '' }
+    ];
+
+    function loadSavedRemoteModelPref() {
+        try {
+            const raw = localStorage.getItem(REMOTE_LS_MODEL_PREF);
+            if (raw) {
+                const p = JSON.parse(raw);
+                if (p && typeof p.family === 'string') {
+                    return {
+                        family: p.family || 'gemini-4-neon',
+                        effort: typeof p.effort === 'string' ? p.effort : 'xhigh',
+                        customId: typeof p.customId === 'string' ? p.customId : ''
+                    };
+                }
+            }
+        } catch (_) {}
+        return { family: 'gemini-4-neon', effort: 'xhigh', customId: '' };
+    }
+
+    function saveRemoteModelPref(pref) {
+        try {
+            localStorage.setItem(REMOTE_LS_MODEL_PREF, JSON.stringify(pref));
+        } catch (_) {}
+    }
+
     let remoteStatus = null;
     let remoteStatusError = '';
     let isLoadingRemoteStatus = false;
     let remoteConversations = [];
+    let remoteConvCounts = { all: 0, running: 0, pinned: 0, starred: 0, archived: 0, total: 0 };
+    let remoteConvFilter = 'all'; // 'all' | 'running' | 'pinned' | 'starred' | 'archived'
+    let remoteConvSearch = '';
     let isLoadingRemoteConvs = false;
     let selectedRemoteConvId = '';
     let selectedRemoteConvData = null;
     let isLoadingRemoteConvDetail = false;
+    let isLoadingOlderRemoteMsgs = false;
+    let remoteDetailSubTab = 'timeline'; // 'timeline' | 'artifacts'
+    let remoteArtifactPreview = null; // { relPath, name, kind, content?, blobUrl?, loading?, error? }
+    let remoteContinueMode = true; // true = continue selected conversation context, false = fresh new conversation
+    let remotePromptDraft = '';
+    let remoteTitleDraft = '';
     let remoteSendingPrompt = false;
     let remoteBuildDraft = {
         targetEnv: 'prod',
@@ -83,7 +128,7 @@
     let remoteBuildLogOffset = 0;
     let remoteBuildPollTimer = null;
     let remoteConvPollTimer = null;
-    let remoteModelChoice = 'pro';
+    let remoteModelPref = loadSavedRemoteModelPref();
 
     function getAdminUiLang() {
         try {
@@ -109,6 +154,8 @@
     function stopRemotePolling() {
         if (remoteBuildPollTimer) { clearInterval(remoteBuildPollTimer); remoteBuildPollTimer = null; }
         if (remoteConvPollTimer) { clearInterval(remoteConvPollTimer); remoteConvPollTimer = null; }
+        revokeRemoteArtifactBlob();
+        remoteArtifactPreview = null;
     }
 
     function getWorkerBase() {
@@ -762,7 +809,7 @@
     }
 
     // =========================================================================
-    // 🤖 v15.7.0 遠端中控中心（Tailscale HTTPS 直連本機 Antigravity 與三端建置上傳）
+    // 🤖 v15.8.0 遠端中控中心（完整 Antigravity 對話瀏覽／全模型低中高極高／Artifacts／三端建置上傳）
     // =========================================================================
     function getSavedRemoteConfig() {
         let url = '';
@@ -783,6 +830,84 @@
         } catch (_) {}
     }
 
+    function getRemoteModelCatalog() {
+        if (remoteStatus && Array.isArray(remoteStatus.models) && remoteStatus.models.length > 0) {
+            return remoteStatus.models;
+        }
+        return DEFAULT_REMOTE_MODELS;
+    }
+
+    function resolveActiveRemoteModelId() {
+        const pref = remoteModelPref || { family: 'gemini-4-neon', effort: 'xhigh', customId: '' };
+        if (pref.family === '__custom__') {
+            const cid = String(pref.customId || '').trim();
+            return cid || 'gemini-4-neon-xhigh';
+        }
+        const catalog = getRemoteModelCatalog();
+        const item = catalog.find((m) => m.family === pref.family) || catalog[0];
+        if (!item) return 'gemini-4-neon-xhigh';
+        if (!Array.isArray(item.efforts) || item.efforts.length === 0) {
+            return item.family;
+        }
+        const eff = item.efforts.includes(pref.effort) ? pref.effort : (item.defaultEffort || item.efforts[item.efforts.length - 1]);
+        return `${item.family}-${eff}`;
+    }
+
+    function getEffortDisplayLabel(eff) {
+        if (eff === 'low') return trRem('低 (Low)', 'Low', '低 (Low)');
+        if (eff === 'medium') return trRem('中 (Medium)', 'Medium', '中 (Medium)');
+        if (eff === 'high') return trRem('高 (High)', 'High', '高 (High)');
+        if (eff === 'xhigh') return trRem('極高 (Extra High)', 'Extra High', '極高 (Extra High)');
+        return eff;
+    }
+
+    function revokeRemoteArtifactBlob() {
+        if (remoteArtifactPreview && remoteArtifactPreview.blobUrl) {
+            try { URL.revokeObjectURL(remoteArtifactPreview.blobUrl); } catch (_) {}
+        }
+    }
+
+    function renderRemoteMarkdown(rawText) {
+        const src = String(rawText || '');
+        if (!src) return '';
+        // Extract fenced code blocks safely before inline markdown transforms
+        const codeBlocks = [];
+        let work = escapeHtml(src).replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+            const idx = codeBlocks.length;
+            codeBlocks.push(`<pre class="my-2 p-2.5 rounded-xl bg-slate-950 text-emerald-200 font-mono text-[10.5px] overflow-x-auto border border-slate-800 leading-relaxed"><code>${code.trimEnd()}</code></pre>`);
+            return `@@LZH_CODE_${idx}@@`;
+        });
+
+        const lines = work.split('\n');
+        const out = [];
+        for (const line of lines) {
+            if (/^#{1,3}\s+/.test(line)) {
+                const heading = line.replace(/^#{1,3}\s+/, '');
+                out.push(`<div class="font-black text-slate-900 dark:text-white mt-2 mb-1 text-[12.5px]">${heading}</div>`);
+            } else if (/^---+$/.test(line.trim())) {
+                out.push('<hr class="my-2 border-slate-200 dark:border-slate-700">');
+            } else if (/^\s*[-*]\s+/.test(line)) {
+                out.push(`<div class="pl-3 relative before:content-['•'] before:absolute before:left-0.5 before:text-brand-500">${line.replace(/^\s*[-*]\s+/, '')}</div>`);
+            } else if (/^\s*\d+\.\s+/.test(line)) {
+                out.push(`<div class="pl-1">${line}</div>`);
+            } else if (line.trim() === '') {
+                out.push('<div class="h-1.5"></div>');
+            } else {
+                out.push(`<div>${line}</div>`);
+            }
+        }
+        let html = out.join('');
+        // Inline code
+        html = html.replace(/`([^`\n]+)`/g, '<code class="px-1 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 font-mono text-[10.5px] text-rose-600 dark:text-rose-300">$1</code>');
+        // Bold
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong class="font-extrabold">$1</strong>');
+        // Markdown links [label](https://...)
+        html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="underline text-brand-600 dark:text-brand-400 break-all">$1</a>');
+        // Restore fenced code blocks
+        html = html.replace(/@@LZH_CODE_(\d+)@@/g, (_, idx) => codeBlocks[Number(idx)] || '');
+        return html;
+    }
+
     async function remoteBridgeFetch(path, options = {}) {
         const cfg = getSavedRemoteConfig();
         if (!cfg.url) {
@@ -799,6 +924,13 @@
             },
             body: options.body ? JSON.stringify(options.body) : undefined
         });
+        if (options.rawResponse) {
+            if (!res.ok) {
+                const errObj = await res.json().catch(() => ({}));
+                throw new Error(errObj.error || `HTTP ${res.status}`);
+            }
+            return res;
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data.ok === false) {
             throw new Error(data.error || `HTTP ${res.status}`);
@@ -833,8 +965,15 @@
         if (!remoteStatus) return;
         isLoadingRemoteConvs = true;
         try {
-            const data = await remoteBridgeFetch('/api/conversations');
+            const qs = new URLSearchParams();
+            qs.set('includeArchived', '1');
+            qs.set('filter', remoteConvFilter || 'all');
+            if (remoteConvSearch.trim()) qs.set('q', remoteConvSearch.trim());
+            const data = await remoteBridgeFetch(`/api/conversations?${qs.toString()}`);
             remoteConversations = Array.isArray(data.conversations) ? data.conversations : [];
+            if (data.counts && typeof data.counts === 'object') {
+                remoteConvCounts = { ...remoteConvCounts, ...data.counts };
+            }
             if (!selectedRemoteConvId && remoteConversations.length > 0) {
                 selectedRemoteConvId = remoteConversations[0].id;
                 await fetchRemoteConversationDetail(selectedRemoteConvId, true);
@@ -848,9 +987,15 @@
 
     async function fetchRemoteConversationDetail(convId, silent = false) {
         if (!convId) return;
+        const switching = selectedRemoteConvId !== convId;
+        if (switching) {
+            revokeRemoteArtifactBlob();
+            remoteArtifactPreview = null;
+            remoteDetailSubTab = 'timeline';
+        }
         if (!silent) isLoadingRemoteConvDetail = true;
         try {
-            const data = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}`);
+            const data = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}?limit=40`);
             selectedRemoteConvId = convId;
             selectedRemoteConvData = data;
             if (data.conversation && data.conversation.runState === 'RUN_STATE_RUNNING') {
@@ -860,10 +1005,110 @@
                 remoteConvPollTimer = null;
             }
         } catch (err) {
-            selectedRemoteConvData = { error: err.message || '載入對話失敗', messages: [] };
+            selectedRemoteConvData = { error: err.message || trRem('載入對話失敗', 'Failed to load conversation', '会話の読み込みに失敗しました'), messages: [], artifacts: [] };
         } finally {
             isLoadingRemoteConvDetail = false;
+            if (activeTab === 'remote') {
+                const activeEl = document.activeElement;
+                const isTypingInRemote = activeEl && (activeEl.id === 'adminRemotePromptInput' || activeEl.id === 'adminRemoteConvSearchInput' || activeEl.id === 'adminRemoteNewConvTitle' || activeEl.id === 'adminRemoteCustomModelInput');
+                if (silent && isTypingInRemote) {
+                    updateRemoteMessagesDomInPlace();
+                } else {
+                    renderAdminBody();
+                }
+            }
+        }
+    }
+
+    async function loadOlderRemoteMessages() {
+        if (!selectedRemoteConvId || !selectedRemoteConvData || !selectedRemoteConvData.hasMore || isLoadingOlderRemoteMsgs) return;
+        const before = selectedRemoteConvData.oldestStepIndex;
+        if (before === null || before === undefined) return;
+        isLoadingOlderRemoteMsgs = true;
+        renderAdminBody();
+        try {
+            const older = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(selectedRemoteConvId)}?limit=40&before=${encodeURIComponent(before)}`);
+            const prevMsgs = Array.isArray(older.messages) ? older.messages : [];
+            const curMsgs = Array.isArray(selectedRemoteConvData.messages) ? selectedRemoteConvData.messages : [];
+            const seenSteps = new Set(curMsgs.map((m) => m.stepIndex));
+            const merged = [...prevMsgs.filter((m) => !seenSteps.has(m.stepIndex)), ...curMsgs];
+            selectedRemoteConvData = {
+                ...selectedRemoteConvData,
+                messages: merged,
+                hasMore: Boolean(older.hasMore),
+                oldestStepIndex: older.oldestStepIndex !== null ? older.oldestStepIndex : selectedRemoteConvData.oldestStepIndex
+            };
+        } catch (err) {
+            toast(err.message || trRem('載入更早紀錄失敗', 'Failed to load older messages', '過去の履歴の読み込みに失敗しました'), 'error');
+        } finally {
+            isLoadingOlderRemoteMsgs = false;
             if (activeTab === 'remote') renderAdminBody();
+        }
+    }
+
+    async function openRemoteArtifactPreview(relPath, name, kind) {
+        if (!selectedRemoteConvId || !relPath) return;
+        revokeRemoteArtifactBlob();
+        remoteDetailSubTab = 'artifacts';
+        remoteArtifactPreview = { relPath, name: name || relPath, kind: kind || 'markdown', loading: true };
+        renderAdminBody();
+        try {
+            const qs = `?path=${encodeURIComponent(relPath)}`;
+            if (kind === 'image') {
+                const res = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(selectedRemoteConvId)}/artifact${qs}`, { rawResponse: true });
+                const blob = await res.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                remoteArtifactPreview = { relPath, name: name || relPath, kind: 'image', blobUrl, loading: false };
+            } else {
+                const data = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(selectedRemoteConvId)}/artifact${qs}`);
+                remoteArtifactPreview = { relPath, name: data.name || name || relPath, kind: 'markdown', content: data.content || '', loading: false };
+            }
+        } catch (err) {
+            remoteArtifactPreview = { relPath, name: name || relPath, kind: kind || 'markdown', error: err.message || '讀取失敗', loading: false };
+        }
+        if (activeTab === 'remote') renderAdminBody();
+    }
+
+    async function updateRemoteConversationMeta(convId, patch, successMsg) {
+        if (!convId) return;
+        try {
+            const res = await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}`, {
+                method: 'PATCH',
+                body: patch
+            });
+            if (res.conversation && selectedRemoteConvData && selectedRemoteConvId === convId) {
+                selectedRemoteConvData.conversation = { ...selectedRemoteConvData.conversation, ...res.conversation };
+            }
+            await fetchRemoteConversations();
+            if (successMsg) toast(successMsg, 'success');
+            if (activeTab === 'remote') renderAdminBody();
+        } catch (err) {
+            toast(err.message || trRem('更新對話失敗', 'Update failed', '更新に失敗しました'), 'error');
+        }
+    }
+
+    async function deleteRemoteConversationById(convId, title) {
+        if (!convId) return;
+        const msg = trRem(
+            `確定要永久刪除對話「${title || convId}」嗎？此操作無法復原（建議平時改用封存）。`,
+            `Permanently delete conversation "${title || convId}"? This cannot be undone.`,
+            `会話「${title || convId}」を完全に削除しますか？元に戻せません。`
+        );
+        const ok = typeof global.lzhConfirm === 'function' ? await global.lzhConfirm(msg) : global.confirm(msg);
+        if (!ok) return;
+        try {
+            await remoteBridgeFetch(`/api/conversations/${encodeURIComponent(convId)}`, { method: 'DELETE' });
+            if (selectedRemoteConvId === convId) {
+                selectedRemoteConvId = '';
+                selectedRemoteConvData = null;
+                revokeRemoteArtifactBlob();
+                remoteArtifactPreview = null;
+            }
+            await fetchRemoteConversations();
+            toast(trRem('已永久刪除該對話', 'Conversation deleted', '会話を削除しました'), 'success');
+            if (activeTab === 'remote') renderAdminBody();
+        } catch (err) {
+            toast(err.message || trRem('刪除對話失敗', 'Delete failed', '削除に失敗しました'), 'error');
         }
     }
 
@@ -876,7 +1121,7 @@
                 return;
             }
             await fetchRemoteConversationDetail(convId, true);
-        }, 3000);
+        }, 3500);
     }
 
     async function fetchRemoteBuildStatus(resetLogs = false) {
@@ -952,18 +1197,186 @@
         return `<span class="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">${escapeHtml(label)}: ${info.sizeMb} MB · ${escapeHtml(dt)}</span>`;
     }
 
+    function buildRemoteTimelineMarkup() {
+        if (isLoadingRemoteConvDetail) {
+            return `<div class="py-10 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>${escapeHtml(trRem('載入完整對話紀錄中...', 'Loading full transcript...', '会話履歴を読み込み中...'))}</div>`;
+        }
+        const activeMsgs = (selectedRemoteConvData && Array.isArray(selectedRemoteConvData.messages)) ? selectedRemoteConvData.messages : [];
+        if (activeMsgs.length === 0) {
+            return `<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(selectedRemoteConvData?.error || trRem('點選左側對話檢視完整時間軸與思考紀錄，或於下方選擇模型下達新任務', 'Select a conversation on the left or send a prompt below', '左の会話を選ぶか、下から指示を送信してください'))}</div>`;
+        }
+
+        const loadMoreHtml = selectedRemoteConvData.hasMore
+            ? `<div class="text-center pb-1">
+                <button type="button" id="adminRemoteLoadOlderBtn" ${isLoadingOlderRemoteMsgs ? 'disabled' : ''}
+                    class="px-3 py-1.5 rounded-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:border-brand-400 disabled:opacity-50 cursor-pointer">
+                    ${isLoadingOlderRemoteMsgs ? '⏳ ' + escapeHtml(trRem('載入更早紀錄中...', 'Loading older...', '読み込み中...')) : '⬆️ ' + escapeHtml(trRem(`載入更早的對話紀錄（共 ${selectedRemoteConvData.totalTurns || activeMsgs.length} 則）`, `Load older messages (${selectedRemoteConvData.totalTurns || activeMsgs.length} total)`, `過去の履歴を読み込む（全 ${selectedRemoteConvData.totalTurns || activeMsgs.length} 件）`))}
+                </button>
+               </div>`
+            : '';
+
+        const itemsHtml = activeMsgs.map((m) => {
+            const tsLabel = m.timestamp ? new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+
+            if (m.role === 'user') {
+                const mediaChips = Array.isArray(m.media) && m.media.length > 0
+                    ? `<div class="mt-1.5 flex flex-wrap gap-1">${m.media.map((rel) => `<button type="button" data-remote-artifact-path="${escapeHtml(rel)}" data-remote-artifact-name="${escapeHtml(rel.split('/').pop())}" data-remote-artifact-kind="image" class="px-2 py-0.5 rounded-lg bg-white/20 hover:bg-white/30 text-[10px] font-bold cursor-pointer">🖼️ ${escapeHtml(rel.split('/').pop())}</button>`).join('')}</div>`
+                    : '';
+                return `
+                    <div class="flex justify-end">
+                        <div class="max-w-[90%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-brand-600 text-white text-xs leading-relaxed shadow-2xs">
+                            <div class="whitespace-pre-wrap break-words">${escapeHtml(m.text || '')}</div>
+                            ${mediaChips}
+                            ${tsLabel ? `<div class="text-[9.5px] text-white/70 mt-1 text-right">${escapeHtml(tsLabel)}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (m.role === 'system' || m.kind === 'error') {
+                return `
+                    <div class="px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10.5px] text-amber-800 dark:text-amber-300 font-mono">
+                        ⚠️ ${escapeHtml(m.text || '')}
+                    </div>
+                `;
+            }
+
+            const hasThinking = Boolean(m.thinking && m.thinking.trim());
+            const toolCount = Array.isArray(m.toolCalls) ? m.toolCalls.length : 0;
+            const modelPill = m.model
+                ? `<span class="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 font-mono text-[9.5px] font-bold">${escapeHtml(m.model)}</span>`
+                : '';
+            const tokPill = (m.tokens && (m.tokens.input || m.tokens.output))
+                ? `<span class="text-[9.5px] text-slate-400 font-mono">↑${Number(m.tokens.input || 0).toLocaleString()} · ↓${Number(m.tokens.output || 0).toLocaleString()}</span>`
+                : '';
+
+            const thinkingBlock = hasThinking
+                ? `<details class="mb-2 rounded-xl bg-slate-200/60 dark:bg-slate-800/80 border border-slate-300/60 dark:border-slate-700 px-2.5 py-1.5 text-[11px]">
+                    <summary class="cursor-pointer font-bold text-slate-600 dark:text-slate-300 select-none">🧠 ${escapeHtml(trRem('查看思考過程 (Thinking)', 'Show Thinking Process', '思考プロセスを表示'))}</summary>
+                    <div class="mt-1.5 text-slate-600 dark:text-slate-300 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(m.thinking)}</div>
+                   </details>`
+                : '';
+
+            const toolsBlock = toolCount > 0
+                ? `<details class="mb-2 rounded-xl bg-sky-50/70 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-800/70 px-2.5 py-1.5 text-[11px]">
+                    <summary class="cursor-pointer font-bold text-sky-700 dark:text-sky-300 select-none">🔧 ${escapeHtml(trRem(`執行工具步驟（共 ${toolCount} 步）`, `Tool Activity (${toolCount} steps)`, `ツール実行（${toolCount} 件）`))}</summary>
+                    <div class="mt-1.5 space-y-1 font-mono text-[10px]">
+                        ${m.toolCalls.map((tc) => `<div class="flex items-start gap-1.5 text-slate-700 dark:text-slate-300"><span class="px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200 shrink-0">${escapeHtml(tc.name)}</span><span class="break-all opacity-90">${escapeHtml(tc.detail || '')}</span></div>`).join('')}
+                    </div>
+                   </details>`
+                : '';
+
+            if (m.kind === 'activity' && !m.text) {
+                return `
+                    <div class="max-w-[94%] rounded-2xl p-2.5 bg-white/80 dark:bg-slate-900/70 border border-dashed border-slate-300 dark:border-slate-700 text-xs">
+                        <div class="flex items-center flex-wrap gap-1.5 mb-1.5">
+                            <span class="text-[10px] font-extrabold text-sky-600 dark:text-sky-400">⚙️ ${escapeHtml(trRem('AI 背景作業步驟', 'Agent Background Activity', 'AI バックグラウンド作業'))}</span>
+                            ${modelPill}
+                            ${tsLabel ? `<span class="text-[9.5px] text-slate-400 ml-auto">${escapeHtml(tsLabel)}</span>` : ''}
+                        </div>
+                        ${thinkingBlock}
+                        ${toolsBlock}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="flex justify-start">
+                    <div class="max-w-[94%] px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 text-xs leading-relaxed shadow-2xs space-y-1">
+                        <div class="flex items-center flex-wrap gap-1.5 pb-1 border-b border-slate-100 dark:border-slate-800">
+                            <span class="text-[10.5px] font-black text-brand-600 dark:text-brand-400">🤖 Antigravity</span>
+                            ${modelPill}
+                            ${tokPill}
+                            ${tsLabel ? `<span class="text-[9.5px] text-slate-400 ml-auto">${escapeHtml(tsLabel)}</span>` : ''}
+                        </div>
+                        ${thinkingBlock}
+                        ${toolsBlock}
+                        <div class="break-words">${renderRemoteMarkdown(m.text || '')}</div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        return `${loadMoreHtml}${itemsHtml}`;
+    }
+
+    function updateRemoteMessagesDomInPlace() {
+        const box = document.getElementById('adminRemoteConvMessagesBox');
+        if (!box || remoteDetailSubTab !== 'timeline') return;
+        const wasNearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 80;
+        box.innerHTML = buildRemoteTimelineMarkup();
+        bindRemoteTimelineOnlyEvents();
+        if (wasNearBottom) box.scrollTop = box.scrollHeight;
+    }
+
+    function buildRemoteArtifactsMarkup() {
+        const artifacts = (selectedRemoteConvData && Array.isArray(selectedRemoteConvData.artifacts)) ? selectedRemoteConvData.artifacts : [];
+        const previewHtml = remoteArtifactPreview
+            ? `<div class="mb-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-brand-300 dark:border-brand-700 space-y-2">
+                <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-700">
+                    <span class="text-xs font-black text-slate-900 dark:text-white truncate">📄 ${escapeHtml(remoteArtifactPreview.name)}</span>
+                    <button type="button" id="adminRemoteCloseArtifactBtn" class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold cursor-pointer">✕ ${escapeHtml(trRem('關閉預覽', 'Close', '閉じる'))}</button>
+                </div>
+                ${remoteArtifactPreview.loading
+                    ? `<div class="py-6 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-1"></i>${escapeHtml(trRem('載入檔案中...', 'Loading...', '読み込み中...'))}</div>`
+                    : remoteArtifactPreview.error
+                        ? `<div class="text-xs text-rose-500 font-bold">⚠️ ${escapeHtml(remoteArtifactPreview.error)}</div>`
+                        : remoteArtifactPreview.kind === 'image' && remoteArtifactPreview.blobUrl
+                            ? `<div class="text-center"><img src="${escapeHtml(remoteArtifactPreview.blobUrl)}" alt="${escapeHtml(remoteArtifactPreview.name)}" class="max-h-72 mx-auto rounded-lg border border-slate-200 dark:border-slate-700"></div>`
+                            : `<div class="text-xs leading-relaxed max-h-64 overflow-y-auto">${renderRemoteMarkdown(remoteArtifactPreview.content || '')}</div>`
+                }
+               </div>`
+            : '';
+
+        if (artifacts.length === 0) {
+            return `${previewHtml}<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(trRem('此對話目前尚無可預覽的企劃書 (.md) 或驗證截圖', 'No markdown artifacts or screenshots in this conversation yet', 'この会話にはまだドキュメントやスクリーンショットがありません'))}</div>`;
+        }
+
+        return `${previewHtml}<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${artifacts.map((a) => {
+            const icon = a.kind === 'image' ? '🖼️' : '📝';
+            const catLabel = a.category === 'screenshot'
+                ? trRem('驗證截圖', 'Screenshot', 'スクショ')
+                : a.category === 'upload'
+                    ? trRem('上傳圖片', 'Upload', 'アップロード')
+                    : trRem('企劃／報告', 'Artifact', 'ドキュメント');
+            return `
+                <button type="button" data-remote-artifact-path="${escapeHtml(a.relPath)}" data-remote-artifact-name="${escapeHtml(a.name)}" data-remote-artifact-kind="${escapeHtml(a.kind)}"
+                    class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-brand-400 text-left transition cursor-pointer">
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${icon} ${escapeHtml(a.name)}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[9.5px] font-bold text-slate-500 shrink-0">${escapeHtml(catLabel)}</span>
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">${a.sizeKb} KB · ${a.mtime ? escapeHtml(new Date(a.mtime).toLocaleString()) : ''}</div>
+                </button>
+            `;
+        }).join('')}</div>`;
+    }
+
     function renderAdminRemoteHtml() {
         const cfg = getSavedRemoteConfig();
         const isOnline = Boolean(remoteStatus && remoteStatus.ok);
         const agyOk = Boolean(isOnline && remoteStatus.antigravity && remoteStatus.antigravity.reachable);
         const buildRunning = Boolean(remoteBuildJob && remoteBuildJob.status === 'running');
         const isProd = remoteBuildDraft.targetEnv !== 'staging';
+        const catalog = getRemoteModelCatalog();
+        const selectedModelObj = catalog.find((m) => m.family === remoteModelPref.family) || null;
+        const resolvedModelId = resolveActiveRemoteModelId();
+        const activeConvMeta = selectedRemoteConvData?.conversation || remoteConversations.find((c) => c.id === selectedRemoteConvId) || null;
+        const artifactCount = (selectedRemoteConvData && Array.isArray(selectedRemoteConvData.artifacts)) ? selectedRemoteConvData.artifacts.length : 0;
 
         const statusPill = isLoadingRemoteStatus
             ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">⏳ ${escapeHtml(trRem('連線檢測中...', 'Connecting...', '接続確認中...'))}</span>`
             : isOnline
                 ? `<span class="px-2.5 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold">🟢 ${escapeHtml(trRem('本機橋接已連線', 'PC Bridge Online', 'PCブリッジ接続済み'))} (${escapeHtml(remoteStatus.hostname || 'PC')})</span>`
                 : `<span class="px-2.5 py-1 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-extrabold">⚪ ${escapeHtml(trRem('尚未連線', 'Offline', '未接続'))}</span>`;
+
+        const filterPills = [
+            { id: 'all', label: trRem(`全部 (${remoteConvCounts.all})`, `All (${remoteConvCounts.all})`, `すべて (${remoteConvCounts.all})`) },
+            { id: 'running', label: trRem(`執行中 (${remoteConvCounts.running})`, `Running (${remoteConvCounts.running})`, `実行中 (${remoteConvCounts.running})`) },
+            { id: 'pinned', label: `📌 ${remoteConvCounts.pinned}` },
+            { id: 'starred', label: `⭐ ${remoteConvCounts.starred}` },
+            { id: 'archived', label: trRem(`📦 封存 (${remoteConvCounts.archived})`, `📦 Archived (${remoteConvCounts.archived})`, `📦 アーカイブ (${remoteConvCounts.archived})`) }
+        ];
 
         const convRowsHtml = remoteConversations.length > 0
             ? remoteConversations.map((c) => {
@@ -972,33 +1385,34 @@
                 return `
                     <button type="button" data-remote-conv-id="${escapeHtml(c.id)}"
                         class="w-full text-left p-2.5 rounded-xl border transition cursor-pointer ${active
-                            ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-400 dark:border-brand-600'
+                            ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-400 dark:border-brand-600 shadow-2xs'
                             : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
                         <div class="flex items-center justify-between gap-1.5">
-                            <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(c.title || trRem('未命名對話', 'Untitled', '無題の会話'))}</span>
-                            <span class="text-[10px] font-bold shrink-0 ${running ? 'text-sky-600 animate-pulse' : 'text-emerald-600'}">${running ? '🔵 執行中' : '🟢 IDLE'}</span>
+                            <span class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${c.pinned ? '📌 ' : ''}${c.starred ? '⭐ ' : ''}${escapeHtml(c.title || trRem('未命名對話', 'Untitled', '無題の会話'))}</span>
+                            <span class="text-[10px] font-bold shrink-0 ${running ? 'text-sky-600 animate-pulse' : 'text-emerald-600'}">${running ? '🔵' : '🟢'}</span>
                         </div>
-                        <div class="text-[10px] text-slate-400 mt-0.5 truncate">${c.updateTime ? escapeHtml(new Date(c.updateTime).toLocaleString()) : escapeHtml(c.id.slice(0, 12))}</div>
+                        <div class="flex items-center justify-between gap-1 mt-0.5 text-[10px] text-slate-400">
+                            <span class="truncate">${c.updateTime ? escapeHtml(new Date(c.updateTime).toLocaleString()) : escapeHtml(c.id.slice(0, 12))}</span>
+                            ${c.archived ? `<span class="px-1 rounded bg-slate-200 dark:bg-slate-700 text-[9px] shrink-0">${escapeHtml(trRem('封存', 'Archived', '保管'))}</span>` : ''}
+                        </div>
                     </button>
                 `;
             }).join('')
-            : `<div class="py-6 text-center text-xs text-slate-400">${escapeHtml(isLoadingRemoteConvs ? trRem('讀取對話中...', 'Loading...', '読み込み中...') : trRem('尚無可顯示的 Antigravity 對話', 'No conversations yet', '会話履歴がありません'))}</div>`;
+            : `<div class="py-8 text-center text-xs text-slate-400">${escapeHtml(isLoadingRemoteConvs ? trRem('讀取全部對話中...', 'Loading conversations...', '会話一覧を読み込み中...') : trRem('找不到符合條件的 Antigravity 對話', 'No matching conversations', '該当する会話がありません'))}</div>`;
 
-        const activeMsgs = (selectedRemoteConvData && Array.isArray(selectedRemoteConvData.messages)) ? selectedRemoteConvData.messages : [];
-        const convDetailHtml = isLoadingRemoteConvDetail
-            ? `<div class="py-10 text-center text-xs text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>${escapeHtml(trRem('載入對話紀錄中...', 'Loading transcript...', '履歴を読み込み中...'))}</div>`
-            : activeMsgs.length > 0
-                ? activeMsgs.map((m) => {
-                    const isUser = m.role === 'user';
-                    return `
-                        <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
-                            <div class="max-w-[88%] px-3 py-2 rounded-2xl text-xs whitespace-pre-wrap break-words leading-relaxed ${isUser
-                                ? 'bg-brand-600 text-white rounded-br-sm'
-                                : 'bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-sm'}">${escapeHtml(m.text)}</div>
-                        </div>
-                    `;
-                }).join('')
-                : `<div class="py-10 text-center text-xs text-slate-400">${escapeHtml(selectedRemoteConvData?.error || trRem('點選左側對話檢視紀錄，或直接在下方輸入新任務交辦給 Antigravity', 'Select a conversation on the left or send a new prompt below', '左の会話を選ぶか、下から新しい指示を送信してください'))}</div>`;
+        const effortButtonsHtml = (selectedModelObj && Array.isArray(selectedModelObj.efforts) && selectedModelObj.efforts.length > 0)
+            ? `<div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">${escapeHtml(trRem('思考深度：', 'Reasoning Effort:', '思考レベル：'))}</span>
+                ${selectedModelObj.efforts.map((eff) => {
+                    const activeEff = (selectedModelObj.efforts.includes(remoteModelPref.effort) ? remoteModelPref.effort : selectedModelObj.defaultEffort) === eff;
+                    return `<button type="button" data-remote-effort="${escapeHtml(eff)}" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition cursor-pointer ${activeEff
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:border-brand-400'}">${escapeHtml(getEffortDisplayLabel(eff))}</button>`;
+                }).join('')}
+               </div>`
+            : (remoteModelPref.family === '__custom__'
+                ? `<input id="adminRemoteCustomModelInput" type="text" value="${escapeHtml(remoteModelPref.customId || '')}" placeholder="${escapeHtml(trRem('輸入任意官方 Model ID（例如 gemini-4-neon-xhigh）', 'Enter custom Model ID (e.g. gemini-4-neon-xhigh)', '任意の Model ID を入力'))}" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">`
+                : `<span class="text-[11px] text-slate-500 dark:text-slate-400">${escapeHtml(trRem('此別名自動套用官方預設深度', 'Uses official default reasoning tier', '公式デフォルトの思考レベルを自動適用'))}</span>`);
 
         const buildLogsHtml = remoteBuildLogs.length > 0
             ? remoteBuildLogs.map((l) => `<div class="${l.level === 'err' ? 'text-rose-400' : 'text-emerald-300/90'} leading-relaxed"><span class="text-slate-500 mr-1.5">[${escapeHtml(l.ts || '')}]</span>${escapeHtml(l.text || '')}</div>`).join('')
@@ -1006,28 +1420,34 @@
 
         return `
             <div class="space-y-4">
-                <!-- 1. 連線設定與電腦端健康狀態 -->
+                <!-- 1. 連線設定、電腦端健康狀態與官方 Remote Control 快捷入口 -->
                 <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-sm font-black text-slate-900 dark:text-white">🖥️ ${escapeHtml(trRem('本機 Windows 遠端橋接（Tailscale HTTPS）', 'Local PC Bridge (Tailscale HTTPS)', 'ローカルPCブリッジ（Tailscale HTTPS）'))}</span>
                             ${statusPill}
                         </div>
-                        <button type="button" id="adminRemoteRefreshBtn" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-brand-400 cursor-pointer">
-                            🔄 ${escapeHtml(trRem('刷新狀態', 'Refresh', '更新'))}
-                        </button>
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <a href="${OFFICIAL_REMOTE_CONTROL_URL}" target="_blank" rel="noopener noreferrer"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition shadow-2xs inline-flex items-center gap-1">
+                                📱 ${escapeHtml(trRem('開啟官方 Remote Control', 'Official Remote Control', '公式 Remote Control'))}
+                            </a>
+                            <button type="button" id="adminRemoteRefreshBtn" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-brand-400 cursor-pointer">
+                                🔄 ${escapeHtml(trRem('刷新狀態', 'Refresh', '更新'))}
+                            </button>
+                        </div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
                             <label class="block text-[11px] font-bold text-slate-500 mb-1">${escapeHtml(trRem('Tailscale HTTPS 橋接網址', 'Tailscale HTTPS Bridge URL', 'Tailscale HTTPS URL'))}</label>
-                            <input id="adminRemoteUrlInput" type="url" value="${escapeHtml(cfg.url)}" placeholder="https://your-pc.tailee5605.ts.net"
+                            <input id="adminRemoteUrlInput" type="url" value="${escapeHtml(cfg.url)}" placeholder="https://huane82.tailee5605.ts.net"
                                 class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-slate-500 mb-1">${escapeHtml(trRem('32 碼本機配對密鑰（雙重驗證）', '32-Char Local Pairing Token', '32文字ペアリングキー'))}</label>
                             <div class="flex gap-1.5">
-                                <input id="adminRemoteTokenInput" type="password" value="${escapeHtml(cfg.token)}" placeholder="貼上啟動遠端中控橋接.bat 顯示的密鑰"
+                                <input id="adminRemoteTokenInput" type="password" value="${escapeHtml(cfg.token)}" placeholder="${escapeHtml(trRem('貼上 啟動遠端中控橋接.bat 顯示的密鑰', 'Paste 32-char token from PC bridge', 'PCブリッジに表示されたキーを貼付'))}"
                                     class="flex-1 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white">
                                 <button type="button" id="adminRemoteSaveConnBtn" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-extrabold shrink-0 cursor-pointer">
                                     ${escapeHtml(trRem('連線', 'Connect', '接続'))}
@@ -1038,7 +1458,7 @@
 
                     ${remoteStatusError ? `
                         <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-[11px] text-rose-700 dark:text-rose-300 font-semibold">
-                            ⚠️ ${escapeHtml(remoteStatusError)} — ${escapeHtml(trRem('請確認電腦已執行「啟動遠端中控橋接.bat」或已啟用開機自動啟動。', 'Ensure start-remote-bridge is running on your PC.', 'PCでリモートブリッジが起動しているか確認してください。'))}
+                            ⚠️ ${escapeHtml(remoteStatusError)} — ${escapeHtml(trRem('請確認電腦已登入 Tailscale 並執行「啟動遠端中控橋接.bat」。', 'Ensure Tailscale is signed in and local bridge is running on your PC.', 'PCでTailscaleにログインし、ブリッジが起動しているか確認してください。'))}
                         </div>
                     ` : ''}
 
@@ -1055,12 +1475,138 @@
                     ` : ''}
                 </div>
 
-                <!-- 2. 遠端觸發三端建置與 Google 雲端硬碟雙軌發佈 -->
+                <!-- 2. Antigravity 完整版遠端工作區（全量對話管理＋完整時間軸＋思考/工具/Artifacts＋全模型低中高極高） -->
+                <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3 shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h4 class="text-sm font-black text-slate-900 dark:text-white">🤖 ${escapeHtml(trRem('Antigravity 完整對話紀錄與多模型控制台', 'Antigravity Full Conversations & Model Console', 'Antigravity 会話履歴・マルチモデル制御'))}</h4>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('檢視全部對話時間軸、AI 思考過程、工具執行紀錄與 Artifacts 企劃截圖，自由切換全模型與低／中／高／極高深度', 'Inspect full transcripts, thinking, tool logs & artifacts, and dispatch with any model & reasoning effort', '全会話履歴・思考プロセス・ツール実行・ドキュメントを閲覧し、モデルと深度を自由に指定'))}</p>
+                        </div>
+                        <button type="button" id="adminRemoteReloadConvsBtn" ${!isOnline ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                            🔄 ${escapeHtml(trRem('同步全部對話', 'Sync All', 'すべて同期'))}
+                        </button>
+                    </div>
+
+                    <!-- 搜尋列與 5 類篩選膠囊 -->
+                    <div class="space-y-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input id="adminRemoteConvSearchInput" type="search" value="${escapeHtml(remoteConvSearch)}"
+                                placeholder="${escapeHtml(trRem('搜尋對話標題、摘要或標籤...', 'Search conversation title, summary or tags...', 'タイトル・要約・タグを検索...'))}"
+                                class="flex-1 min-w-[180px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
+                            <div class="flex flex-wrap items-center gap-1">
+                                ${filterPills.map((fp) => `
+                                    <button type="button" data-remote-filter="${escapeHtml(fp.id)}"
+                                        class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${remoteConvFilter === fp.id
+                                            ? 'bg-brand-600 text-white shadow-2xs'
+                                            : 'bg-slate-100 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'}">${escapeHtml(fp.label)}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 對話列表與完整閱讀區 -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                        <div class="lg:col-span-4 space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
+                            ${convRowsHtml}
+                        </div>
+                        <div class="lg:col-span-8 flex flex-col rounded-2xl bg-slate-50/80 dark:bg-slate-900/55 border border-slate-200 dark:border-slate-700 overflow-hidden">
+                            ${activeConvMeta ? `
+                                <div class="px-3 py-2 bg-white/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                                        <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
+                                            <span class="text-xs font-black text-slate-900 dark:text-white truncate">${escapeHtml(activeConvMeta.title || trRem('對話詳情', 'Conversation', '会話詳細'))}</span>
+                                            ${activeConvMeta.lastModel ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-mono text-[9.5px] font-bold">${escapeHtml(activeConvMeta.lastModel)}</span>` : ''}
+                                            <span class="text-[10px] font-bold ${activeConvMeta.runState === 'RUN_STATE_RUNNING' ? 'text-sky-600 animate-pulse' : 'text-emerald-600'}">${activeConvMeta.runState === 'RUN_STATE_RUNNING' ? trRem('🔵 執行中', '🔵 Running', '🔵 実行中') : '🟢 IDLE'}</span>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <button type="button" id="adminRemotePinConvBtn" title="${escapeHtml(trRem('釘選／取消釘選', 'Pin / Unpin', 'ピン留め'))}" class="px-2 py-1 rounded-lg text-xs cursor-pointer ${activeConvMeta.pinned ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'}">📌</button>
+                                            <button type="button" id="adminRemoteStarConvBtn" title="${escapeHtml(trRem('星號收藏', 'Star / Unstar', 'お気に入り'))}" class="px-2 py-1 rounded-lg text-xs cursor-pointer ${activeConvMeta.starred ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-700' : 'bg-slate-100 dark:bg-slate-700 text-slate-500'}">⭐</button>
+                                            <button type="button" id="adminRemoteRenameConvBtn" title="${escapeHtml(trRem('重新命名', 'Rename', '名前変更'))}" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs cursor-pointer">✏️</button>
+                                            <button type="button" id="adminRemoteArchiveConvBtn" title="${escapeHtml(activeConvMeta.archived ? trRem('取消封存', 'Unarchive', 'アーカイブ解除') : trRem('封存對話', 'Archive', 'アーカイブ'))}" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs cursor-pointer">📦</button>
+                                            <button type="button" id="adminRemoteDeleteConvBtn" title="${escapeHtml(trRem('永久刪除', 'Delete', '完全削除'))}" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 text-xs cursor-pointer">🗑️</button>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" data-remote-detail-tab="timeline" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${remoteDetailSubTab === 'timeline' ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">
+                                            💬 ${escapeHtml(trRem(`對話時間軸 (${selectedRemoteConvData?.totalTurns || 0})`, `Timeline (${selectedRemoteConvData?.totalTurns || 0})`, `タイムライン (${selectedRemoteConvData?.totalTurns || 0})`))}
+                                        </button>
+                                        <button type="button" data-remote-detail-tab="artifacts" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer ${remoteDetailSubTab === 'artifacts' ? 'bg-brand-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">
+                                            📄 ${escapeHtml(trRem(`Artifacts 企劃與截圖 (${artifactCount})`, `Artifacts & Shots (${artifactCount})`, `ドキュメント＆画像 (${artifactCount})`))}
+                                        </button>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            <div id="adminRemoteConvMessagesBox" class="p-3 max-h-[360px] overflow-y-auto space-y-2.5">
+                                ${remoteDetailSubTab === 'artifacts' ? buildRemoteArtifactsMarkup() : buildRemoteTimelineMarkup()}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 全模型＋思考強度（低／中／高／極高）派工輸入區 -->
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/65 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                        <!-- 延續既有對話 vs 開啟新對話切換 -->
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <button type="button" data-remote-compose-mode="continue" ${!activeConvMeta ? 'disabled' : ''}
+                                    class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer disabled:opacity-45 ${(remoteContinueMode && activeConvMeta)
+                                        ? 'bg-indigo-600 text-white border-indigo-600'
+                                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}">
+                                    🔗 ${escapeHtml(trRem('延續目前對話脈絡派工', 'Continue Selected Context', '選択中の会話を引き継ぐ'))}
+                                </button>
+                                <button type="button" data-remote-compose-mode="new"
+                                    class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition cursor-pointer ${(!remoteContinueMode || !activeConvMeta)
+                                        ? 'bg-brand-600 text-white border-brand-600'
+                                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600'}">
+                                    ✨ ${escapeHtml(trRem('開啟全新對話', 'New Conversation', '新規会話を作成'))}
+                                </button>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-[10.5px] font-mono font-bold text-slate-700 dark:text-slate-300">
+                                Model ID: ${escapeHtml(resolvedModelId)}
+                            </span>
+                        </div>
+
+                        <!-- 完整模型家族＋低中高極高選擇器 -->
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
+                            <div class="md:col-span-5">
+                                <select id="adminRemoteModelFamilySelect" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-extrabold text-slate-900 dark:text-white">
+                                    ${catalog.map((m) => `<option value="${escapeHtml(m.family)}" ${remoteModelPref.family === m.family ? 'selected' : ''}>${escapeHtml(m.label)} (${escapeHtml(m.provider)})</option>`).join('')}
+                                    <option value="__custom__" ${remoteModelPref.family === '__custom__' ? 'selected' : ''}>✏️ ${escapeHtml(trRem('自訂 Model ID...', 'Custom Model ID...', 'カスタム Model ID...'))}</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-7">
+                                ${effortButtonsHtml}
+                            </div>
+                        </div>
+
+                        <input id="adminRemoteNewConvTitle" type="text" value="${escapeHtml(remoteTitleDraft)}"
+                            placeholder="${escapeHtml(trRem('任務標題（選填；延續對話時留空將自動命名）', 'Task title (optional)', 'タスクタイトル（任意）'))}"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
+                        <textarea id="adminRemotePromptInput" rows="3"
+                            placeholder="${escapeHtml((remoteContinueMode && activeConvMeta)
+                                ? trRem(`輸入要延續「${activeConvMeta.title}」的後續指令或需求...`, `Continue "${activeConvMeta.title}" with your next instruction...`, `「${activeConvMeta.title}」の続きの指示を入力...`)
+                                : trRem('輸入想交辦給 Antigravity 的新需求、修 Bug 指令或提問...', 'Type your prompt or task for Antigravity...', 'Antigravity への指示や質問を入力...'))}"
+                            class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">${escapeHtml(remotePromptDraft)}</textarea>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-[10.5px] text-slate-500 dark:text-slate-400">
+                                ${(remoteContinueMode && activeConvMeta)
+                                    ? escapeHtml(trRem(`將自動附帶原對話（${activeConvMeta.title}）最近脈絡送出執行`, `Will attach recent context from "${activeConvMeta.title}"`, `元の会話の文脈を引き継いで実行します`))
+                                    : escapeHtml(trRem('需要即時核准權限彈窗時，請點上方「開啟官方 Remote Control」', 'For live permission prompts, use Official Remote Control above', '権限承認が必要な場合は上の公式 Remote Control をご利用ください'))}
+                            </span>
+                            <button type="button" id="adminRemoteSendPromptBtn" ${(!isOnline || !agyOk || remoteSendingPrompt) ? 'disabled' : ''}
+                                class="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
+                                ✨ ${escapeHtml(remoteSendingPrompt ? trRem('發送中...', 'Sending...', '送信中...') : trRem('送出給 Antigravity 執行', 'Send to Antigravity', 'Antigravity へ送信'))}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 遠端觸發三端建置與 Google 雲端硬碟雙軌發佈 -->
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3 shadow-2xs">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h4 class="text-sm font-black text-slate-900 dark:text-white">🚀 ${escapeHtml(trRem('遠端一鍵建置並上傳 Google 雲端硬碟', 'Remote Build & Google Drive Release', 'リモート一括ビルド＆Googleドライブ配布'))}</h4>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('不改設定直接點確認＝預設全三端一次到位；可自由切換測試服／正式服與複選輸出平台', 'Click Confirm directly for full all-in-one build, or customize branch & platforms below', '設定を変えずに実行で全3プラットフォーム一括ビルド＆配布'))}</p>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('不改設定直接點確認＝預設全三端一次到位；正式服已升級雲端伺服器端秒速同步「你看不到我」', 'Click Confirm for all 3 platforms; prod now uses instant server-side Drive mirroring', '設定そのまま実行で全3プラットフォーム一括ビルド＆高速同期'))}</p>
                         </div>
                         <span id="adminRemoteBuildStatusBadge" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${buildRunning ? 'bg-sky-100 text-sky-700 animate-pulse' : (remoteBuildJob?.status === 'success' ? 'bg-emerald-100 text-emerald-700' : (remoteBuildJob?.status === 'failed' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'))}">
                             ${escapeHtml(buildRunning
@@ -1079,7 +1625,7 @@
                             ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/35'
                             : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:border-slate-300'}">
                             <div class="text-xs font-black text-emerald-700 dark:text-emerald-300">🚀 ${escapeHtml(trRem('正式服（連帶更新測試服）', 'Production (+ Sync Staging)', '本番環境（テスト環境も同時更新）'))}</div>
-                            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('推 main + staging 分支 → 覆蓋 lzhcard/蘋果・安卓・Windows電腦 並同步更新「你看不到我」', 'Push main + staging → Overwrite public folders & private staging folder', 'main+stagingへpushし公開フォルダ＆非公開フォルダを同時更新'))}</div>
+                            <div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('推 main + staging 分支 → 覆蓋 lzhcard/蘋果・安卓・Windows電腦 並秒速鏡像至「你看不到我」', 'Push main + staging → Overwrite public folders & mirror to private staging folder', 'main+stagingへpushし公開＆非公開フォルダを同時更新'))}</div>
                         </button>
                         <button type="button" data-remote-env="staging" class="p-3 rounded-xl border-2 text-left transition cursor-pointer ${!isProd
                             ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35'
@@ -1110,7 +1656,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
                         <div class="sm:col-span-2">
                             <input id="adminRemoteCommitMsg" type="text" value="${escapeHtml(remoteBuildDraft.commitMessage)}"
-                                placeholder="${escapeHtml(trRem('Commit 說明（留空自動填入今日日期時間，例：2026-12-03 23:45）', 'Commit message (leave blank to auto-fill current date & time)', 'コミットメッセージ（空欄時は現在日時を自動入力）'))}"
+                                placeholder="${escapeHtml(trRem('Commit 說明（留空自動填入今日日期時間，例：2026-12-04 01:45）', 'Commit message (leave blank to auto-fill current date & time)', 'コミットメッセージ（空欄時は現在日時を自動入力）'))}"
                                 class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white">
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-[11px] font-bold text-slate-600 dark:text-slate-300">
@@ -1143,52 +1689,32 @@
                         ${buildLogsHtml}
                     </div>
                 </div>
-
-                <!-- 3. Antigravity 遠端對話與任務下達 -->
-                <div class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3 shadow-2xs">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <h4 class="text-sm font-black text-slate-900 dark:text-white">🤖 ${escapeHtml(trRem('遠端連線 Antigravity AI 對話與派工', 'Remote Antigravity AI Conversations', 'Antigravity AI リモート会話・指示'))}</h4>
-                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(trRem('檢視電腦端 Antigravity 最新對話進度與回覆，或直接下達新開發／除錯指令', 'Inspect live Antigravity conversations on your PC or launch a new task remotely', 'PC上のAntigravity会話履歴・進行状況の確認や新規タスク指示が可能'))}</p>
-                        </div>
-                        <button type="button" id="adminRemoteReloadConvsBtn" ${!isOnline ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 disabled:opacity-50 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
-                            🔄 ${escapeHtml(trRem('重整對話', 'Reload', '再読込'))}
-                        </button>
-                    </div>
-
-                    <!-- 發送新任務給 Antigravity -->
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input id="adminRemoteNewConvTitle" type="text" placeholder="${escapeHtml(trRem('任務標題（選填）', 'Task title (optional)', 'タスクタイトル（任意）'))}"
-                                class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white">
-                            <select id="adminRemoteModelSelect" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white">
-                                <option value="pro" ${remoteModelChoice === 'pro' ? 'selected' : ''}>🧠 Pro (${escapeHtml(trRem('完整思考・推薦', 'Deep Reasoning', '高精度'))})</option>
-                                <option value="flash" ${remoteModelChoice === 'flash' ? 'selected' : ''}>⚡ Flash (${escapeHtml(trRem('快速回應', 'Fast', '高速'))})</option>
-                                <option value="flash_lite" ${remoteModelChoice === 'flash_lite' ? 'selected' : ''}>🪶 Flash Lite (${escapeHtml(trRem('輕量查詢', 'Lite', '軽量'))})</option>
-                            </select>
-                        </div>
-                        <textarea id="adminRemotePromptInput" rows="3" placeholder="${escapeHtml(trRem('直接輸入想交辦給 Antigravity 的需求、修 Bug 指令或提問...', 'Type your prompt or task for Antigravity...', 'Antigravity への指示や質問を入力...'))}"
-                            class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"></textarea>
-                        <div class="flex justify-end">
-                            <button type="button" id="adminRemoteSendPromptBtn" ${(!isOnline || !agyOk || remoteSendingPrompt) ? 'disabled' : ''}
-                                class="min-h-[40px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer">
-                                ✨ ${escapeHtml(remoteSendingPrompt ? trRem('發送中...', 'Sending...', '送信中...') : trRem('送出給 Antigravity 執行', 'Send to Antigravity', 'Antigravity へ送信'))}
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- 對話列表與即時內容 -->
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div class="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                            ${convRowsHtml}
-                        </div>
-                        <div class="md:col-span-2 p-3 rounded-xl bg-slate-50/70 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 max-h-72 overflow-y-auto space-y-2.5" id="adminRemoteConvMessagesBox">
-                            ${convDetailHtml}
-                        </div>
-                    </div>
-                </div>
             </div>
         `;
+    }
+
+    function bindRemoteTimelineOnlyEvents() {
+        const loadOlderBtn = document.getElementById('adminRemoteLoadOlderBtn');
+        if (loadOlderBtn) loadOlderBtn.onclick = () => loadOlderRemoteMessages();
+
+        const closeArtBtn = document.getElementById('adminRemoteCloseArtifactBtn');
+        if (closeArtBtn) {
+            closeArtBtn.onclick = () => {
+                revokeRemoteArtifactBlob();
+                remoteArtifactPreview = null;
+                renderAdminBody();
+            };
+        }
+
+        document.querySelectorAll('[data-remote-artifact-path]').forEach((btn) => {
+            btn.onclick = () => {
+                openRemoteArtifactPreview(
+                    btn.getAttribute('data-remote-artifact-path'),
+                    btn.getAttribute('data-remote-artifact-name'),
+                    btn.getAttribute('data-remote-artifact-kind')
+                );
+            };
+        });
     }
 
     function bindAdminRemoteEvents() {
@@ -1240,9 +1766,7 @@
         if (startBuildBtn) {
             startBuildBtn.onclick = async () => {
                 if (!remoteBuildDraft.ios && !remoteBuildDraft.android && !remoteBuildDraft.windows) {
-                    if (typeof global.showToast === 'function') {
-                        global.showToast(trRem('請至少勾選一個輸出平台！', 'Please select at least one platform!', '出力対象を1つ以上選択してください！'), 'warning');
-                    }
+                    toast(trRem('請至少勾選一個輸出平台！', 'Please select at least one platform!', '出力対象を1つ以上選択してください！'), 'warning');
                     return;
                 }
                 startBuildBtn.disabled = true;
@@ -1266,11 +1790,9 @@
                     remoteBuildLogOffset = Number(remoteBuildJob.totalLines) || remoteBuildLogs.length;
                     startRemoteBuildPolling();
                     renderAdminBody();
-                    if (typeof global.showToast === 'function') {
-                        global.showToast(trRem('🚀 已遠端啟動三端建置與雲端硬碟上架任務！', '🚀 Remote build & Drive upload started!', '🚀 リモートビルド＆アップロードを開始しました！'), 'success');
-                    }
+                    toast(trRem('🚀 已遠端啟動三端建置與雲端硬碟上架任務！', '🚀 Remote build & Drive upload started!', '🚀 リモートビルド＆アップロードを開始しました！'), 'success');
                 } catch (err) {
-                    if (typeof global.showToast === 'function') global.showToast(err.message || '啟動失敗', 'error');
+                    toast(err.message || '啟動失敗', 'error');
                     renderAdminBody();
                 }
             };
@@ -1284,7 +1806,7 @@
                     await fetchRemoteBuildStatus(false);
                     renderAdminBody();
                 } catch (err) {
-                    if (typeof global.showToast === 'function') global.showToast(err.message || '中止失敗', 'error');
+                    toast(err.message || '中止失敗', 'error');
                 }
             };
         }
@@ -1298,10 +1820,26 @@
             };
         }
 
-        const modelSel = document.getElementById('adminRemoteModelSelect');
-        if (modelSel) {
-            modelSel.onchange = () => { remoteModelChoice = modelSel.value || 'pro'; };
+        const searchInp = document.getElementById('adminRemoteConvSearchInput');
+        if (searchInp) {
+            let searchTimer = null;
+            searchInp.oninput = () => {
+                remoteConvSearch = searchInp.value || '';
+                if (searchTimer) clearTimeout(searchTimer);
+                searchTimer = setTimeout(async () => {
+                    await fetchRemoteConversations();
+                    if (activeTab === 'remote') renderAdminBody();
+                }, 260);
+            };
         }
+
+        document.querySelectorAll('[data-remote-filter]').forEach((btn) => {
+            btn.onclick = async () => {
+                remoteConvFilter = btn.getAttribute('data-remote-filter') || 'all';
+                await fetchRemoteConversations();
+                renderAdminBody();
+            };
+        });
 
         document.querySelectorAll('[data-remote-conv-id]').forEach((btn) => {
             btn.onclick = () => {
@@ -1310,35 +1848,125 @@
             };
         });
 
+        document.querySelectorAll('[data-remote-detail-tab]').forEach((btn) => {
+            btn.onclick = () => {
+                remoteDetailSubTab = btn.getAttribute('data-remote-detail-tab') === 'artifacts' ? 'artifacts' : 'timeline';
+                renderAdminBody();
+            };
+        });
+
+        const activeConvMeta = selectedRemoteConvData?.conversation || remoteConversations.find((c) => c.id === selectedRemoteConvId) || null;
+        if (activeConvMeta) {
+            const pinBtn = document.getElementById('adminRemotePinConvBtn');
+            if (pinBtn) pinBtn.onclick = () => updateRemoteConversationMeta(activeConvMeta.id, { pinned: !activeConvMeta.pinned }, activeConvMeta.pinned ? trRem('已取消釘選', 'Unpinned', 'ピン解除') : trRem('已釘選至最上方', 'Pinned', 'ピン留めしました'));
+
+            const starBtn = document.getElementById('adminRemoteStarConvBtn');
+            if (starBtn) starBtn.onclick = () => updateRemoteConversationMeta(activeConvMeta.id, { starred: !activeConvMeta.starred }, activeConvMeta.starred ? trRem('已移除星號', 'Unstarred', 'お気に入り解除') : trRem('已加入星號收藏', 'Starred', 'お気に入り追加'));
+
+            const renameBtn = document.getElementById('adminRemoteRenameConvBtn');
+            if (renameBtn) {
+                renameBtn.onclick = () => {
+                    const nextTitle = typeof global.prompt === 'function'
+                        ? global.prompt(trRem('請輸入新的對話標題：', 'Enter new conversation title:', '新しい会話タイトルを入力：'), activeConvMeta.title || '')
+                        : null;
+                    if (nextTitle !== null && nextTitle.trim()) {
+                        updateRemoteConversationMeta(activeConvMeta.id, { title: nextTitle.trim() }, trRem('已重新命名對話', 'Renamed', '名前を変更しました'));
+                    }
+                };
+            }
+
+            const archiveBtn = document.getElementById('adminRemoteArchiveConvBtn');
+            if (archiveBtn) archiveBtn.onclick = () => updateRemoteConversationMeta(activeConvMeta.id, { archived: !activeConvMeta.archived }, activeConvMeta.archived ? trRem('已取消封存對話', 'Unarchived', 'アーカイブ解除') : trRem('已封存該對話', 'Archived', 'アーカイブしました'));
+
+            const deleteBtn = document.getElementById('adminRemoteDeleteConvBtn');
+            if (deleteBtn) deleteBtn.onclick = () => deleteRemoteConversationById(activeConvMeta.id, activeConvMeta.title);
+        }
+
+        document.querySelectorAll('[data-remote-compose-mode]').forEach((btn) => {
+            btn.onclick = () => {
+                remoteContinueMode = btn.getAttribute('data-remote-compose-mode') === 'continue';
+                renderAdminBody();
+            };
+        });
+
+        const modelFamilySel = document.getElementById('adminRemoteModelFamilySelect');
+        if (modelFamilySel) {
+            modelFamilySel.onchange = () => {
+                const fam = modelFamilySel.value || 'gemini-4-neon';
+                const catalog = getRemoteModelCatalog();
+                const obj = catalog.find((m) => m.family === fam);
+                let nextEff = remoteModelPref.effort;
+                if (obj && Array.isArray(obj.efforts) && obj.efforts.length > 0 && !obj.efforts.includes(nextEff)) {
+                    nextEff = obj.defaultEffort || obj.efforts[obj.efforts.length - 1];
+                }
+                remoteModelPref = { ...remoteModelPref, family: fam, effort: nextEff };
+                saveRemoteModelPref(remoteModelPref);
+                renderAdminBody();
+            };
+        }
+
+        document.querySelectorAll('[data-remote-effort]').forEach((btn) => {
+            btn.onclick = () => {
+                const eff = btn.getAttribute('data-remote-effort') || 'xhigh';
+                remoteModelPref = { ...remoteModelPref, effort: eff };
+                saveRemoteModelPref(remoteModelPref);
+                renderAdminBody();
+            };
+        });
+
+        const customModelInp = document.getElementById('adminRemoteCustomModelInput');
+        if (customModelInp) {
+            customModelInp.oninput = () => {
+                remoteModelPref = { ...remoteModelPref, customId: customModelInp.value };
+                saveRemoteModelPref(remoteModelPref);
+            };
+        }
+
+        const titleInp = document.getElementById('adminRemoteNewConvTitle');
+        if (titleInp) {
+            titleInp.oninput = () => { remoteTitleDraft = titleInp.value; };
+        }
+
+        const promptInp = document.getElementById('adminRemotePromptInput');
+        if (promptInp) {
+            promptInp.oninput = () => { remotePromptDraft = promptInp.value; };
+        }
+
         const sendPromptBtn = document.getElementById('adminRemoteSendPromptBtn');
         if (sendPromptBtn) {
             sendPromptBtn.onclick = async () => {
-                const promptEl = document.getElementById('adminRemotePromptInput');
-                const titleEl = document.getElementById('adminRemoteNewConvTitle');
-                const prompt = String(promptEl?.value || '').trim();
-                const title = String(titleEl?.value || '').trim();
+                const prompt = String(document.getElementById('adminRemotePromptInput')?.value || remotePromptDraft || '').trim();
+                const title = String(document.getElementById('adminRemoteNewConvTitle')?.value || remoteTitleDraft || '').trim();
                 if (!prompt) {
-                    if (typeof global.showToast === 'function') global.showToast(trRem('請先輸入指令內容', 'Please enter a prompt', '指示内容を入力してください'), 'warning');
+                    toast(trRem('請先輸入指令內容', 'Please enter a prompt', '指示内容を入力してください'), 'warning');
                     return;
                 }
+                const modelId = resolveActiveRemoteModelId();
+                const shouldContinue = Boolean(remoteContinueMode && activeConvMeta && activeConvMeta.id);
                 remoteSendingPrompt = true;
                 renderAdminBody();
                 try {
+                    const payload = { prompt, title, model: modelId };
+                    if (shouldContinue) {
+                        payload.continueFromConversationId = activeConvMeta.id;
+                        payload.continueFromTitle = activeConvMeta.title || '';
+                    }
                     const data = await remoteBridgeFetch('/api/conversations', {
                         method: 'POST',
-                        body: { prompt, title, model: remoteModelChoice }
+                        body: payload
                     });
+                    remotePromptDraft = '';
+                    remoteTitleDraft = '';
                     if (data.conversation && data.conversation.id) {
                         selectedRemoteConvId = data.conversation.id;
+                        remoteDetailSubTab = 'timeline';
                         await fetchRemoteConversations();
                         await fetchRemoteConversationDetail(selectedRemoteConvId, false);
                         startRemoteConvPolling(selectedRemoteConvId);
                     }
-                    if (typeof global.showToast === 'function') {
-                        global.showToast(trRem('✨ 已送出指令給本機 Antigravity 開始執行！', '✨ Prompt sent to Antigravity!', '✨ Antigravity へ指示を送信しました！'), 'success');
-                    }
+                    toast(trRem(`✨ 已使用 ${modelId} 送出給 Antigravity 執行！`, `✨ Sent to Antigravity (${modelId})!`, `✨ ${modelId} で Antigravity に送信しました！`), 'success');
                 } catch (err) {
-                    if (typeof global.showToast === 'function') global.showToast(err.message || '送出失敗', 'error');
+                    toast(err.message || '送出失敗', 'error');
                 } finally {
                     remoteSendingPrompt = false;
                     renderAdminBody();
@@ -1346,10 +1974,14 @@
             };
         }
 
+        bindRemoteTimelineOnlyEvents();
+
         const logBox = document.getElementById('adminRemoteBuildLogBox');
         if (logBox) logBox.scrollTop = logBox.scrollHeight;
         const msgBox = document.getElementById('adminRemoteConvMessagesBox');
-        if (msgBox) msgBox.scrollTop = msgBox.scrollHeight;
+        if (msgBox && remoteDetailSubTab === 'timeline' && !isLoadingOlderRemoteMsgs) {
+            msgBox.scrollTop = msgBox.scrollHeight;
+        }
     }
 
     async function fetchAdminReferrals() {

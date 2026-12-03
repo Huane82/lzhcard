@@ -383,6 +383,17 @@ function Upload-ToDrive([string]$RcloneExe, [string]$LocalPath, [string]$RemoteT
     return $true
 }
 
+function Copy-DriveServerSide([string]$RcloneExe, [string]$SourceRemote, [string]$DestRemote, [string]$FallbackLocalPath, [string]$Label) {
+    Write-Host "[雲端秒速同步] $Label : $SourceRemote -> $DestRemote" -ForegroundColor Cyan
+    & $RcloneExe copyto "$SourceRemote" "$DestRemote"
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "[OK] 雲端伺服器端秒速同步完成：$DestRemote" -ForegroundColor Green
+        return $true
+    }
+    Write-Host "[提示] 伺服器端複製未成功，自動切換本機覆蓋上傳保底..." -ForegroundColor Yellow
+    return (Upload-ToDrive $RcloneExe $FallbackLocalPath $DestRemote $Label)
+}
+
 # ==============================================================================
 # 主流程
 # ==============================================================================
@@ -602,15 +613,15 @@ if (-not $SkipUpload) {
 
         if ($ipaPath) {
             Upload-ToDrive $rcloneExe $ipaPath "${publicBase}/蘋果/LZHCard-iOS.ipa" '正式服 🍎 iOS (.ipa)' | Out-Null
-            Upload-ToDrive $rcloneExe $ipaPath "${privateBase}/蘋果/LZHCard-iOS.ipa" '測試服同步 🍎 iOS (.ipa)' | Out-Null
+            Copy-DriveServerSide $rcloneExe "${publicBase}/蘋果/LZHCard-iOS.ipa" "${privateBase}/蘋果/LZHCard-iOS.ipa" $ipaPath '測試服同步 🍎 iOS (.ipa)' | Out-Null
         }
         if ($apkPath) {
             Upload-ToDrive $rcloneExe $apkPath "${publicBase}/安卓/LZHCard-Android.apk" '正式服 🤖 Android (.apk)' | Out-Null
-            Upload-ToDrive $rcloneExe $apkPath "${privateBase}/安卓/LZHCard-Android.apk" '測試服同步 🤖 Android (.apk)' | Out-Null
+            Copy-DriveServerSide $rcloneExe "${publicBase}/安卓/LZHCard-Android.apk" "${privateBase}/安卓/LZHCard-Android.apk" $apkPath '測試服同步 🤖 Android (.apk)' | Out-Null
         }
         if ($exePath) {
             Upload-ToDrive $rcloneExe $exePath "${publicBase}/Windows電腦/LZHCard-Windows-Setup.exe" '正式服 🪟 Windows (.exe)' | Out-Null
-            Upload-ToDrive $rcloneExe $exePath "${privateBase}/Windows電腦/LZHCard-Windows-Setup.exe" '測試服同步 🪟 Windows (.exe)' | Out-Null
+            Copy-DriveServerSide $rcloneExe "${publicBase}/Windows電腦/LZHCard-Windows-Setup.exe" "${privateBase}/Windows電腦/LZHCard-Windows-Setup.exe" $exePath '測試服同步 🪟 Windows (.exe)' | Out-Null
         }
     } else {
         # 測試服模式：只傳入「你看不到我」私人資料夾，絕不覆蓋正式服公開區！
@@ -627,7 +638,7 @@ if (-not $SkipUpload) {
 
     Write-Host "`n[*] 驗證雲端硬碟最新檔案清單：" -ForegroundColor Cyan
     $verifyPaths = if ($isProd) {
-        @("${publicBase}/蘋果", "${publicBase}/安卓", "${publicBase}/Windows電腦", "${privateBase}/蘋果", "${privateBase}/安卓")
+        @("${publicBase}/蘋果", "${publicBase}/安卓", "${publicBase}/Windows電腦", "${privateBase}/蘋果", "${privateBase}/安卓", "${privateBase}/Windows電腦")
     } else {
         @("${privateBase}/蘋果", "${privateBase}/安卓", "${privateBase}/Windows電腦")
     }

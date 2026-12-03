@@ -39,13 +39,15 @@ if (-not $tsExe -and (Test-Path 'C:\Program Files\Tailscale\tailscale.exe')) {
 }
 
 $publicUrl = "http://127.0.0.1:$Port"
+$tsWarning = ''
 if ($tsExe) {
-    $tsStatusRaw = & $tsExe status --json 2>$null
-    if ($LASTEXITCODE -eq 0 -and $tsStatusRaw) {
+    $tsStatusRaw = (& $tsExe status --json 2>$null) -join "`n"
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($tsStatusRaw)) {
         try {
             $tsStatus = $tsStatusRaw | ConvertFrom-Json
+            $backendState = [string]($tsStatus.BackendState)
             $dnsName = [string]($tsStatus.Self.DNSName)
-            if ($dnsName) {
+            if ($backendState -eq 'Running' -and $dnsName) {
                 $dnsName = $dnsName.TrimEnd('.')
                 if ($PrivateOnly) {
                     & $tsExe serve --bg $Port 2>$null | Out-Null
@@ -56,6 +58,16 @@ if ($tsExe) {
                     }
                 }
                 $publicUrl = "https://$dnsName"
+            } else {
+                $hostLower = ([string]($tsStatus.Self.HostName)).ToLower()
+                if (-not $hostLower) { $hostLower = $env:COMPUTERNAME.ToLower() }
+                $tsWarning = "偵測到本機 Tailscale 目前尚未登入啟動（狀態：$backendState）。請先開啟電腦的 Tailscale 並登入您的帳號，完成後重開本視窗即可自動取得 https://$hostLower.tailee5605.ts.net"
+                if (-not $Background) {
+                    $tsGui = 'C:\Program Files\Tailscale\tailscale-ipn.exe'
+                    if (Test-Path $tsGui) {
+                        try { Start-Process -FilePath $tsGui } catch {}
+                    }
+                }
             }
         } catch {}
     }
@@ -67,12 +79,16 @@ if ($Background) {
 }
 
 Write-Host '==================================================================' -ForegroundColor Cyan
-Write-Host '  🤖 LZHCard 遠端中控橋接服務（Tailscale HTTPS 加密直連）' -ForegroundColor Cyan
+Write-Host '  🤖 LZHCard v15.8.0 遠端中控橋接服務（Tailscale HTTPS 加密直連）' -ForegroundColor Cyan
 Write-Host '==================================================================' -ForegroundColor Cyan
-Write-Host "  1. 橋接網址（請貼入管理員面板「遠端中控」）：" -ForegroundColor Yellow
+Write-Host "  1. 橋接網址（請貼入管理員面板「🤖 遠端中控」）：" -ForegroundColor Yellow
 Write-Host "     $publicUrl" -ForegroundColor Green
 Write-Host "  2. 32 碼配對密鑰（請貼入管理員面板儲存一次即可）：" -ForegroundColor Yellow
 Write-Host "     $($secretObj.token)" -ForegroundColor Green
+if ($tsWarning) {
+    Write-Host ''
+    Write-Host "  [提醒] $tsWarning" -ForegroundColor Yellow
+}
 Write-Host ''
 Write-Host '  [提示] 保持此視窗開啟即可遠端遙控；若要背景開機自動啟動，' -ForegroundColor Gray
 Write-Host '         請雙擊「設定遠端橋接開機自動啟動.bat」。' -ForegroundColor Gray
