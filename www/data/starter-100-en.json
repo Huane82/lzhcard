@@ -1,0 +1,1611 @@
+{
+  "version": "15.2",
+  "targetLang": "en",
+  "deckNames": {
+    "zh-TW": "新手必背 100 基礎英文",
+    "en": "Starter 100 Core English",
+    "ja": "初心者必須 100 英単語"
+  },
+  "entries": [
+    {
+      "word": "ability",
+      "phonetic": "/əˈbɪl.ə.ti/",
+      "sentence": "She has the ability to solve complex problems quickly.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "能力；才能",
+        "en": "the power or skill to do something",
+        "ja": "能力、才能"
+      },
+      "translation": {
+        "zh-TW": "她有迅速解決複雜問題的能力。",
+        "en": "She has the skill needed to solve complex problems fast.",
+        "ja": "彼女は複雑な問題を素早く解決する能力がある。"
+      }
+    },
+    {
+      "word": "abroad",
+      "phonetic": "/əˈbrɔːd/",
+      "sentence": "My sister plans to study abroad next year.",
+      "pos": { "zh-TW": "adv.", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "在國外；到海外",
+        "en": "in or to a foreign country",
+        "ja": "海外で、外国へ"
+      },
+      "translation": {
+        "zh-TW": "我姊姊計畫明年出國留學。",
+        "en": "My sister is planning to go to school in another country next year.",
+        "ja": "姉は来年、海外で勉強する予定だ。"
+      }
+    },
+    {
+      "word": "accept",
+      "phonetic": "/əkˈsept/",
+      "sentence": "He was happy to accept the invitation to dinner.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "接受；同意",
+        "en": "to say yes to an offer or invitation",
+        "ja": "受け入れる、承諾する"
+      },
+      "translation": {
+        "zh-TW": "他很開心地接受了晚餐邀約。",
+        "en": "He gladly said yes to the dinner invitation.",
+        "ja": "彼は夕食の招待を喜んで受け入れた。"
+      }
+    },
+    {
+      "word": "achieve",
+      "phonetic": "/əˈtʃiːv/",
+      "sentence": "With hard work, you can achieve your goals.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "達成；實現",
+        "en": "to succeed in reaching a goal through effort",
+        "ja": "達成する、成し遂げる"
+      },
+      "translation": {
+        "zh-TW": "只要努力，你就能實現自己的目標。",
+        "en": "If you work hard, you can reach the goals you set.",
+        "ja": "努力すれば、目標を達成することができる。"
+      }
+    },
+    {
+      "word": "advice",
+      "phonetic": "/ədˈvaɪs/",
+      "sentence": "Thank you for giving me such helpful advice.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "建議；忠告",
+        "en": "an opinion or suggestion about what someone should do",
+        "ja": "助言、アドバイス"
+      },
+      "translation": {
+        "zh-TW": "謝謝你給我這麼實用的建議。",
+        "en": "Thank you for sharing such useful suggestions with me.",
+        "ja": "とても役立つアドバイスをくれてありがとう。"
+      }
+    },
+    {
+      "word": "afraid",
+      "phonetic": "/əˈfreɪd/",
+      "sentence": "Do not be afraid to ask questions in class.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "害怕的；擔心的",
+        "en": "feeling fear or worry about something",
+        "ja": "恐れて、怖がって"
+      },
+      "translation": {
+        "zh-TW": "在課堂上不要害怕發問。",
+        "en": "Do not feel scared to ask questions during class.",
+        "ja": "授業中に質問することを恐れないでください。"
+      }
+    },
+    {
+      "word": "agree",
+      "phonetic": "/əˈɡriː/",
+      "sentence": "We all agree that taking a short break is a good idea.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "同意；贊成",
+        "en": "to have the same opinion as someone else",
+        "ja": "同意する、賛成する"
+      },
+      "translation": {
+        "zh-TW": "我們都同意休息一下是個好主意。",
+        "en": "Everyone shares the view that a brief rest is smart.",
+        "ja": "少し休憩するのは良い考えだと、私たち全員が賛成している。"
+      }
+    },
+    {
+      "word": "answer",
+      "phonetic": "/ˈæn.sər/",
+      "sentence": "Please answer the phone when it rings.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "回答；接聽",
+        "en": "to reply to a question, call, or message",
+        "ja": "答える、電話に出る"
+      },
+      "translation": {
+        "zh-TW": "電話響的時候請接一下。",
+        "en": "Please pick up the phone when it starts ringing.",
+        "ja": "電話が鳴ったら出てください。"
+      }
+    },
+    {
+      "word": "apologize",
+      "phonetic": "/əˈpɑː.lə.dʒaɪz/",
+      "sentence": "I want to apologize for arriving ten minutes late.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "道歉；賠罪",
+        "en": "to say sorry for doing something wrong",
+        "ja": "謝る、謝罪する"
+      },
+      "translation": {
+        "zh-TW": "我想為遲到十分鐘向你道歉。",
+        "en": "I would like to say sorry for getting here ten minutes late.",
+        "ja": "10分遅れてしまったことをお詫びしたい。"
+      }
+    },
+    {
+      "word": "arrive",
+      "phonetic": "/əˈraɪv/",
+      "sentence": "The morning train will arrive at the station at eight.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "抵達；到達",
+        "en": "to reach a place at the end of a trip",
+        "ja": "到着する、着く"
+      },
+      "translation": {
+        "zh-TW": "早班火車將在八點抵達車站。",
+        "en": "The morning train is scheduled to reach the station at eight.",
+        "ja": "朝の電車は8時に駅へ到着する。"
+      }
+    },
+    {
+      "word": "balance",
+      "phonetic": "/ˈbæl.əns/",
+      "sentence": "It is important to keep a healthy balance between work and rest.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "平衡；均衡",
+        "en": "a steady and healthy mix of different things",
+        "ja": "バランス、均衡"
+      },
+      "translation": {
+        "zh-TW": "在工作與休息之間保持健康的平衡很重要。",
+        "en": "Maintaining a good mix of work and relaxation matters.",
+        "ja": "仕事と休息の健全なバランスを保つことは大切だ。"
+      }
+    },
+    {
+      "word": "basic",
+      "phonetic": "/ˈbeɪ.sɪk/",
+      "sentence": "Everyone should learn some basic cooking skills.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "基本的；基礎的",
+        "en": "simple, essential, and forming a starting point",
+        "ja": "基本的な、基礎的な"
+      },
+      "translation": {
+        "zh-TW": "每個人都應該學一點基本的烹飪技巧。",
+        "en": "Everyone ought to pick up simple everyday cooking skills.",
+        "ja": "誰でも基本的な料理のスキルを身につけておくべきだ。"
+      }
+    },
+    {
+      "word": "beautiful",
+      "phonetic": "/ˈbjuː.tɪ.fəl/",
+      "sentence": "We watched a beautiful sunset by the beach.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "美麗的；漂亮的",
+        "en": "very pleasing to look at or experience",
+        "ja": "美しい、きれいな"
+      },
+      "translation": {
+        "zh-TW": "我們在海邊欣賞了一場美麗的日落。",
+        "en": "We enjoyed watching a lovely sunset along the shore.",
+        "ja": "私たちは海辺で美しい夕日を眺めた。"
+      }
+    },
+    {
+      "word": "become",
+      "phonetic": "/bɪˈkʌm/",
+      "sentence": "With daily practice, speaking English will become much easier.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "變成；成為",
+        "en": "to start to be something or change into a new state",
+        "ja": "〜になる"
+      },
+      "translation": {
+        "zh-TW": "每天練習的話，說英文會變得容易許多。",
+        "en": "Practicing every day will make speaking English far simpler.",
+        "ja": "毎日練習すれば、英語を話すことはずっと簡単になる。"
+      }
+    },
+    {
+      "word": "believe",
+      "phonetic": "/bɪˈliːv/",
+      "sentence": "I believe that kindness makes the world better.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "相信；認為",
+        "en": "to think that something is true or right",
+        "ja": "信じる、思う"
+      },
+      "translation": {
+        "zh-TW": "我相信善良能讓世界變得更美好。",
+        "en": "I truly think that being kind improves our world.",
+        "ja": "優しさは世界をより良くすると私は信じている。"
+      }
+    },
+    {
+      "word": "borrow",
+      "phonetic": "/ˈbɑː.roʊ/",
+      "sentence": "May I borrow your pen for a moment?",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "借入；向⋯⋯借",
+        "en": "to take and use something from someone and return it later",
+        "ja": "借りる"
+      },
+      "translation": {
+        "zh-TW": "我可以借用你的筆一下嗎？",
+        "en": "Could I use your pen briefly and give it right back?",
+        "ja": "少しの間、あなたのペンを借りてもいいですか。"
+      }
+    },
+    {
+      "word": "build",
+      "phonetic": "/bɪld/",
+      "sentence": "They plan to build a new library near the park.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "建造；建立",
+        "en": "to make or construct something by putting parts together",
+        "ja": "建てる、築く"
+      },
+      "translation": {
+        "zh-TW": "他們計畫在公園附近蓋一座新圖書館。",
+        "en": "They intend to construct a new library next to the park.",
+        "ja": "彼らは公園の近くに新しい図書館を建てる予定だ。"
+      }
+    },
+    {
+      "word": "calm",
+      "phonetic": "/kɑːm/",
+      "sentence": "Take a deep breath and stay calm before the interview.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "冷靜的；平靜的",
+        "en": "relaxed and not nervous, angry, or upset",
+        "ja": "落ち着いた、穏やかな"
+      },
+      "translation": {
+        "zh-TW": "面試前先深呼吸，保持冷靜。",
+        "en": "Breathe deeply and keep yourself relaxed before the interview.",
+        "ja": "面接の前に深呼吸をして落ち着いてください。"
+      }
+    },
+    {
+      "word": "careful",
+      "phonetic": "/ˈker.fəl/",
+      "sentence": "Please be careful when you walk on the wet floor.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "小心的；謹慎的",
+        "en": "paying close attention so you do not make a mistake or get hurt",
+        "ja": "注意深い、慎重な"
+      },
+      "translation": {
+        "zh-TW": "走在濕滑的地板上時請小心。",
+        "en": "Please watch your step on the wet floor.",
+        "ja": "濡れた床を歩くときは気をつけてください。"
+      }
+    },
+    {
+      "word": "celebrate",
+      "phonetic": "/ˈsel.ə.breɪt/",
+      "sentence": "Let us celebrate your birthday with a homemade cake.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "慶祝",
+        "en": "to do something enjoyable for a special occasion",
+        "ja": "祝う、お祝いする"
+      },
+      "translation": {
+        "zh-TW": "我們用手作蛋糕來慶祝你的生日吧。",
+        "en": "Let us mark your birthday by enjoying a cake made at home.",
+        "ja": "手作りケーキであなたの誕生日をお祝いしよう。"
+      }
+    },
+    {
+      "word": "chance",
+      "phonetic": "/tʃæns/",
+      "sentence": "This trip is a great chance to practice speaking English.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "機會；可能性",
+        "en": "an opportunity to do something",
+        "ja": "機会、チャンス"
+      },
+      "translation": {
+        "zh-TW": "這趟旅行是練習說英文的好機會。",
+        "en": "This trip offers a wonderful opportunity to speak English.",
+        "ja": "この旅行は英語を話す練習をする絶好の機会だ。"
+      }
+    },
+    {
+      "word": "change",
+      "phonetic": "/tʃeɪndʒ/",
+      "sentence": "You can change the font size in the app settings.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "改變；更換",
+        "en": "to make or become different",
+        "ja": "変える、変更する"
+      },
+      "translation": {
+        "zh-TW": "你可以在應用程式設定中更改字體大小。",
+        "en": "You can adjust the text size inside the app settings.",
+        "ja": "アプリの設定で文字の大きさを変更できる。"
+      }
+    },
+    {
+      "word": "choose",
+      "phonetic": "/tʃuːz/",
+      "sentence": "You may choose either tea or coffee after lunch.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "選擇；挑選",
+        "en": "to pick one thing from two or more options",
+        "ja": "選ぶ、選択する"
+      },
+      "translation": {
+        "zh-TW": "午餐後你可以選擇喝茶或咖啡。",
+        "en": "You can pick tea or coffee to drink after lunch.",
+        "ja": "昼食の後にお茶かコーヒーのどちらかを選べます。"
+      }
+    },
+    {
+      "word": "comfortable",
+      "phonetic": "/ˈkʌmf.tə.bəl/",
+      "sentence": "These running shoes feel very comfortable on my feet.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "舒適的；自在的",
+        "en": "giving a pleasant feeling of relaxation without pain",
+        "ja": "快適な、心地よい"
+      },
+      "translation": {
+        "zh-TW": "這雙慢跑鞋穿起來非常舒服。",
+        "en": "These running shoes fit softly and feel great to wear.",
+        "ja": "このランニングシューズは履き心地がとても快適だ。"
+      }
+    },
+    {
+      "word": "confident",
+      "phonetic": "/ˈkɑːn.fɪ.dənt/",
+      "sentence": "She feels confident about passing the driving test.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有自信的；確信的",
+        "en": "feeling sure about your own ability to succeed",
+        "ja": "自信のある、確信している"
+      },
+      "translation": {
+        "zh-TW": "她對通過駕照考試很有信心。",
+        "en": "She is sure that she will succeed in the driving exam.",
+        "ja": "彼女は運転免許の試験に合格する自信がある。"
+      }
+    },
+    {
+      "word": "create",
+      "phonetic": "/kriˈeɪt/",
+      "sentence": "He loves to create short videos about daily life.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "創造；製作",
+        "en": "to make something new exist",
+        "ja": "作り出す、制作する"
+      },
+      "translation": {
+        "zh-TW": "他很喜歡創作關於日常生活的短影音。",
+        "en": "He enjoys making short clips about everyday life.",
+        "ja": "彼は日常生活についての短い動画を作るのが好きだ。"
+      }
+    },
+    {
+      "word": "culture",
+      "phonetic": "/ˈkʌl.tʃər/",
+      "sentence": "Traveling helps us understand different cultures around the world.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "文化；習俗",
+        "en": "the customs, arts, and way of life of a group of people",
+        "ja": "文化"
+      },
+      "translation": {
+        "zh-TW": "旅行能幫助我們了解世界各地的不同文化。",
+        "en": "Visiting new places lets us learn how other people live.",
+        "ja": "旅行をすると世界中のさまざまな文化を理解できるようになる。"
+      }
+    },
+    {
+      "word": "daily",
+      "phonetic": "/ˈdeɪ.li/",
+      "sentence": "Walking thirty minutes is part of my daily routine.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "每天的；日常的",
+        "en": "happening or done every day",
+        "ja": "毎日の、日々の"
+      },
+      "translation": {
+        "zh-TW": "散步三十分鐘是我每天的例行習慣。",
+        "en": "Taking a half-hour walk is something I do every single day.",
+        "ja": "30分歩くことは私の毎日の日課の一部だ。"
+      }
+    },
+    {
+      "word": "decide",
+      "phonetic": "/dɪˈsaɪd/",
+      "sentence": "We need to decide where to eat tonight.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "決定；下決心",
+        "en": "to make a choice after thinking about options",
+        "ja": "決める、決定する"
+      },
+      "translation": {
+        "zh-TW": "我們得決定今晚要去哪裡吃飯。",
+        "en": "We have to choose a place for dinner tonight.",
+        "ja": "今夜どこで食べるか決める必要がある。"
+      }
+    },
+    {
+      "word": "delicious",
+      "phonetic": "/dɪˈlɪʃ.əs/",
+      "sentence": "The warm soup my mother cooked tastes delicious.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "美味的；好吃的",
+        "en": "having a very pleasant taste or smell",
+        "ja": "おいしい、美味な"
+      },
+      "translation": {
+        "zh-TW": "媽媽煮的熱湯喝起來非常美味。",
+        "en": "The hot soup that my mom made tastes wonderful.",
+        "ja": "母が作ってくれた温かいスープはとてもおいしい。"
+      }
+    },
+    {
+      "word": "describe",
+      "phonetic": "/dɪˈskraɪb/",
+      "sentence": "Can you describe what the lost backpack looks like?",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "描述；形容",
+        "en": "to say or write what someone or something is like",
+        "ja": "説明する、描写する"
+      },
+      "translation": {
+        "zh-TW": "你可以描述一下遺失的背包長什麼樣子嗎？",
+        "en": "Could you tell me the color and shape of the missing bag?",
+        "ja": "なくしたリュックがどんな見た目か説明してもらえますか。"
+      }
+    },
+    {
+      "word": "develop",
+      "phonetic": "/dɪˈvel.əp/",
+      "sentence": "Reading every night helps children develop strong reading skills.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "培養；發展；開發",
+        "en": "to grow or improve gradually over time",
+        "ja": "伸ばす、発展させる、身につける"
+      },
+      "translation": {
+        "zh-TW": "每晚閱讀能幫助孩子培養良好的閱讀能力。",
+        "en": "Nightly reading helps kids build better reading abilities.",
+        "ja": "毎晩読書をすることで、子どもは確かな読解力を伸ばすことができる。"
+      }
+    },
+    {
+      "word": "different",
+      "phonetic": "/ˈdɪf.ər.ənt/",
+      "sentence": "Everyone has a different way of learning new words.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "不同的；不一樣的",
+        "en": "not the same as another person or thing",
+        "ja": "異なる、違った"
+      },
+      "translation": {
+        "zh-TW": "每個人學習新單字的方式都不一樣。",
+        "en": "Each person uses their own unique method to learn vocabulary.",
+        "ja": "新しい単語の覚え方は人それぞれ違う。"
+      }
+    },
+    {
+      "word": "difficult",
+      "phonetic": "/ˈdɪf.ɪ.kəlt/",
+      "sentence": "The first lesson seemed difficult, but it got easier later.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "困難的；費力的",
+        "en": "hard to do, understand, or deal with",
+        "ja": "難しい、困難な"
+      },
+      "translation": {
+        "zh-TW": "第一堂課一開始覺得有點難，但後來就變簡單了。",
+        "en": "The opening lesson felt hard at first, then became simple.",
+        "ja": "最初のレッスンは難しく感じたが、後になって簡単になった。"
+      }
+    },
+    {
+      "word": "discover",
+      "phonetic": "/dɪˈskʌv.ər/",
+      "sentence": "We walked down a side street and discovered a cozy cafe.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "發現；發掘",
+        "en": "to find something for the first time",
+        "ja": "発見する、見つける"
+      },
+      "translation": {
+        "zh-TW": "我們走進一條巷子，發現了一間溫馨的咖啡館。",
+        "en": "While walking down a quiet street, we found a nice little cafe.",
+        "ja": "脇道を歩いていたら、居心地の良いカフェを見つけた。"
+      }
+    },
+    {
+      "word": "discuss",
+      "phonetic": "/dɪˈskʌs/",
+      "sentence": "Let us meet tomorrow morning to discuss our travel plan.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "討論；商議",
+        "en": "to talk about something with another person",
+        "ja": "話し合う、議論する"
+      },
+      "translation": {
+        "zh-TW": "我們明天早上碰面討論一下旅遊計畫吧。",
+        "en": "Let us get together tomorrow morning to talk over our trip.",
+        "ja": "明日の朝に会って旅行の計画を話し合おう。"
+      }
+    },
+    {
+      "word": "dream",
+      "phonetic": "/driːm/",
+      "sentence": "Her dream is to open a small bakery by the sea.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "夢想；夢",
+        "en": "something wonderful that you strongly hope to achieve",
+        "ja": "夢、憧れ"
+      },
+      "translation": {
+        "zh-TW": "她的夢想是在海邊開一間小麵包店。",
+        "en": "Her biggest wish is to run a little bakery near the ocean.",
+        "ja": "彼女の夢は海辺に小さなパン屋を開くことだ。"
+      }
+    },
+    {
+      "word": "early",
+      "phonetic": "/ˈɜːr.li/",
+      "sentence": "I like to wake up early to enjoy a quiet breakfast.",
+      "pos": { "zh-TW": "adv.", "en": "adv.", "ja": "副詞" },
+      "meaning": {
+        "zh-TW": "早地；提早",
+        "en": "near the beginning of a period of time, or before expected",
+        "ja": "早く"
+      },
+      "translation": {
+        "zh-TW": "我喜歡早起，好好享受安靜的早餐時光。",
+        "en": "I enjoy getting out of bed early for a peaceful breakfast.",
+        "ja": "静かな朝食を楽しむために早起きするのが好きだ。"
+      }
+    },
+    {
+      "word": "effort",
+      "phonetic": "/ˈef.ərt/",
+      "sentence": "Every small effort brings you closer to your goal.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "努力；費力",
+        "en": "physical or mental energy used to do something",
+        "ja": "努力"
+      },
+      "translation": {
+        "zh-TW": "每一份小小的努力都會讓你離目標更近一步。",
+        "en": "Even a little hard work moves you nearer to success.",
+        "ja": "一つひとつの小さな努力が目標へと近づけてくれる。"
+      }
+    },
+    {
+      "word": "enjoy",
+      "phonetic": "/ɪnˈdʒɔɪ/",
+      "sentence": "We really enjoy listening to music on rainy weekends.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "享受；喜愛",
+        "en": "to get pleasure from doing something",
+        "ja": "楽しむ"
+      },
+      "translation": {
+        "zh-TW": "我們非常喜歡在下雨的週末聽音樂。",
+        "en": "We love relaxing with music when it rains on weekends.",
+        "ja": "雨の週末に音楽を聴くのを本当に楽しんでいる。"
+      }
+    },
+    {
+      "word": "example",
+      "phonetic": "/ɪɡˈzæm.pəl/",
+      "sentence": "The teacher gave a clear example to explain the grammar rule.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "例子；範例",
+        "en": "something used to show what a rule or idea means",
+        "ja": "例、実例"
+      },
+      "translation": {
+        "zh-TW": "老師舉了一個清楚的例子來說明這條文法規則。",
+        "en": "The teacher used a simple sample sentence to show the grammar.",
+        "ja": "先生はその文法規則を説明するために分かりやすい例を挙げた。"
+      }
+    },
+    {
+      "word": "excited",
+      "phonetic": "/ɪkˈsaɪ.tɪd/",
+      "sentence": "The children are excited about visiting the zoo tomorrow.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "興奮的；期待的",
+        "en": "feeling very happy and eager about something",
+        "ja": "ワクワクしている、興奮した"
+      },
+      "translation": {
+        "zh-TW": "孩子們對於明天要去動物園感到非常興奮。",
+        "en": "The kids cannot wait to go to the zoo tomorrow.",
+        "ja": "子どもたちは明日動物園に行くのを楽しみにしている。"
+      }
+    },
+    {
+      "word": "exercise",
+      "phonetic": "/ˈek.sər.saɪz/",
+      "sentence": "Regular exercise keeps both your body and mind healthy.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "運動；練習",
+        "en": "physical activity that helps keep your body strong",
+        "ja": "運動、練習"
+      },
+      "translation": {
+        "zh-TW": "規律運動能讓身心都保持健康。",
+        "en": "Working out regularly helps your body and mind stay fit.",
+        "ja": "定期的な運動は心身ともに健康を保ってくれる。"
+      }
+    },
+    {
+      "word": "explain",
+      "phonetic": "/ɪkˈspleɪn/",
+      "sentence": "Could you please explain this word in simpler English?",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "解釋；說明",
+        "en": "to make something clear and easy to understand",
+        "ja": "説明する"
+      },
+      "translation": {
+        "zh-TW": "請問你可以用更簡單的英文解釋這個單字嗎？",
+        "en": "Could you tell me what this word means using easy words?",
+        "ja": "この単語をもっと簡単な英語で説明していただけますか。"
+      }
+    },
+    {
+      "word": "family",
+      "phonetic": "/ˈfæm.ə.li/",
+      "sentence": "My family always eats dinner together on Sunday nights.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "家人；家庭",
+        "en": "a group of people related to each other, such as parents and children",
+        "ja": "家族"
+      },
+      "translation": {
+        "zh-TW": "我們全家人週日晚上總是會一起吃晚餐。",
+        "en": "My parents and siblings share Sunday dinner together every week.",
+        "ja": "私の家族は日曜日の夜にいつも一緒に夕食をとる。"
+      }
+    },
+    {
+      "word": "famous",
+      "phonetic": "/ˈfeɪ.məs/",
+      "sentence": "Tainan is famous for its traditional snacks and night markets.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有名的；著名的",
+        "en": "known and recognized by many people",
+        "ja": "有名な"
+      },
+      "translation": {
+        "zh-TW": "台南以傳統小吃與夜市聞名。",
+        "en": "Many people know Tainan for its classic street food and markets.",
+        "ja": "台南は伝統的な軽食と夜市で有名だ。"
+      }
+    },
+    {
+      "word": "focus",
+      "phonetic": "/ˈfoʊ.kəs/",
+      "sentence": "Turn off notifications so you can focus on your reading.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "專注；集中注意力",
+        "en": "to give all your attention to one thing",
+        "ja": "集中する"
+      },
+      "translation": {
+        "zh-TW": "關掉通知，這樣你才能專心閱讀。",
+        "en": "Mute alerts so you can pay full attention to your book.",
+        "ja": "読書に集中できるように通知をオフにしてください。"
+      }
+    },
+    {
+      "word": "forget",
+      "phonetic": "/fərˈɡet/",
+      "sentence": "Do not forget to bring your umbrella before leaving home.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "忘記；遺忘",
+        "en": "to fail to remember something",
+        "ja": "忘れる"
+      },
+      "translation": {
+        "zh-TW": "出門前別忘了帶雨傘。",
+        "en": "Remember to take your umbrella with you when you go out.",
+        "ja": "家を出る前に傘を持って行くのを忘れないで。"
+      }
+    },
+    {
+      "word": "friend",
+      "phonetic": "/frend/",
+      "sentence": "A true friend listens carefully when you need support.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "朋友；友人",
+        "en": "a person you like, trust, and enjoy spending time with",
+        "ja": "友達、友人"
+      },
+      "translation": {
+        "zh-TW": "真正的朋友會在你需要支持時仔細傾聽。",
+        "en": "A close friend pays attention and cares when you need help.",
+        "ja": "本当の友達は、支えが必要なときにしっかり耳を傾けてくれる。"
+      }
+    },
+    {
+      "word": "future",
+      "phonetic": "/ˈfjuː.tʃər/",
+      "sentence": "Learning new languages opens many doors for your future.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "未來；將來",
+        "en": "the time that will come after the present",
+        "ja": "未来、将来"
+      },
+      "translation": {
+        "zh-TW": "學習新語言能為你的未來開啟許多機會。",
+        "en": "Knowing more languages creates great opportunities ahead.",
+        "ja": "新しい言語を学ぶことは、将来の多くの扉を開いてくれる。"
+      }
+    },
+    {
+      "word": "goal",
+      "phonetic": "/ɡoʊl/",
+      "sentence": "My goal this month is to learn ten new words every day.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "目標；球門",
+        "en": "something that you hope to achieve",
+        "ja": "目標、ゴール"
+      },
+      "translation": {
+        "zh-TW": "我這個月的目標是每天背十個新單字。",
+        "en": "My target this month is studying ten fresh words daily.",
+        "ja": "今月の私の目標は毎日新しい単語を10個覚えることだ。"
+      }
+    },
+    {
+      "word": "grateful",
+      "phonetic": "/ˈɡreɪt.fəl/",
+      "sentence": "I am very grateful for your help during my first week at work.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "感激的；感謝的",
+        "en": "feeling or showing thanks for someone's kindness",
+        "ja": "感謝している、ありがたい"
+      },
+      "translation": {
+        "zh-TW": "我非常感謝你在我上班第一週給我的協助。",
+        "en": "I deeply appreciate how much you helped me in my first week.",
+        "ja": "入社最初の週に助けていただき、とても感謝している。"
+      }
+    },
+    {
+      "word": "habit",
+      "phonetic": "/ˈhæb.ɪt/",
+      "sentence": "Drinking a glass of water every morning is a healthy habit.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "習慣",
+        "en": "something you do regularly, often without thinking",
+        "ja": "習慣、癖"
+      },
+      "translation": {
+        "zh-TW": "每天早上喝一杯水是個健康的習慣。",
+        "en": "Having water right after waking up is good for you.",
+        "ja": "毎朝コップ一杯の水を飲むのは健康的な習慣だ。"
+      }
+    },
+    {
+      "word": "happen",
+      "phonetic": "/ˈhæp.ən/",
+      "sentence": "Good things often happen when you stay patient.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "發生；碰巧",
+        "en": "to take place or occur",
+        "ja": "起こる、生じる"
+      },
+      "translation": {
+        "zh-TW": "只要保持耐心，好事往往就會發生。",
+        "en": "Positive results frequently occur if you keep waiting calmly.",
+        "ja": "辛抱強く待っていれば、良いことがよく起こるものだ。"
+      }
+    },
+    {
+      "word": "health",
+      "phonetic": "/helθ/",
+      "sentence": "Getting enough sleep is essential for good health.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "健康；衛生",
+        "en": "the condition of your body and mind",
+        "ja": "健康"
+      },
+      "translation": {
+        "zh-TW": "充足的睡眠對維持健康至關重要。",
+        "en": "Sleeping well each night is key to staying well.",
+        "ja": "十分な睡眠をとることは健康にとって欠かせない。"
+      }
+    },
+    {
+      "word": "helpful",
+      "phonetic": "/ˈhelp.fəl/",
+      "sentence": "The staff at the hotel were friendly and helpful.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有幫助的；熱心助人的",
+        "en": "useful, or willing to help other people",
+        "ja": "役に立つ、親切な"
+      },
+      "translation": {
+        "zh-TW": "這間飯店的服務人員既親切又樂於助人。",
+        "en": "The hotel workers were warm and ready to assist us.",
+        "ja": "ホテルのスタッフは気さくでとても親切だった。"
+      }
+    },
+    {
+      "word": "honest",
+      "phonetic": "/ˈɑː.nɪst/",
+      "sentence": "People trust her because she is always honest.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "誠實的；坦率的",
+        "en": "telling the truth and not lying or cheating",
+        "ja": "正直な、誠実な"
+      },
+      "translation": {
+        "zh-TW": "大家都信任她，因為她總是十分誠實。",
+        "en": "Others rely on her since she consistently tells the truth.",
+        "ja": "彼女はいつも正直なので、みんなに信頼されている。"
+      }
+    },
+    {
+      "word": "hope",
+      "phonetic": "/hoʊp/",
+      "sentence": "I hope we can meet again during the summer vacation.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "希望；期盼",
+        "en": "to want something to happen or be true",
+        "ja": "望む、願う"
+      },
+      "translation": {
+        "zh-TW": "我希望我們暑假期間還能再見面。",
+        "en": "I wish for us to see each other again this summer break.",
+        "ja": "夏休みの間にまた会えることを願っている。"
+      }
+    },
+    {
+      "word": "idea",
+      "phonetic": "/aɪˈdiː.ə/",
+      "sentence": "Writing down your ideas in a notebook is very useful.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "想法；點子",
+        "en": "a thought, plan, or suggestion in your mind",
+        "ja": "考え、アイデア"
+      },
+      "translation": {
+        "zh-TW": "把想法寫在筆記本裡非常有用。",
+        "en": "Jotting your thoughts down in a notebook really helps.",
+        "ja": "思いついたアイデアをノートに書き留めるのはとても役立つ。"
+      }
+    },
+    {
+      "word": "important",
+      "phonetic": "/ɪmˈpɔːr.tənt/",
+      "sentence": "It is important to check your passport before going to the airport.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "重要的；關鍵的",
+        "en": "having great value or meaning",
+        "ja": "重要な、大切な"
+      },
+      "translation": {
+        "zh-TW": "去機場前確認護照非常重要。",
+        "en": "Making sure you have your passport before leaving is essential.",
+        "ja": "空港へ行く前にパスポートを確認することが大切だ。"
+      }
+    },
+    {
+      "word": "improve",
+      "phonetic": "/ɪmˈpruːv/",
+      "sentence": "Listening to podcasts every day can improve your English.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "改善；進步",
+        "en": "to make something better or become better",
+        "ja": "上達させる、改善する"
+      },
+      "translation": {
+        "zh-TW": "每天聽 Podcast 能讓你的英文進步。",
+        "en": "Daily podcast listening helps raise your English level.",
+        "ja": "毎日ポッドキャストを聴けば英語力を伸ばすことができる。"
+      }
+    },
+    {
+      "word": "invite",
+      "phonetic": "/ɪnˈvaɪt/",
+      "sentence": "We decided to invite our neighbors to the weekend barbecue.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "邀請",
+        "en": "to ask someone to come to an event or visit you",
+        "ja": "招待する、誘う"
+      },
+      "translation": {
+        "zh-TW": "我們決定邀請鄰居來參加週末烤肉。",
+        "en": "We chose to ask the neighbors to join our weekend cookout.",
+        "ja": "週末のバーベキューに近所の人たちを招待することにした。"
+      }
+    },
+    {
+      "word": "journey",
+      "phonetic": "/ˈdʒɜːr.ni/",
+      "sentence": "Learning a language is a long but rewarding journey.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "旅程；歷程",
+        "en": "a trip from one place to another, or a long process of growth",
+        "ja": "旅、道のり"
+      },
+      "translation": {
+        "zh-TW": "學習語言是一段漫長卻充滿收穫的旅程。",
+        "en": "Mastering a language takes time, yet the experience pays off.",
+        "ja": "言語を学ぶことは長い道のりだが、やりがいのある旅だ。"
+      }
+    },
+    {
+      "word": "kind",
+      "phonetic": "/kaɪnd/",
+      "sentence": "A kind stranger helped me carry my heavy bag upstairs.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "親切的；善良的",
+        "en": "friendly, generous, and caring toward others",
+        "ja": "親切な、優しい"
+      },
+      "translation": {
+        "zh-TW": "一位好心的陌生人幫我把沉重的袋子搬上樓。",
+        "en": "A friendly passerby gave me a hand carrying my heavy bag up.",
+        "ja": "親切な見知らぬ人が重い荷物を階段の上まで運ぶのを手伝ってくれた。"
+      }
+    },
+    {
+      "word": "knowledge",
+      "phonetic": "/ˈnɑː.lɪdʒ/",
+      "sentence": "Reading widely gives you knowledge about the world.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "知識；學問",
+        "en": "information and understanding gained through learning",
+        "ja": "知識"
+      },
+      "translation": {
+        "zh-TW": "廣泛閱讀能讓你獲得認識世界的知識。",
+        "en": "Reading many kinds of books builds your understanding of life.",
+        "ja": "幅広く読書をすることで世界についての知識が得られる。"
+      }
+    },
+    {
+      "word": "language",
+      "phonetic": "/ˈlæŋ.ɡwɪdʒ/",
+      "sentence": "English is a useful language for international travel.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "語言",
+        "en": "a system of words used by people to communicate",
+        "ja": "言語、言葉"
+      },
+      "translation": {
+        "zh-TW": "英文是出國旅遊時很實用的語言。",
+        "en": "Speaking English helps a lot when traveling to other countries.",
+        "ja": "英語は海外旅行に役立つ言語だ。"
+      }
+    },
+    {
+      "word": "learn",
+      "phonetic": "/lɜːrn/",
+      "sentence": "It is never too late to learn a new skill.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "學習；學會",
+        "en": "to gain knowledge or a skill by studying or practicing",
+        "ja": "学ぶ、覚える"
+      },
+      "translation": {
+        "zh-TW": "學習新技能永遠不嫌晚。",
+        "en": "You can pick up a new ability at any age.",
+        "ja": "新しいスキルを学ぶのに遅すぎるということは決してない。"
+      }
+    },
+    {
+      "word": "listen",
+      "phonetic": "/ˈlɪs.ən/",
+      "sentence": "Please listen carefully to the audio before repeating the sentence.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "聆聽；聽從",
+        "en": "to pay attention to a sound or someone speaking",
+        "ja": "聴く、耳を傾ける"
+      },
+      "translation": {
+        "zh-TW": "跟讀句子前，請先仔細聆聽音檔。",
+        "en": "Pay close attention to the recording before saying the line.",
+        "ja": "文を繰り返す前に、音声をよく聴いてください。"
+      }
+    },
+    {
+      "word": "memory",
+      "phonetic": "/ˈmem.ər.i/",
+      "sentence": "Reviewing flashcards before sleep helps strengthen your memory.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "記憶力；回憶",
+        "en": "the ability to remember information, or something remembered",
+        "ja": "記憶、思い出"
+      },
+      "translation": {
+        "zh-TW": "睡前複習字卡有助於強化記憶力。",
+        "en": "Looking over flashcards at bedtime helps you remember better.",
+        "ja": "寝る前にフラッシュカードを復習すると記憶が定着しやすくなる。"
+      }
+    },
+    {
+      "word": "mistake",
+      "phonetic": "/mɪˈsteɪk/",
+      "sentence": "Do not worry about making a mistake when speaking.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "錯誤；失誤",
+        "en": "something that is not correct or not done well",
+        "ja": "間違い、ミス"
+      },
+      "translation": {
+        "zh-TW": "開口說的時候別擔心犯錯。",
+        "en": "Do not stress if you get a word wrong while talking.",
+        "ja": "話すときに間違いをしても心配しないで。"
+      }
+    },
+    {
+      "word": "necessary",
+      "phonetic": "/ˈnes.ə.ser.i/",
+      "sentence": "A warm jacket is necessary when visiting the mountains in winter.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "必要的；必需的",
+        "en": "needed in order to do something or stay safe",
+        "ja": "必要な"
+      },
+      "translation": {
+        "zh-TW": "冬天去山上旅遊時，保暖外套是必備的。",
+        "en": "You really need a thick coat for winter mountain trips.",
+        "ja": "冬に山へ行くときは暖かいジャケットが必要だ。"
+      }
+    },
+    {
+      "word": "nervous",
+      "phonetic": "/ˈnɜːr.vəs/",
+      "sentence": "He felt nervous before giving his first speech in English.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "緊張的；焦慮的",
+        "en": "worried or slightly frightened about what might happen",
+        "ja": "緊張した、不安な"
+      },
+      "translation": {
+        "zh-TW": "他在第一次用英文演講前感到很緊張。",
+        "en": "He was a bit anxious prior to his first English talk.",
+        "ja": "彼は初めての英語スピーチの前に緊張していた。"
+      }
+    },
+    {
+      "word": "opinion",
+      "phonetic": "/əˈpɪn.jən/",
+      "sentence": "Everyone is welcome to share their honest opinion in the meeting.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "意見；看法",
+        "en": "what you think or feel about someone or something",
+        "ja": "意見、見解"
+      },
+      "translation": {
+        "zh-TW": "歡迎大家在會議中分享自己真實的看法。",
+        "en": "All team members can freely express their views at the meeting.",
+        "ja": "会議では誰でも率直な意見を共有してよい。"
+      }
+    },
+    {
+      "word": "patient",
+      "phonetic": "/ˈpeɪ.ʃənt/",
+      "sentence": "Be patient with yourself as you build a new habit.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有耐心的",
+        "en": "able to wait calmly without getting annoyed",
+        "ja": "忍耐強い、辛抱強い"
+      },
+      "translation": {
+        "zh-TW": "培養新習慣時，要對自己多一點耐心。",
+        "en": "Give yourself steady time and stay calm while forming habits.",
+        "ja": "新しい習慣を身につけるときは、自分に対して辛抱強くいよう。"
+      }
+    },
+    {
+      "word": "plan",
+      "phonetic": "/plæn/",
+      "sentence": "Do you have any plan for the upcoming long weekend?",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "計畫；方案",
+        "en": "a set of actions you have decided to do in the future",
+        "ja": "計画、予定"
+      },
+      "translation": {
+        "zh-TW": "接下來的連假你有什麼計畫嗎？",
+        "en": "Have you arranged anything for the coming holiday weekend?",
+        "ja": "今度の連休に何か予定はありますか。"
+      }
+    },
+    {
+      "word": "polite",
+      "phonetic": "/pəˈlaɪt/",
+      "sentence": "Saying please and thank you is a simple way to be polite.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有禮貌的；客氣的",
+        "en": "behaving in a respectful and kind way to others",
+        "ja": "礼儀正しい、丁寧な"
+      },
+      "translation": {
+        "zh-TW": "常說「請」和「謝謝」就是展現禮貌最簡單的方式。",
+        "en": "Using words like please and thank you shows good manners.",
+        "ja": "「お願いします」と「ありがとう」を言うことは、礼儀正しくする簡単な方法だ。"
+      }
+    },
+    {
+      "word": "practice",
+      "phonetic": "/ˈpræk.tɪs/",
+      "sentence": "She tries to practice speaking for fifteen minutes every day.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "練習；實踐",
+        "en": "to do something repeatedly to get better at it",
+        "ja": "練習する"
+      },
+      "translation": {
+        "zh-TW": "她每天都會試著練習口說十五分鐘。",
+        "en": "She aims to spend fifteen minutes daily training her speaking.",
+        "ja": "彼女は毎日15分間、話す練習をするようにしている。"
+      }
+    },
+    {
+      "word": "prepare",
+      "phonetic": "/prɪˈper/",
+      "sentence": "I always prepare my work bag the night before.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "準備；預備",
+        "en": "to make something or yourself ready for use or an event",
+        "ja": "準備する"
+      },
+      "translation": {
+        "zh-TW": "我總是會在前一晚先把上班用的包包準備好。",
+        "en": "I consistently pack my bag for work the evening prior.",
+        "ja": "私はいつも前日の夜に仕事用のカバンを準備しておく。"
+      }
+    },
+    {
+      "word": "problem",
+      "phonetic": "/ˈprɑː.bləm/",
+      "sentence": "Let us work together to solve this problem quickly.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "問題；難題",
+        "en": "a situation that causes difficulty and needs an answer",
+        "ja": "問題"
+      },
+      "translation": {
+        "zh-TW": "讓我們一起合作，趕快解決這個問題吧。",
+        "en": "Let us team up to fix this issue right away.",
+        "ja": "この問題を素早く解決するために協力しよう。"
+      }
+    },
+    {
+      "word": "promise",
+      "phonetic": "/ˈprɑː.mɪs/",
+      "sentence": "I promise to call you as soon as I get home.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "承諾；答應",
+        "en": "to tell someone that you will definitely do something",
+        "ja": "約束する"
+      },
+      "translation": {
+        "zh-TW": "我保證一回到家就立刻打電話給你。",
+        "en": "I give you my word that I will ring you when I arrive home.",
+        "ja": "家に着いたらすぐに電話すると約束するよ。"
+      }
+    },
+    {
+      "word": "remember",
+      "phonetic": "/rɪˈmem.bər/",
+      "sentence": "Do you remember the name of that nice restaurant?",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "記得；想起",
+        "en": "to keep a fact or event in your mind",
+        "ja": "覚えている、思い出す"
+      },
+      "translation": {
+        "zh-TW": "你還記得那間很棒的餐廳叫什麼名字嗎？",
+        "en": "Can you recall what that wonderful restaurant is called?",
+        "ja": "あの素敵なレストランの名前を覚えていますか。"
+      }
+    },
+    {
+      "word": "respect",
+      "phonetic": "/rɪˈspekt/",
+      "sentence": "We should respect other people's time by arriving on schedule.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "尊重；尊敬",
+        "en": "to show care and politeness toward someone's feelings or rights",
+        "ja": "尊重する、尊敬する"
+      },
+      "translation": {
+        "zh-TW": "我們應該準時抵達，以尊重別人的時間。",
+        "en": "Being on time shows that we value others' schedules.",
+        "ja": "時間通りに到着することで、他の人の時間を尊重すべきだ。"
+      }
+    },
+    {
+      "word": "result",
+      "phonetic": "/rɪˈzʌlt/",
+      "sentence": "She was pleased with the result of her hard work.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "結果；成果",
+        "en": "something that happens because of an action or effort",
+        "ja": "結果、成果"
+      },
+      "translation": {
+        "zh-TW": "她對自己努力付出的成果感到很滿意。",
+        "en": "She felt happy with the outcome of her steady effort.",
+        "ja": "彼女は自分の努力の結果に満足していた。"
+      }
+    },
+    {
+      "word": "share",
+      "phonetic": "/ʃer/",
+      "sentence": "Feel free to share your study tips with the group.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "分享；共用",
+        "en": "to let someone else use or hear something you have",
+        "ja": "共有する、分け合う"
+      },
+      "translation": {
+        "zh-TW": "歡迎隨時和大家分享你的讀書小撇步。",
+        "en": "Please feel welcome to tell the group your learning tricks.",
+        "ja": "勉強のコツを遠慮なくグループで共有してください。"
+      }
+    },
+    {
+      "word": "simple",
+      "phonetic": "/ˈsɪm.pəl/",
+      "sentence": "The instructions are simple and easy to follow.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "簡單的；樸素的",
+        "en": "easy to understand or do, and not complicated",
+        "ja": "簡単な、シンプルな"
+      },
+      "translation": {
+        "zh-TW": "這份說明書寫得很簡單，很容易照著做。",
+        "en": "The guide is clear and straightforward to understand.",
+        "ja": "その説明書はシンプルで分かりやすい。"
+      }
+    },
+    {
+      "word": "smile",
+      "phonetic": "/smaɪl/",
+      "sentence": "A warm smile can brighten someone's entire day.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "微笑；笑容",
+        "en": "a happy expression where the corners of your mouth turn up",
+        "ja": "笑顔、微笑み"
+      },
+      "translation": {
+        "zh-TW": "一個溫暖的微笑能點亮別人一整天的好心情。",
+        "en": "Giving a friendly smile can make another person feel much happier.",
+        "ja": "温かい笑顔は誰かの一日を明るくすることができる。"
+      }
+    },
+    {
+      "word": "speak",
+      "phonetic": "/spiːk/",
+      "sentence": "Please speak a little slower so I can catch every word.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "說話；講（某語言）",
+        "en": "to say words aloud or talk to someone",
+        "ja": "話す"
+      },
+      "translation": {
+        "zh-TW": "請說慢一點，這樣我才能聽清楚每個字。",
+        "en": "Could you talk more slowly so I understand all the words?",
+        "ja": "すべての単語が聞き取れるように、もう少しゆっくり話してください。"
+      }
+    },
+    {
+      "word": "success",
+      "phonetic": "/səkˈses/",
+      "sentence": "Consistency is often the secret behind lasting success.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "成功；成就",
+        "en": "achieving what you set out to do",
+        "ja": "成功"
+      },
+      "translation": {
+        "zh-TW": "持之以恆往往是長久成功的秘訣。",
+        "en": "Keeping up steady habits is usually the key to doing well.",
+        "ja": "継続することは、多くの場合、持続的な成功の秘訣だ。"
+      }
+    },
+    {
+      "word": "support",
+      "phonetic": "/səˈpɔːrt/",
+      "sentence": "Thank you for always giving me your support.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "支持；協助",
+        "en": "help, encouragement, or care given to someone",
+        "ja": "支援、サポート"
+      },
+      "translation": {
+        "zh-TW": "謝謝你一直以來對我的支持。",
+        "en": "Thanks for consistently encouraging and helping me.",
+        "ja": "いつも支えてくれてありがとう。"
+      }
+    },
+    {
+      "word": "thank",
+      "phonetic": "/θæŋk/",
+      "sentence": "I called to thank her for sending the birthday gift.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "感謝；道謝",
+        "en": "to tell someone that you are grateful for something",
+        "ja": "感謝する、お礼を言う"
+      },
+      "translation": {
+        "zh-TW": "我打電話向她道謝，謝謝她寄來的生日禮物。",
+        "en": "I phoned her to express my thanks for the birthday present.",
+        "ja": "誕生日プレゼントを送ってくれたお礼を言うために彼女に電話した。"
+      }
+    },
+    {
+      "word": "think",
+      "phonetic": "/θɪŋk/",
+      "sentence": "Take a moment to think before making an important choice.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "思考；認為",
+        "en": "to use your mind to consider ideas or form an opinion",
+        "ja": "考える、思う"
+      },
+      "translation": {
+        "zh-TW": "在做重要決定前，先花點時間想一想。",
+        "en": "Pause and consider carefully before you make a big decision.",
+        "ja": "大切な選択をする前に、少し立ち止まって考えてみよう。"
+      }
+    },
+    {
+      "word": "travel",
+      "phonetic": "/ˈtræv.əl/",
+      "sentence": "Many people love to travel by train to see the countryside.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "旅行；移動",
+        "en": "to go from one place to another, especially far away",
+        "ja": "旅行する、移動する"
+      },
+      "translation": {
+        "zh-TW": "許多人喜歡搭火車旅行，順便欣賞鄉間風景。",
+        "en": "Lots of people enjoy taking train trips to view rural scenery.",
+        "ja": "田舎の景色を見るために電車で旅をするのが好きな人は多い。"
+      }
+    },
+    {
+      "word": "trust",
+      "phonetic": "/trʌst/",
+      "sentence": "It takes time to build trust in a new team.",
+      "pos": { "zh-TW": "n.", "en": "n.", "ja": "名詞" },
+      "meaning": {
+        "zh-TW": "信任；信賴",
+        "en": "the firm belief that someone is honest and reliable",
+        "ja": "信頼、信用"
+      },
+      "translation": {
+        "zh-TW": "在一個新團隊中建立信任需要時間。",
+        "en": "Developing confidence in one another takes time in a new group.",
+        "ja": "新しいチームで信頼関係を築くには時間がかかる。"
+      }
+    },
+    {
+      "word": "understand",
+      "phonetic": "/ˌʌn.dərˈstænd/",
+      "sentence": "Now I understand why everyone recommends this book.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "了解；明白",
+        "en": "to know the meaning of something or why something happens",
+        "ja": "理解する、分かる"
+      },
+      "translation": {
+        "zh-TW": "現在我終於明白為什麼大家都推薦這本書了。",
+        "en": "Now I see the reason why so many people praise this book.",
+        "ja": "なぜみんながこの本を勧めるのか、今ならよく分かる。"
+      }
+    },
+    {
+      "word": "useful",
+      "phonetic": "/ˈjuːs.fəl/",
+      "sentence": "A small notebook is very useful for writing down new phrases.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "有用的；實用的",
+        "en": "helping you to do or achieve something",
+        "ja": "役に立つ、便利な"
+      },
+      "translation": {
+        "zh-TW": "小筆記本用來記錄新片語非常實用。",
+        "en": "Carrying a pocket notebook really helps when noting new phrases.",
+        "ja": "小さなノートは新しいフレーズを書き留めるのにとても役立つ。"
+      }
+    },
+    {
+      "word": "value",
+      "phonetic": "/ˈvæl.juː/",
+      "sentence": "I really value the time we spend together as a family.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "珍惜；重視",
+        "en": "to consider someone or something important and worth caring for",
+        "ja": "大切にする、重んじる"
+      },
+      "translation": {
+        "zh-TW": "我非常珍惜全家人相聚在一起的時光。",
+        "en": "I deeply treasure the moments we share together with family.",
+        "ja": "家族みんなで一緒に過ごす時間を本当に大切に思っている。"
+      }
+    },
+    {
+      "word": "visit",
+      "phonetic": "/ˈvɪz.ɪt/",
+      "sentence": "We plan to visit our grandparents next Saturday.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "拜訪；參觀",
+        "en": "to go to see a person or a place for a period of time",
+        "ja": "訪れる、訪問する"
+      },
+      "translation": {
+        "zh-TW": "我們計畫下週六去探望爺爺奶奶。",
+        "en": "We are planning a trip to see our grandparents next Saturday.",
+        "ja": "来週の土曜日に祖父母を訪ねる予定だ。"
+      }
+    },
+    {
+      "word": "wait",
+      "phonetic": "/weɪt/",
+      "sentence": "Please wait here for five minutes while I grab my coat.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "等待；等候",
+        "en": "to stay in a place until something happens or someone arrives",
+        "ja": "待つ"
+      },
+      "translation": {
+        "zh-TW": "請在這裡等五分鐘，我去拿一下外套。",
+        "en": "Please stay here for five minutes while I get my jacket.",
+        "ja": "コートを取ってくるので、ここで5分ほど待っていてください。"
+      }
+    },
+    {
+      "word": "wonderful",
+      "phonetic": "/ˈwʌn.dər.fəl/",
+      "sentence": "We had a wonderful time walking through the flower market.",
+      "pos": { "zh-TW": "adj.", "en": "adj.", "ja": "形容詞" },
+      "meaning": {
+        "zh-TW": "極好的；精彩的",
+        "en": "extremely good, pleasant, or enjoyable",
+        "ja": "素晴らしい、素敵な"
+      },
+      "translation": {
+        "zh-TW": "我們在花市逛得非常開心。",
+        "en": "We really enjoyed strolling around the flower market.",
+        "ja": "花市場を歩いてとても素晴らしい時間を過ごした。"
+      }
+    },
+    {
+      "word": "worry",
+      "phonetic": "/ˈwɜːr.i/",
+      "sentence": "Do not worry too much about things you cannot control.",
+      "pos": { "zh-TW": "v.", "en": "v.", "ja": "動詞" },
+      "meaning": {
+        "zh-TW": "擔心；煩惱",
+        "en": "to feel anxious or troubled about real or possible problems",
+        "ja": "心配する、悩む"
+      },
+      "translation": {
+        "zh-TW": "別為自己無法控制的事情過度擔心。",
+        "en": "Try not to stress over things outside your control.",
+        "ja": "自分でコントロールできないことについて心配しすぎないで。"
+      }
+    }
+  ]
+}

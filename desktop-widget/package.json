@@ -1,0 +1,86 @@
+{
+  "name": "lzhcard-desktop-widget",
+  "version": "1.0.0",
+  "description": "LZHCard 電腦版完整學習 App（含 3D 大世界、可開關桌面懸浮翻譯視窗與狐狸桌寵）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:widget": "electron . --widget-only",
+    "start:dev": "electron . --url=http://localhost:3000/",
+    "start:test-studio": "electron test-studio-main.js",
+    "pack": "electron-builder --dir",
+    "build:win": "electron-builder --win nsis",
+    "build:mac": "electron-builder --mac dmg zip",
+    "build:linux": "electron-builder --linux AppImage"
+  },
+  "keywords": [
+    "LZHCard",
+    "electron",
+    "desktop-app",
+    "floating-widget",
+    "desktop-pet",
+    "translator",
+    "flashcards"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lzhcard.desktopwidget",
+    "productName": "LZHCard 電腦版",
+    "asar": true,
+    "directories": {
+      "output": "dist-widget"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "pet.html",
+      "subtitle.html",
+      "test-studio-main.js",
+      "test-studio-preload.js",
+      "test-studio-shell.html",
+      "package.json",
+      "README.md"
+    ],
+    "extraResources": [
+      {
+        "from": "../www",
+        "to": "www",
+        "filter": [
+          "**/*",
+          "!public/**"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LZHCard 電腦版",
+      "deleteAppDataOnUninstall": true
+    },
+    "mac": {
+      "category": "public.app-category.education",
+      "icon": "build/icon.png",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    },
+    "linux": {
+      "category": "Education",
+      "target": [
+        "AppImage"
+      ]
+    }
+  }
+}

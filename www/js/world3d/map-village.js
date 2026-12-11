@@ -1,0 +1,1233 @@
+/**
+ * LZHCard v16.0.0 — 原神風異世界動漫新手村地圖與物理幾何建構器 (js/world3d/map-village.js)
+ * 整合真實高程地形、多層手繪感地表貼圖、CC0 奇幻村莊建築／自然植被、GPU 風吹草地 InstancedMesh、
+ * 動態波紋溪流與石拱橋、可攀爬遺跡石壁、果凍單字史萊姆與深淵魔王祭壇。
+ */
+(function (global) {
+    'use strict';
+
+    const MODS = (global.LZHWorld3DModules = global.LZHWorld3DModules || {});
+    const ASSET_V = 'assets-3d/village/';
+
+    function smoothstep(edge0, edge1, x) {
+        const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * 連續高程地形函數：
+     * - 中央新手村廣場（r <= 18）平坦好走
+     * - 東側 x ≈ 23 下挖為清澈溪谷
+     * - 北側 z < -28 平緩隆起為遺跡觀景與深淵魔王高地
+     * - 四周草原緩坡起伏形成層次遠景
+     */
+    function getTerrainHeightAt(x, z) {
+        const r = Math.hypot(x, z);
+        let h = 0;
+
+        // 外圍丘陵起伏
+        const outerFactor = smoothstep(18, 34, r);
+        const hill =
+            Math.sin(x * 0.085) * Math.cos(z * 0.085) * 1.45 +
+            Math.sin(x * 0.16 + 1.1) * Math.sin(z * 0.14 - 0.6) * 0.55;
+        h += hill * outerFactor;
+
+        // 遠景山脊邊界抬升
+        const rimFactor = smoothstep(42, 62, r);
+        h += rimFactor * 5.2;
+
+        // 北側深淵祭壇平台微微墊高，保留通路平坦
+        if (z < -24 && Math.abs(x) < 16) {
+            const ridge = smoothstep(-24, -32, z) * (1 - smoothstep(9, 16, Math.abs(x)));
+            h = Math.max(h, ridge * 0.85);
+        }
+
+        // 東側小溪河床（x = 23 ± 4.8），壓低成河道
+        const streamDist = Math.abs(x - (23 + Math.sin(z * 0.07) * 2.2));
+        if (streamDist < 5.0) {
+            const carve = 1 - smoothstep(1.8, 5.0, streamDist);
+            h = h * (1 - carve) - 0.95 * carve;
+        }
+
+        // 通往十字大道的路段保持平滑好走
+        if (Math.abs(x) < 3.2 && z > -26 && z < 34) {
+            h *= 0.22;
+        }
+        if (Math.abs(z) < 3.2 && x > -34 && x < 16) {
+            h *= 0.22;
+        }
+
+        // 西側「無縫走入式大圖書館」地基與門前廣場（x: -18.6..-5.2, z: 0.6..12.4）完全整平
+        if (x > -19.5 && x < -4.2 && z > -0.2 && z < 13.2) {
+            const fx = smoothstep(-19.5, -17.6, x) * (1 - smoothstep(-6.2, -4.2, x));
+            const fz = smoothstep(-0.2, 1.4, z) * (1 - smoothstep(11.6, 13.2, z));
+            h *= (1 - fx * fz);
+        }
+
+        // 東側「知識試煉大廳（考試官廣場）」地基（x: 11.2..17.6, z: -4.4..2.0）平滑整平
+        if (x > 10.2 && x < 18.4 && z > -5.2 && z < 2.8) {
+            const ex = smoothstep(10.2, 11.6, x) * (1 - smoothstep(16.8, 18.4, x));
+            const ez = smoothstep(-5.2, -3.8, z) * (1 - smoothstep(1.4, 2.8, z));
+            h *= (1 - ex * ez);
+        }
+
+        return h;
+    }
+
+    function createPainterlyTerrainTexture(THREE) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1024;
+        canvas.height = 1024;
+        const ctx = canvas.getContext('2d');
+
+        // 1. 基底明亮春日草綠
+        ctx.fillStyle = '#5CA858';
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        // 2. painterly 草坡色斑 + 手繪細草葉紋理（遠景純貼圖即呈現豐富草地質感，大幅減輕 3D 草面數負擔）
+        const greens = ['#6BB65D', '#529B4F', '#7BC165', '#4D8F4B', '#67B05A'];
+        for (let i = 0; i < 720; i++) {
+            const rx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1 * 1024;
+            const ry = ((Math.sin(i * 78.233) * 19341.123) % 1 + 1) % 1 * 1024;
+            const rad = 18 + (i % 38);
+            ctx.fillStyle = greens[i % greens.length];
+            ctx.globalAlpha = 0.24;
+            ctx.beginPath();
+            ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        // 手繪遠景草葉貼圖筆觸（原神式遠處草貼圖化）
+        const bladeCols = ['#458442', '#7ECC66', '#5BA852', '#8CD66C'];
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.34;
+        for (let i = 0; i < 2400; i++) {
+            const gx = ((Math.sin(i * 91.713) * 29183.731) % 1 + 1) % 1 * 1024;
+            const gy = ((Math.sin(i * 41.327) * 51234.129) % 1 + 1) % 1 * 1024;
+            ctx.strokeStyle = bladeCols[i % bladeCols.length];
+            ctx.beginPath();
+            ctx.moveTo(gx, gy);
+            ctx.lineTo(gx + ((i % 5) - 2) * 1.4, gy - 4 - (i % 4));
+            ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        const worldToPx = (wx, wz) => [
+            ((wx + 70) / 140) * 1024,
+            ((wz + 70) / 140) * 1024
+        ];
+
+        // 3. 十字冒險者石徑＋黃土路
+        const drawRoad = (x0, z0, x1, z1, widthPx) => {
+            const [px0, py0] = worldToPx(x0, z0);
+            const [px1, py1] = worldToPx(x1, z1);
+            ctx.strokeStyle = '#C9B182';
+            ctx.lineCap = 'round';
+            ctx.lineWidth = widthPx + 10;
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.stroke();
+
+            ctx.strokeStyle = '#DEC99D';
+            ctx.lineWidth = widthPx;
+            ctx.globalAlpha = 0.92;
+            ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.stroke();
+            ctx.globalAlpha = 1;
+        };
+        drawRoad(0, -34, 0, 34, 34);
+        drawRoad(-34, 0, 34, 0, 32);
+
+        // 4. 中央噴泉石板圓形廣場（暖岩灰褐＋石磚紋理，日光下不刺眼泛白）
+        const [cx, cy] = worldToPx(0, 0);
+        const plazaGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 118);
+        plazaGrad.addColorStop(0, '#B5A68E');
+        plazaGrad.addColorStop(0.78, '#A6967C');
+        plazaGrad.addColorStop(1, 'rgba(166, 150, 124, 0)');
+        ctx.fillStyle = plazaGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 石板同心圓細線與放射縫隙
+        ctx.strokeStyle = 'rgba(72, 62, 48, 0.42)';
+        ctx.lineWidth = 2.4;
+        for (const rPx of [36, 62, 88]) {
+            ctx.beginPath();
+            ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+        for (let a = 0; a < 16; a++) {
+            const ang = (a / 16) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 20);
+            ctx.lineTo(cx + Math.cos(ang) * 92, cy + Math.sin(ang) * 92);
+            ctx.stroke();
+        }
+
+        // 5. 東側小溪沙礫河岸
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#B7A789';
+        ctx.lineWidth = 58;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        for (let z = -66; z <= 66; z += 4) {
+            const sx = 23 + Math.sin(z * 0.07) * 2.2;
+            const [px, py] = worldToPx(sx, z);
+            if (z === -66) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // 6. 北側遺跡祭壇石圈
+        const [bx, by] = worldToPx(0, -31);
+        const altarGrad = ctx.createRadialGradient(bx, by, 10, bx, by, 68);
+        altarGrad.addColorStop(0, '#4E566E');
+        altarGrad.addColorStop(0.72, '#6A7188');
+        altarGrad.addColorStop(1, 'rgba(106, 113, 136, 0)');
+        ctx.fillStyle = altarGrad;
+        ctx.beginPath();
+        ctx.arc(bx, by, 68, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        return tex;
+    }
+
+    /**
+     * 原神式 LOD 草地：遠處完全使用地表草貼圖，僅近處 18~30m 內渲染極輕量 2 交叉面風吹草並隨距離平滑縮回地面
+     */
+    function createWindGrassLayer(THREE, parentGroup, colliderList) {
+        const MAX_BLADES = 1150;
+        const h = 0.52;
+        const w = 0.09;
+
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        for (let p = 0; p < 2; p++) {
+            const ang = (p * Math.PI) / 2 + 0.35;
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            const baseV = p * 3;
+            positions.push(
+                -w * ca, 0, -w * sa,
+                w * ca, 0, w * sa,
+                0.015 * sa, h, 0.015 * ca
+            );
+            uvs.push(0, 0, 1, 0, 0.5, 1);
+            indices.push(baseV, baseV + 1, baseV + 2);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+
+        const windUniforms = {
+            uTime: { value: 0 },
+            uFocusPos: { value: new THREE.Vector3(0, 0, 14) },
+            uMaxDist: { value: 30.0 }
+        };
+        const mat = new THREE.MeshLambertMaterial({
+            color: 0x6ECB63,
+            side: THREE.DoubleSide
+        });
+        mat.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = windUniforms.uTime;
+            shader.uniforms.uFocusPos = windUniforms.uFocusPos;
+            shader.uniforms.uMaxDist = windUniforms.uMaxDist;
+            shader.vertexShader = `
+                uniform float uTime;
+                uniform vec3 uFocusPos;
+                uniform float uMaxDist;
+                varying float vGrassH;
+            ` + shader.vertexShader
+                .replace(
+                    '#include <begin_vertex>',
+                    `
+                    #include <begin_vertex>
+                    vGrassH = clamp(position.y / 0.52, 0.0, 1.0);
+                    vec4 instPos = vec4(0.0, 0.0, 0.0, 1.0);
+                    #ifdef USE_INSTANCING
+                        instPos = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+                    #endif
+                    float distToPlayer = distance(instPos.xz, uFocusPos.xz);
+                    float lodScale = 1.0 - smoothstep(uMaxDist * 0.58, uMaxDist, distToPlayer);
+                    transformed *= lodScale;
+                    float sway = sin(uTime * 2.15 + instPos.x * 0.35 + instPos.z * 0.28) * 0.13 * lodScale;
+                    transformed.x += sway * (vGrassH * vGrassH);
+                    transformed.z += sway * 0.45 * (vGrassH * vGrassH);
+                    `
+                );
+            shader.fragmentShader = `
+                varying float vGrassH;
+            ` + shader.fragmentShader.replace(
+                '#include <color_fragment>',
+                `
+                #include <color_fragment>
+                vec3 rootCol = vec3(0.24, 0.50, 0.22);
+                vec3 tipCol  = vec3(0.56, 0.88, 0.38);
+                diffuseColor.rgb *= mix(rootCol, tipCol, smoothstep(0.0, 1.0, vGrassH)) * 1.45;
+                `
+            );
+        };
+
+        const mesh = new THREE.InstancedMesh(geo, mat, MAX_BLADES);
+        mesh.frustumCulled = false;
+
+        const dummy = new THREE.Object3D();
+        let placed = 0;
+        let seed = 1337;
+        const rand = () => {
+            seed = (seed * 16807) % 2147483647;
+            return (seed - 1) / 2147483646;
+        };
+
+        for (let attempt = 0; attempt < MAX_BLADES * 3 && placed < MAX_BLADES; attempt++) {
+            const x = (rand() - 0.5) * 96;
+            const z = (rand() - 0.5) * 96;
+            const r = Math.hypot(x, z);
+            if (r < 14.5) continue;
+            if (Math.abs(x) < 2.8 && z > -32 && z < 32) continue;
+            if (Math.abs(z) < 2.8 && x > -32 && x < 28) continue;
+            const streamX = 23 + Math.sin(z * 0.07) * 2.2;
+            if (Math.abs(x - streamX) < 4.3) continue;
+            if (Math.hypot(x, z + 31) < 7.5) continue;
+            // 排除無縫大圖書館室內外廣場與考試試煉亭範圍（避免草葉穿過室內地板）
+            if (x >= -18.2 && x <= -5.2 && z >= 0.8 && z <= 12.2) continue;
+            if (x >= 10.8 && x <= 17.6 && z >= -4.6 && z <= 2.2) continue;
+            let insideCol = false;
+            for (const c of colliderList) {
+                if (x >= c.minX - 0.9 && x <= c.maxX + 0.9 && z >= c.minZ - 0.9 && z <= c.maxZ + 0.9) {
+                    insideCol = true;
+                    break;
+                }
+            }
+            if (insideCol) continue;
+
+            const y = getTerrainHeightAt(x, z);
+            dummy.position.set(x, y - 0.04, z);
+            dummy.rotation.y = rand() * Math.PI * 2;
+            const sc = 0.78 + rand() * 0.7;
+            dummy.scale.set(sc, sc * (0.85 + rand() * 0.4), sc);
+            dummy.updateMatrix();
+            mesh.setMatrixAt(placed, dummy.matrix);
+            placed++;
+        }
+        mesh.count = placed;
+        mesh.instanceMatrix.needsUpdate = true;
+        parentGroup.add(mesh);
+
+        const maxPlaced = placed;
+        return {
+            mesh,
+            windUniforms,
+            applyQuality: (q) => {
+                if (q === 'low') {
+                    mesh.visible = false;
+                } else if (q === 'medium') {
+                    mesh.visible = true;
+                    mesh.count = Math.floor(maxPlaced * 0.45);
+                    windUniforms.uMaxDist.value = 22.0;
+                } else {
+                    mesh.visible = true;
+                    mesh.count = maxPlaced;
+                    windUniforms.uMaxDist.value = 32.0;
+                }
+            }
+        };
+    }
+
+    function createAnimatedStream(THREE, scene) {
+        const streamGeo = new THREE.PlaneGeometry(8.5, 132, 16, 64);
+        streamGeo.rotateX(-Math.PI / 2);
+        const posAttr = streamGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            const lx = posAttr.getX(i);
+            const lz = posAttr.getZ(i);
+            posAttr.setX(i, lx + 23 + Math.sin(lz * 0.07) * 2.2);
+        }
+        streamGeo.computeVertexNormals();
+
+        const uniforms = { uTime: { value: 0 } };
+        const streamMat = new THREE.ShaderMaterial({
+            transparent: true,
+            uniforms,
+            vertexShader: `
+                varying vec2 vUv;
+                void main() {
+                    vUv = uv;
+                    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                }
+            `,
+            fragmentShader: `
+                uniform float uTime;
+                varying vec2 vUv;
+                void main() {
+                    float flow = vUv.y * 18.0 - uTime * 1.35;
+                    float wave1 = sin(flow + sin(vUv.x * 12.0) * 1.4) * 0.5 + 0.5;
+                    float wave2 = cos(vUv.y * 28.0 - uTime * 2.1 + vUv.x * 8.0) * 0.5 + 0.5;
+                    float edge = abs(vUv.x - 0.5) * 2.0;
+                    float foam = smoothstep(0.72, 0.96, edge + wave1 * 0.14);
+                    vec3 deepWater = vec3(0.18, 0.62, 0.88);
+                    vec3 brightWater = vec3(0.42, 0.84, 0.96);
+                    vec3 col = mix(deepWater, brightWater, wave1 * 0.45 + wave2 * 0.25);
+                    col = mix(col, vec3(0.95, 0.99, 1.0), foam * 0.55);
+                    float alpha = mix(0.76, 0.35, smoothstep(0.78, 1.0, edge));
+                    gl_FragColor = vec4(col, alpha);
+                }
+            `
+        });
+
+        const water = new THREE.Mesh(streamGeo, streamMat);
+        water.position.y = -0.34;
+        scene.add(water);
+        return { water, uniforms };
+    }
+
+    function buildStoneBridge(THREE, scene, walkablePlatforms) {
+        const bridge = new THREE.Group();
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xBDB5A7, roughness: 0.88 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x8B7E6D, roughness: 0.85 });
+
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.55, 4.6), stoneMat);
+        deck.position.set(23, 0.18, 0);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        bridge.add(deck);
+
+        for (const rz of [-2.12, 2.12]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.72, 0.32), trimMat);
+            rail.position.set(23, 0.76, rz);
+            rail.castShadow = true;
+            bridge.add(rail);
+            for (const px of [17.8, 21.2, 24.8, 28.2]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.08, 0.46), trimMat);
+                post.position.set(px, 0.92, rz);
+                post.castShadow = true;
+                bridge.add(post);
+            }
+        }
+        scene.add(bridge);
+
+        walkablePlatforms.push({
+            minX: 17.2, maxX: 28.8, minZ: -2.25, maxZ: 2.25, topY: 0.46
+        });
+    }
+
+    function buildSlimesAndCrystals(THREE, scene, entities, walkablePlatforms) {
+        const slimeDefs = [
+            { name: '風屬性單字史萊姆', color: 0x34D399, x: 11.5, z: 16.5 },
+            { name: '水屬性單字史萊姆', color: 0x38BDF8, x: -12.5, z: 17.0 },
+            { name: '火屬性單字史萊姆', color: 0xFB7185, x: 32.5, z: -10.5 },
+            { name: '雷屬性單字史萊姆', color: 0xC084FC, x: -24.5, z: -14.5 },
+            { name: '岩屬性單字史萊姆', color: 0xFBBF24, x: 13.0, z: -18.5 }
+        ];
+        for (const s of slimeDefs) {
+            const g = new THREE.Group();
+            // 移除 transmission 避免 Three.js 每幀執行二次全場景重繪，改以高效果凍半透明材質
+            const outer = new THREE.Mesh(
+                new THREE.SphereGeometry(0.88, 16, 12),
+                new THREE.MeshStandardMaterial({
+                    color: s.color,
+                    roughness: 0.20,
+                    metalness: 0.05,
+                    transparent: true,
+                    opacity: 0.82
+                })
+            );
+            outer.scale.set(1.12, 0.82, 1.12);
+            outer.position.y = 0.72;
+            outer.castShadow = true;
+
+            const core = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.32, 0),
+                new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: s.color, emissiveIntensity: 0.65 })
+            );
+            core.position.y = 0.74;
+
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0F172A });
+            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), eyeMat);
+            eyeL.position.set(-0.26, 0.82, 0.82);
+            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), eyeMat);
+            eyeR.position.set(0.26, 0.82, 0.82);
+            g.add(outer, core, eyeL, eyeR);
+
+            const baseY = getTerrainHeightAt(s.x, s.z);
+            g.position.set(s.x, baseY, s.z);
+            scene.add(g);
+            entities.push({
+                id: `slime_${s.x}_${s.z}`,
+                type: 'slime',
+                name: s.name,
+                mesh: g,
+                baseY,
+                hp: 90,
+                maxHp: 90,
+                alive: true,
+                phase: Math.random() * 6
+            });
+        }
+
+        const crystalCoords = [
+            { x: -16, z: 7, name: '蒼翠記憶結晶' },
+            { x: 16, z: -7, name: '星光記憶結晶' },
+            { x: 33, z: 6, name: '溪畔靈石結晶' },
+            { x: -33, z: -2, name: '風車嶺結晶' },
+            { x: -15, z: -26, name: '遺跡高台結晶', onPlatform: true },
+            { x: 14, z: -25, name: '瞭望石柱結晶', onPlatform: true }
+        ];
+        for (const c of crystalCoords) {
+            const crystal = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.68, 0),
+                new THREE.MeshStandardMaterial({
+                    color: 0x38BDF8,
+                    emissive: 0x0284C7,
+                    emissiveIntensity: 0.52,
+                    roughness: 0.15,
+                    metalness: 0.25
+                })
+            );
+            crystal.scale.set(0.75, 1.38, 0.75);
+            crystal.castShadow = true;
+            let baseY = getTerrainHeightAt(c.x, c.z) + 1.15;
+            if (c.onPlatform) {
+                for (const p of walkablePlatforms) {
+                    if (c.x >= p.minX && c.x <= p.maxX && c.z >= p.minZ && c.z <= p.maxZ) {
+                        baseY = Math.max(baseY, p.topY + 1.05);
+                    }
+                }
+            }
+            crystal.position.set(c.x, baseY, c.z);
+            scene.add(crystal);
+            entities.push({
+                id: `crystal_${c.x}_${c.z}`,
+                type: 'crystal',
+                name: c.name,
+                mesh: crystal,
+                baseY,
+                alive: true,
+                phase: Math.random() * 6
+            });
+        }
+    }
+
+    function buildClimbableRuinsAndBoss(THREE, scene, climbables, walkablePlatforms, entities) {
+        const rockMat = new THREE.MeshStandardMaterial({ color: 0x6D758C, roughness: 0.92, metalness: 0.05 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x949DB5, roughness: 0.75 });
+        const runeMat = new THREE.MeshStandardMaterial({ color: 0xFB7185, emissive: 0xE11D48, emissiveIntensity: 0.85 });
+
+        const walls = [
+            { x: -15, z: -26, w: 6.4, h: 4.8, d: 4.2, rune: true },
+            { x: 14, z: -25, w: 5.4, h: 6.0, d: 5.4, rune: true },
+            { x: -24, z: 18, w: 4.4, h: 4.0, d: 4.4, rune: false }
+        ];
+        for (const cf of walls) {
+            const base = getTerrainHeightAt(cf.x, cf.z);
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(cf.w, cf.h, cf.d), rockMat);
+            body.position.y = cf.h / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            const cap = new THREE.Mesh(new THREE.BoxGeometry(cf.w + 0.35, 0.42, cf.d + 0.35), trimMat);
+            cap.position.y = cf.h - 0.18;
+            cap.receiveShadow = true;
+            g.add(body, cap);
+            if (cf.rune) {
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(cf.w * 0.55, 0.14, cf.d + 0.08), runeMat);
+                strip.position.y = cf.h * 0.56;
+                g.add(strip);
+            }
+            g.position.set(cf.x, base, cf.z);
+            scene.add(g);
+
+            const box = {
+                minX: cf.x - cf.w / 2,
+                maxX: cf.x + cf.w / 2,
+                minZ: cf.z - cf.d / 2,
+                maxZ: cf.z + cf.d / 2,
+                topY: base + cf.h,
+                maxY: base + cf.h
+            };
+            climbables.push(box);
+            walkablePlatforms.push(box);
+        }
+
+        // 北側深淵魔王祭壇
+        const altarY = getTerrainHeightAt(0, -31);
+        const altar = new THREE.Mesh(
+            new THREE.CylinderGeometry(5.5, 6.2, 0.5, 24),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 })
+        );
+        altar.position.set(0, altarY + 0.2, -31);
+        altar.receiveShadow = true;
+        scene.add(altar);
+
+        const runeRing = new THREE.Mesh(
+            new THREE.TorusGeometry(4.2, 0.12, 8, 40),
+            new THREE.MeshStandardMaterial({ color: 0xF43F5E, emissive: 0xE11D48, emissiveIntensity: 1.0 })
+        );
+        runeRing.rotation.x = Math.PI / 2;
+        runeRing.position.set(0, altarY + 0.48, -31);
+        scene.add(runeRing);
+
+        const bossGroup = new THREE.Group();
+        const bossCore = new THREE.Mesh(
+            new THREE.OctahedronGeometry(1.55, 1),
+            new THREE.MeshStandardMaterial({ color: 0xE11D48, emissive: 0xBE123C, emissiveIntensity: 0.78, roughness: 0.25, metalness: 0.35 })
+        );
+        bossCore.position.y = 2.6;
+        bossCore.castShadow = true;
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.12, 10, 32), runeMat);
+        ring1.position.y = 2.6;
+        ring1.rotation.x = 0.7;
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.08, 8, 32), new THREE.MeshStandardMaterial({ color: 0xC084FC, emissive: 0x9333EA, emissiveIntensity: 0.9 }));
+        ring2.position.y = 2.6;
+        ring2.rotation.y = 0.9;
+        bossGroup.add(bossCore, ring1, ring2);
+        bossGroup.position.set(0, altarY + 0.45, -31);
+        scene.add(bossGroup);
+
+        entities.push({
+            id: 'abyss_boss',
+            type: 'boss',
+            name: '深淵知識魔王（錯題領主）',
+            mesh: bossGroup,
+            baseY: altarY + 0.45,
+            hp: 260,
+            maxHp: 260,
+            alive: true,
+            phase: 0
+        });
+    }
+
+    function createAmbientParticles(THREE, scene) {
+        const COUNT = 180;
+        const pos = new Float32Array(COUNT * 3);
+        for (let i = 0; i < COUNT; i++) {
+            pos[i * 3 + 0] = (Math.random() - 0.5) * 75;
+            pos[i * 3 + 1] = 0.8 + Math.random() * 10;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * 75;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({
+            color: 0xFFF7E0,
+            size: 0.22,
+            transparent: true,
+            opacity: 0.75,
+            depthWrite: false
+        });
+        const pts = new THREE.Points(geo, mat);
+        scene.add(pts);
+        return pts;
+    }
+
+    /**
+     * v16.5.0：建構真正「推門無縫直接走進去」的實體冒險者大圖書館（自動雙開木門＋室內書架／閱讀桌／館員艾琳櫃檯＋屋頂自動切面防遮擋）
+     * 以及東側廣場「知識試煉大廳（大世界考試模式考試官 NPC）」
+     */
+    const LIB_FOOTPRINT = { minX: -17.2, maxX: -6.8, minZ: 1.7, maxZ: 11.3, doorX: -6.9, doorZ: 6.5 };
+
+    function isInsideLibraryFootprint(x, z) {
+        return x >= LIB_FOOTPRINT.minX + 0.15 && x <= LIB_FOOTPRINT.maxX - 0.15 &&
+            z >= LIB_FOOTPRINT.minZ + 0.15 && z <= LIB_FOOTPRINT.maxZ - 0.15;
+    }
+
+    function buildSeamlessGrandLibraryAndExamHall(THREE, villageGroup, villageColliders, villageEntities) {
+        const minX = LIB_FOOTPRINT.minX;
+        const maxX = LIB_FOOTPRINT.maxX;
+        const minZ = LIB_FOOTPRINT.minZ;
+        const maxZ = LIB_FOOTPRINT.maxZ;
+        const cx = (minX + maxX) / 2; // -12.0
+        const cz = (minZ + maxZ) / 2; // 6.5
+        const W = maxX - minX;        // 10.4
+        const D = maxZ - minZ;        // 9.6
+        const H = 5.2;
+        const wallT = 0.36;
+        const floorY = 0.05;
+
+        const wallExtMat = new THREE.MeshStandardMaterial({ color: 0xF1E8D8, roughness: 0.86 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0x6B4C35, roughness: 0.78 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0x2B4C7E, roughness: 0.72 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, emissive: 0xD97706, emissiveIntensity: 0.45, roughness: 0.3 });
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x7A5638, roughness: 0.82 });
+        const carpetMat = new THREE.MeshStandardMaterial({ color: 0x1E3A5F, roughness: 0.9 });
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x5A3A22, roughness: 0.78 });
+        const doorGlassMat = new THREE.MeshStandardMaterial({ color: 0xFEF3C7, emissive: 0xF59E0B, emissiveIntensity: 0.28, roughness: 0.25, transparent: true, opacity: 0.78 });
+
+        const libGroup = new THREE.Group();
+        villageGroup.add(libGroup);
+
+        // 1. 室內木質地板、石質門廊與紅藍地毯走道
+        const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.12, D + 0.4), floorMat);
+        floorMesh.position.set(cx, floorY - 0.04, cz);
+        floorMesh.receiveShadow = true;
+        libGroup.add(floorMesh);
+
+        const porch = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 0.1, 4.2),
+            new THREE.MeshStandardMaterial({ color: 0xC8BFA8, roughness: 0.88 })
+        );
+        porch.position.set(maxX + 1.0, floorY - 0.05, cz);
+        porch.receiveShadow = true;
+        libGroup.add(porch);
+
+        const carpet = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 2.5), carpetMat);
+        carpet.rotation.x = -Math.PI / 2;
+        carpet.position.set(cx + 1.1, floorY + 0.03, cz);
+        libGroup.add(carpet);
+
+        // 2. 四面實體牆壁（東側正門 z ∈ [5.0, 8.0] 留設 3.0m 實心無阻礙大門通道）
+        const addWall = (w, h, d, x, y, z, collide = true) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallExtMat);
+            m.position.set(x, y, z);
+            m.castShadow = true;
+            m.receiveShadow = true;
+            libGroup.add(m);
+            if (collide) {
+                villageColliders.push({
+                    minX: x - w / 2,
+                    maxX: x + w / 2,
+                    minZ: z - d / 2,
+                    maxZ: z + d / 2
+                });
+            }
+        };
+        // 西牆、北牆、南牆
+        addWall(wallT, H, D, minX, floorY + H / 2, cz, true);
+        addWall(W, H, wallT, cx, floorY + H / 2, minZ, true);
+        addWall(W, H, wallT, cx, floorY + H / 2, maxZ, true);
+        // 東牆北翼 (z: 1.7..5.0)、南翼 (z: 8.0..11.3)、門楣上方 (y: 3.3..5.2)
+        const wingD = 3.3;
+        addWall(wallT, H, wingD, maxX, floorY + H / 2, minZ + wingD / 2, true);
+        addWall(wallT, H, wingD, maxX, floorY + H / 2, maxZ - wingD / 2, true);
+        addWall(wallT, H - 3.3, 3.04, maxX, floorY + 3.3 + (H - 3.3) / 2, cz, false);
+
+        // 門框柱與門額裝飾
+        const postN = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.35, 0.24), trimMat);
+        postN.position.set(maxX, floorY + 1.68, 5.0);
+        const postS = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.35, 0.24), trimMat);
+        postS.position.set(maxX, floorY + 1.68, 8.0);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.28, 3.45), trimMat);
+        lintel.position.set(maxX, floorY + 3.36, cz);
+        libGroup.add(postN, postS, lintel);
+
+        // 3. 雙開自動木門（靠近自動平滑往內敞開，離開自動緩緩闔上）
+        const buildDoorLeaf = (dirZ) => {
+            const pivot = new THREE.Group();
+            const leafW = 0.14;
+            const leafH = 3.18;
+            const leafD = 1.44;
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, leafD), woodMat);
+            panel.position.set(0, leafH / 2, dirZ * (leafD / 2));
+            panel.castShadow = true;
+            const windowPane = new THREE.Mesh(new THREE.BoxGeometry(leafW + 0.03, 1.15, 0.86), doorGlassMat);
+            windowPane.position.set(0, 2.1, dirZ * (leafD / 2));
+            const handle = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), goldMat);
+            handle.position.set(0.11, 1.38, dirZ * (leafD - 0.18));
+            const handleIn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), goldMat);
+            handleIn.position.set(-0.11, 1.38, dirZ * (leafD - 0.18));
+            pivot.add(panel, windowPane, handle, handleIn);
+            return pivot;
+        };
+        const leftDoorPivot = buildDoorLeaf(1);
+        leftDoorPivot.position.set(maxX - 0.04, floorY, 5.04);
+        const rightDoorPivot = buildDoorLeaf(-1);
+        rightDoorPivot.position.set(maxX - 0.04, floorY, 7.96);
+        libGroup.add(leftDoorPivot, rightDoorPivot);
+
+        // 4. 屋頂與上方金色書本徽記群組（玩家走入室內時自動隱藏屋頂切面，鏡頭完全無遮擋）
+        const roofGroup = new THREE.Group();
+        const roofMesh = new THREE.Mesh(new THREE.ConeGeometry(7.9, 3.2, 4), roofMat);
+        roofMesh.rotation.y = Math.PI / 4;
+        roofMesh.position.set(cx, floorY + H + 1.55, cz);
+        roofMesh.castShadow = true;
+        roofGroup.add(roofMesh);
+
+        const emblemBook = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 1.25), goldMat);
+        emblemBook.position.set(maxX + 0.45, floorY + 4.35, cz);
+        roofGroup.add(emblemBook);
+        libGroup.add(roofGroup);
+
+        // 5. 室內溫暖燈光
+        const warmLight1 = new THREE.PointLight(0xFFD9A0, 2.4, 18);
+        warmLight1.position.set(cx + 1.4, floorY + 4.2, cz);
+        const warmLight2 = new THREE.PointLight(0xFFE4BA, 2.0, 16);
+        warmLight2.position.set(cx - 2.2, floorY + 4.2, cz);
+        libGroup.add(warmLight1, warmLight2);
+
+        // 6. 室內三側彩色高書架
+        const bookPalette = [0x1D4ED8, 0xB91C1C, 0x047857, 0xB45309, 0x4338CA, 0x334155];
+        const shelfDefs = [
+            { x: cx - 1.5, z: minZ + 0.72, rot: Math.PI / 2 },
+            { x: cx + 2.0, z: minZ + 0.72, rot: Math.PI / 2 },
+            { x: cx - 1.5, z: maxZ - 0.72, rot: Math.PI / 2 },
+            { x: cx + 2.0, z: maxZ - 0.72, rot: Math.PI / 2 },
+            { x: minX + 0.72, z: cz - 2.6, rot: 0 },
+            { x: minX + 0.72, z: cz + 2.6, rot: 0 }
+        ];
+        shelfDefs.forEach((sc, sIdx) => {
+            const shelf = new THREE.Group();
+            const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 3.8, 2.6), woodMat);
+            frame.position.y = 1.9;
+            shelf.add(frame);
+            for (let row = 0; row < 4; row++) {
+                const strip = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.0, 0.48, 2.25),
+                    new THREE.MeshStandardMaterial({ color: bookPalette[(sIdx + row) % bookPalette.length], roughness: 0.72 })
+                );
+                strip.position.y = 0.65 + row * 0.84;
+                shelf.add(strip);
+            }
+            shelf.position.set(sc.x, floorY, sc.z);
+            shelf.rotation.y = sc.rot;
+            libGroup.add(shelf);
+            const hw = sc.rot === Math.PI / 2 ? 1.35 : 0.52;
+            const hd = sc.rot === Math.PI / 2 ? 0.52 : 1.35;
+            villageColliders.push({ minX: sc.x - hw, maxX: sc.x + hw, minZ: sc.z - hd, maxZ: sc.z + hd });
+        });
+
+        // 7. 兩張室內木質閱讀桌與攤開書本
+        for (const tz of [cz - 2.2, cz + 2.2]) {
+            const tbl = new THREE.Group();
+            const top = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.12, 1.15), woodMat);
+            top.position.y = 0.88;
+            const base = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.84, 0.78), woodMat);
+            base.position.y = 0.42;
+            const openBook = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.34), new THREE.MeshStandardMaterial({ color: 0xFFFDF7, roughness: 0.8 }));
+            openBook.position.set(0, 0.98, 0);
+            tbl.add(top, base, openBook);
+            tbl.position.set(cx + 1.8, floorY, tz);
+            libGroup.add(tbl);
+            villageColliders.push({ minX: cx + 0.75, maxX: cx + 2.85, minZ: tz - 0.62, maxZ: tz + 0.62 });
+        }
+
+        // 8. 西側深處：圖書館接待櫃檯 + 3D 館員艾琳 NPC + 互動金色光環
+        const counterX = minX + 2.55;
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.12, 3.8), woodMat);
+        counter.position.set(counterX, floorY + 0.56, cz);
+        libGroup.add(counter);
+        villageColliders.push({ minX: counterX - 0.65, maxX: counterX + 0.65, minZ: cz - 1.95, maxZ: cz + 1.95 });
+
+        const npc = new THREE.Group();
+        const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x1E3A8A, roughness: 0.75 }));
+        robe.position.y = 0.65;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), new THREE.MeshStandardMaterial({ color: 0xFFE5D0, roughness: 0.75 }));
+        head.position.y = 1.38;
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), new THREE.MeshStandardMaterial({ color: 0x4A3222, roughness: 0.8 }));
+        hair.position.set(-0.04, 1.44, 0);
+        const haloBook = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), goldMat);
+        haloBook.position.y = 2.08;
+        npc.add(robe, head, hair, haloBook);
+        npc.position.set(counterX - 0.95, floorY, cz);
+        libGroup.add(npc);
+
+        const counterRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.95, 0.06, 8, 28),
+            new THREE.MeshBasicMaterial({ color: 0xFBBF24, transparent: true, opacity: 0.88 })
+        );
+        counterRing.rotation.x = Math.PI / 2;
+        counterRing.position.set(counterX + 1.45, floorY + 0.06, cz);
+        libGroup.add(counterRing);
+
+        const counterMarker = new THREE.Object3D();
+        counterMarker.position.set(counterX + 1.45, floorY + 1.0, cz);
+        villageGroup.add(counterMarker);
+        villageEntities.push({
+            id: 'library_counter',
+            type: 'library_npc',
+            name: '與館員艾琳對話 · 查詢／買書／單字書／寫書',
+            mesh: counterMarker,
+            npc,
+            haloBook,
+            baseY: floorY + 1.0,
+            alive: true,
+            phase: 0
+        });
+
+        // --- B. 東側廣場：知識試煉大廳（大世界獨立考試模式 NPC 涼亭）(x = 14.4, z = -1.2) ---
+        const ex = 14.4;
+        const ez = -1.2;
+        const ey = getTerrainHeightAt(ex, ez);
+        const examGroup = new THREE.Group();
+        const daisMat = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.78 });
+        const examAccent = new THREE.MeshStandardMaterial({ color: 0x007AFF, emissive: 0x0284C7, emissiveIntensity: 0.55, roughness: 0.25 });
+
+        const dais = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 3.05, 0.28, 24), daisMat);
+        dais.position.y = 0.14;
+        dais.receiveShadow = true;
+        examGroup.add(dais);
+
+        const pillarOffsets = [[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]];
+        for (const [px, pz] of pillarOffsets) {
+            const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 3.5, 10), daisMat);
+            pil.position.set(px, 1.85, pz);
+            pil.castShadow = true;
+            examGroup.add(pil);
+        }
+        const pavilionRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.6, 4), new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.65 }));
+        pavilionRoof.rotation.y = Math.PI / 4;
+        pavilionRoof.position.y = 4.35;
+        pavilionRoof.castShadow = true;
+        examGroup.add(pavilionRoof);
+
+        const examNpc = new THREE.Group();
+        const eRobe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.08, 12), new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.72 }));
+        eRobe.position.y = 0.66;
+        const eHead = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), new THREE.MeshStandardMaterial({ color: 0xFFE5D0, roughness: 0.75 }));
+        eHead.position.y = 1.40;
+        const eCap = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.46), new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.6 }));
+        eCap.position.y = 1.62;
+        const eCrystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), examAccent);
+        eCrystal.position.y = 2.18;
+        examNpc.add(eRobe, eHead, eCap, eCrystal);
+        examNpc.position.set(0, 0.28, -0.55);
+        examGroup.add(examNpc);
+
+        const examRing = new THREE.Mesh(
+            new THREE.TorusGeometry(1.05, 0.06, 8, 28),
+            new THREE.MeshBasicMaterial({ color: 0x38BDF8, transparent: true, opacity: 0.88 })
+        );
+        examRing.rotation.x = Math.PI / 2;
+        examRing.position.set(0, 0.31, 0.9);
+        examGroup.add(examRing);
+
+        examGroup.position.set(ex, ey, ez);
+        villageGroup.add(examGroup);
+
+        const examMarker = new THREE.Object3D();
+        examMarker.position.set(ex, ey + 1.1, ez + 0.8);
+        villageGroup.add(examMarker);
+        villageEntities.push({
+            id: 'exam_hall_npc',
+            type: 'exam_npc',
+            name: '知識試煉大廳 · 開始大世界單字考試',
+            mesh: examMarker,
+            npc: examNpc,
+            haloBook: eCrystal,
+            baseY: ey + 1.1,
+            alive: true,
+            phase: 0
+        });
+
+        return {
+            leftDoorPivot,
+            rightDoorPivot,
+            roofGroup,
+            emblemBook,
+            doorOpenT: 0
+        };
+    }
+
+    /**
+     * 建構完整異世界新手村地圖（含原神式 LOD 距離剔除、實體無縫推門大圖書館與考試試煉大廳）
+     */
+    function buildVillageMap(engine) {
+        const { THREE, scene, loadGlbCached } = engine;
+        const villageGroup = new THREE.Group();
+        scene.add(villageGroup);
+
+        let currentZone = 'village'; // 'village' | 'library'（依角色是否身處圖書館實體空間自動偵測）
+        const villageColliders = [];
+        const climbables = [];
+        const walkablePlatforms = [];
+        const entities = [];
+        const lodProps = []; // { obj, x, z, maxDistSq, tier }
+
+        // 1. 效能最佳化連續地形網格（80x80 分段，降低 67% 頂點且保留平滑丘陵）
+        const groundGeo = new THREE.PlaneGeometry(140, 140, 80, 80);
+        groundGeo.rotateX(-Math.PI / 2);
+        const pos = groundGeo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const x = pos.getX(i);
+            const z = pos.getZ(i);
+            pos.setY(i, getTerrainHeightAt(x, z));
+        }
+        groundGeo.computeVertexNormals();
+
+        const groundTex = createPainterlyTerrainTexture(THREE);
+        const groundMat = new THREE.MeshStandardMaterial({
+            map: groundTex,
+            roughness: 0.96,
+            metalness: 0.0,
+            envMapIntensity: 0.25
+        });
+        const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+        groundMesh.receiveShadow = true;
+        villageGroup.add(groundMesh);
+
+        // 2. 東側溪流 + 石拱橋 + 可攀爬遺跡 + 單字史萊姆與結晶 + 無縫推門實體大圖書館 + 考試試煉大廳
+        const stream = createAnimatedStream(THREE, villageGroup);
+        buildStoneBridge(THREE, villageGroup, walkablePlatforms);
+        buildClimbableRuinsAndBoss(THREE, villageGroup, climbables, walkablePlatforms, entities);
+        buildSlimesAndCrystals(THREE, villageGroup, entities, walkablePlatforms);
+        const libCtrl = buildSeamlessGrandLibraryAndExamHall(
+            THREE,
+            villageGroup,
+            villageColliders,
+            entities
+        );
+
+        // 3. 預先替主建築預約碰撞區（確保草叢與角色一開始就不會穿透未來建物位置）
+        const PLACEMENTS = [
+            // 廣場中心井泉與涼亭
+            { file: 'Well.glb', x: 0, z: 0, rot: 0, targetH: 2.8, collide: 1.4 },
+            { file: 'Gazebo.glb', x: 10.5, z: -9.5, rot: -0.6, targetH: 4.5, collide: 1.8 },
+            { file: 'Bonfire_Lit.glb', x: 9.2, z: -7.8, rot: 0, targetH: 1.1, light: true },
+            { file: 'Bench_1.glb', x: -4.2, z: 4.0, rot: 0.78, targetH: 0.95 },
+            { file: 'Bench_1.glb', x: 4.2, z: 4.0, rot: -0.78, targetH: 0.95 },
+
+            // 北側：冒險者公會旅館 & 鐘樓地標
+            { file: 'Inn.glb', x: -10.5, z: -14.5, rot: 0.25, targetH: 8.6, collide: 4.2 },
+            { file: 'Bell_Tower.glb', x: 11.2, z: -15.5, rot: -0.35, targetH: 11.8, collide: 2.5 },
+
+            // 西區民居與鐵匠鋪（為無縫大圖書館留出寬敞入口廣場）
+            { file: 'Blacksmith.glb', x: -17.5, z: -5.2, rot: 1.45, targetH: 6.2, collide: 3.2 },
+            { file: 'House_1.glb', x: -24.2, z: 8.5, rot: 1.2, targetH: 5.8, collide: 2.8 },
+            { file: 'House_2.glb', x: -12.5, z: 18.8, rot: 2.75, targetH: 5.9, collide: 2.8 },
+            { file: 'House_3.glb', x: -25.5, z: -9.0, rot: 1.1, targetH: 5.5, collide: 2.6 },
+
+            // 東區市集與風車農舍（避開溪流 x ≈ 23）
+            { file: 'MarketStand_1.glb', x: 9.5, z: 5.5, rot: -1.1, targetH: 2.9, collide: 1.3 },
+            { file: 'MarketStand_2.glb', x: 10.2, z: 9.5, rot: -1.45, targetH: 2.8, collide: 1.3 },
+            { file: 'House_4.glb', x: 13.5, z: 14.2, rot: -2.4, targetH: 5.4, collide: 2.6 },
+            { file: 'Stable.glb', x: 32.5, z: 12.0, rot: -1.8, targetH: 4.9, collide: 3.1 },
+            { file: 'Mill.glb', x: 35.0, z: -5.5, rot: -1.5, targetH: 9.6, collide: 2.8 },
+
+            // 村莊生活道具
+            { file: 'Cart.glb', x: -12.5, z: -3.2, rot: 0.4, targetH: 1.75, collide: 1.0 },
+            { file: 'Barrel.glb', x: -13.6, z: -6.8, rot: 0.2, targetH: 0.95 },
+            { file: 'Crate.glb', x: -13.0, z: -7.8, rot: 0.5, targetH: 0.92 },
+            { file: 'Fence.glb', x: 29.8, z: 4.2, rot: 0.1, targetH: 1.15 },
+            { file: 'Fence.glb', x: 29.8, z: 7.4, rot: 0.1, targetH: 1.15 },
+
+            // 環村自然森林與花叢（多種類樹木層次包圍）
+            { file: 'CommonTree_1.glb', x: -22, z: 17, rot: 0.4, targetH: 7.4 },
+            { file: 'CommonTree_3.glb', x: -27, z: 2, rot: 1.7, targetH: 6.8 },
+            { file: 'BirchTree_1.glb', x: -8, z: 25, rot: 2.2, targetH: 7.8 },
+            { file: 'BirchTree_Autumn_2.glb', x: 8, z: 24, rot: 0.9, targetH: 7.5 },
+            { file: 'CommonTree_1.glb', x: 17, z: -18, rot: 1.1, targetH: 8.2 },
+            { file: 'PineTree_1.glb', x: -22, z: -22, rot: 0.3, targetH: 9.2 },
+            { file: 'PineTree_1.glb', x: 20, z: -30, rot: 2.4, targetH: 8.8 },
+            { file: 'BirchTree_3.glb', x: 33, z: 20, rot: 0.6, targetH: 7.2 },
+            { file: 'BirchTree_Autumn_2.glb', x: 36, z: -19, rot: 1.5, targetH: 7.6 },
+            { file: 'CommonTree_3.glb', x: -33, z: -16, rot: 2.8, targetH: 7.9 },
+            { file: 'PineTree_1.glb', x: -14, z: -36, rot: 0.5, targetH: 9.5 },
+            { file: 'PineTree_1.glb', x: 14, z: -36, rot: 1.8, targetH: 9.5 },
+            { file: 'Bush_1.glb', x: -6.5, z: -6.5, rot: 0.3, targetH: 1.2 },
+            { file: 'Bush_1.glb', x: 6.5, z: -6.5, rot: 1.9, targetH: 1.15 },
+            { file: 'Flowers.glb', x: -5.4, z: 6.2, rot: 0.4, targetH: 0.55 },
+            { file: 'Flowers.glb', x: 5.8, z: 6.5, rot: 1.2, targetH: 0.55 },
+            { file: 'Flowers.glb', x: 15.8, z: 2.8, rot: 0.8, targetH: 0.55 },
+            { file: 'Rock_Moss_1.glb', x: 17.5, z: -13.5, rot: 0.5, targetH: 1.6 },
+            { file: 'Rock_1.glb', x: -28.0, z: 12.0, rot: 1.1, targetH: 1.8 },
+            { file: 'Lilypad.glb', x: 22.8, z: 7.5, rot: 0.5, targetH: 0.16, waterY: -0.31 },
+            { file: 'Lilypad.glb', x: 23.6, z: -6.2, rot: 2.1, targetH: 0.16, waterY: -0.31 }
+        ];
+
+        for (const p of PLACEMENTS) {
+            if (p.collide) {
+                villageColliders.push({
+                    minX: p.x - p.collide,
+                    maxX: p.x + p.collide,
+                    minZ: p.z - p.collide,
+                    maxZ: p.z + p.collide
+                });
+            }
+        }
+
+        // 4. 原神式近距 LOD 草地 + 輕量光塵
+        const grassLayer = createWindGrassLayer(THREE, villageGroup, villageColliders);
+        const ambientPts = createAmbientParticles(THREE, villageGroup);
+        grassLayer.applyQuality(engine.getQuality());
+        ambientPts.visible = engine.getQuality() === 'high';
+
+        // 5. 背景非同步掛載 CC0 建築與植被，並依體積建立遠景距離剔除 LOD（遠處自動隱藏細節防卡頓）
+        let disposed = false;
+        const animatedProps = [];
+
+        Promise.allSettled(
+            PLACEMENTS.map(async (p) => {
+                const gltf = await loadGlbCached(ASSET_V + p.file);
+                if (disposed || !gltf || !gltf.scene) return;
+                const obj = gltf.scene;
+                obj.rotation.y = p.rot || 0;
+                obj.updateMatrixWorld(true);
+
+                const box0 = new THREE.Box3().setFromObject(obj);
+                const size = new THREE.Vector3();
+                box0.getSize(size);
+                const rawH = Math.max(0.001, size.y);
+                const scale = (p.targetH || 4.0) / rawH;
+                obj.scale.multiplyScalar(scale);
+                obj.updateMatrixWorld(true);
+
+                const box1 = new THREE.Box3().setFromObject(obj);
+                const center1 = new THREE.Vector3();
+                box1.getCenter(center1);
+                const groundY = p.waterY !== undefined ? p.waterY : getTerrainHeightAt(p.x, p.z);
+
+                obj.position.set(
+                    p.x - center1.x,
+                    groundY - box1.min.y - 0.04,
+                    p.z - center1.z
+                );
+
+                const isSmallProp = (p.targetH || 1) < 2.2;
+                const isTree = /Tree/i.test(p.file);
+                obj.traverse((child) => {
+                    if (!child.isMesh) return;
+                    // 僅大型建築與地標投射陰影，小道具與遠樹不耗 ShadowMap
+                    child.castShadow = !isSmallProp && !isTree && (p.targetH || 1) >= 2.6;
+                    child.receiveShadow = !isSmallProp;
+                    if (child.material && child.material.roughness !== undefined) {
+                        child.material.roughness = Math.max(0.65, child.material.roughness);
+                    }
+                    if (/sail|blade|wing|windmill/i.test(child.name || '')) {
+                        animatedProps.push({ node: child, axis: 'z', speed: 1.1 });
+                    }
+                });
+
+                if (p.light) {
+                    const pt = new THREE.PointLight(0xFF9F43, 2.2, 12);
+                    pt.position.set(p.x, groundY + 0.9, p.z);
+                    villageGroup.add(pt);
+                    animatedProps.push({ light: pt, baseIntensity: 2.2 });
+                }
+
+                villageGroup.add(obj);
+                if (isSmallProp || isTree) {
+                    lodProps.push({
+                        obj,
+                        x: p.x,
+                        z: p.z,
+                        tier: isSmallProp ? 'small' : 'tree'
+                    });
+                }
+            })
+        );
+
+        function setZone(zone) {
+            currentZone = zone === 'library' ? 'library' : 'village';
+            return currentZone;
+        }
+
+        function getSurfaceHeightAt(x, z, currentY) {
+            if (isInsideLibraryFootprint(x, z)) return 0.05;
+            let h = getTerrainHeightAt(x, z);
+            const cur = Number.isFinite(currentY) ? currentY : 0;
+            for (const plat of walkablePlatforms) {
+                if (x >= plat.minX && x <= plat.maxX && z >= plat.minZ && z <= plat.maxZ) {
+                    if (cur >= plat.topY - 0.72 && plat.topY > h) {
+                        h = plat.topY;
+                    }
+                }
+            }
+            return h;
+        }
+
+        let lodFrameCount = 0;
+        function update(dt, nowMs, focusPos) {
+            const t = nowMs * 0.001;
+
+            // 無縫雙開木門感應（玩家靠近大門 4.8m 內自動平滑敞開，直接走進室內；走進後隱藏屋頂切面防遮擋）
+            if (focusPos && libCtrl) {
+                const distDoor = Math.hypot(focusPos.x - LIB_FOOTPRINT.doorX, focusPos.z - LIB_FOOTPRINT.doorZ);
+                const insideNow = isInsideLibraryFootprint(focusPos.x, focusPos.z);
+                currentZone = insideNow ? 'library' : 'village';
+                const targetOpen = (distDoor < 4.8 || (insideNow && focusPos.x > -9.2)) ? 1 : 0;
+                libCtrl.doorOpenT += (targetOpen - libCtrl.doorOpenT) * Math.min(1, dt * 6.5);
+                const openRad = libCtrl.doorOpenT * 1.72;
+                libCtrl.leftDoorPivot.rotation.y = -openRad;
+                libCtrl.rightDoorPivot.rotation.y = openRad;
+                libCtrl.roofGroup.visible = !insideNow;
+                if (libCtrl.emblemBook) libCtrl.emblemBook.rotation.y += dt * 1.1;
+            }
+
+            // 館員與考試官漂浮徽記動畫
+            for (const ent of entities) {
+                if (ent.haloBook) {
+                    ent.haloBook.rotation.y += dt * 1.4;
+                    ent.haloBook.position.y = 2.08 + Math.sin(t * 2.6) * 0.12;
+                }
+                if (ent.npc) {
+                    ent.npc.position.y = (ent.type === 'exam_npc' ? 0.28 : 0.05) + Math.sin(t * 2.2) * 0.025;
+                }
+            }
+
+            stream.uniforms.uTime.value = t;
+            grassLayer.windUniforms.uTime.value = t;
+            if (focusPos) {
+                grassLayer.windUniforms.uFocusPos.value.set(focusPos.x, focusPos.y || 0, focusPos.z);
+            }
+
+            // 原神式距離剔除：每 6 幀依畫質與距離自動開關遠處小物件與樹木，大幅降低 Draw Calls
+            lodFrameCount = (lodFrameCount + 1) % 6;
+            if (lodFrameCount === 0 && focusPos && lodProps.length > 0) {
+                const q = engine.getQuality();
+                const smallMaxSq = q === 'high' ? 34 * 34 : (q === 'medium' ? 24 * 24 : 15 * 15);
+                const treeMaxSq = q === 'high' ? 66 * 66 : (q === 'medium' ? 48 * 48 : 34 * 34);
+                const fx = focusPos.x;
+                const fz = focusPos.z;
+                for (let i = 0; i < lodProps.length; i++) {
+                    const lp = lodProps[i];
+                    const dx = lp.x - fx;
+                    const dz = lp.z - fz;
+                    const dSq = dx * dx + dz * dz;
+                    const lim = lp.tier === 'small' ? smallMaxSq : treeMaxSq;
+                    const shouldShow = dSq <= lim;
+                    if (lp.obj.visible !== shouldShow) lp.obj.visible = shouldShow;
+                }
+            }
+
+            if (ambientPts.visible) {
+                const pa = ambientPts.geometry.attributes.position;
+                for (let i = 0; i < pa.count; i++) {
+                    let y = pa.getY(i) - dt * 0.35;
+                    let x = pa.getX(i) + Math.sin(t + i) * dt * 0.25;
+                    if (y < 0.3) y = 9.5;
+                    pa.setXY(i, x, y);
+                }
+                pa.needsUpdate = true;
+            }
+
+            for (const ap of animatedProps) {
+                if (ap.node) ap.node.rotation.z += dt * ap.speed;
+                if (ap.light) ap.light.intensity = ap.baseIntensity + Math.sin(t * 7.5) * 0.35;
+            }
+        }
+
+        function applyQuality(q) {
+            grassLayer.applyQuality(q);
+            ambientPts.visible = q === 'high';
+        }
+
+        return {
+            villageColliders,
+            climbables,
+            walkablePlatforms,
+            entities,
+            libraryEntities: entities.filter((e) => e.type === 'library_npc'),
+            setZone,
+            getZone: () => currentZone,
+            isInsideLibrary: isInsideLibraryFootprint,
+            getDoorOpenRatio: () => (libCtrl ? libCtrl.doorOpenT : 0),
+            getActiveColliders: () => villageColliders,
+            getActiveClimbables: () => climbables,
+            getActiveBounds: () => null,
+            getActiveEntities: () => entities,
+            getTerrainHeightAt,
+            getSurfaceHeightAt,
+            update,
+            applyQuality,
+            dispose: () => { disposed = true; }
+        };
+    }
+
+    MODS.MapVillage = {
+        getTerrainHeightAt,
+        buildVillageMap
+    };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LZHCard 測試啟動器軟體</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+        width: 100%; height: 100%; overflow: hidden;
+        background: #111113; color: #F4F4F5;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans TC", sans-serif;
+        user-select: none;
+    }
+    .toolbar {
+        height: 56px; padding: 0 14px;
+        background: #1C1C1E; border-bottom: 1px solid rgba(255,255,255,0.1);
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .group { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .brand {
+        font-size: 13px; font-weight: 700; letter-spacing: -0.01em; color: #FFFFFF;
+        display: flex; align-items: center; gap: 8px; white-space: nowrap;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; background: #34D399; display: inline-block; }
+    .seg {
+        display: inline-flex; padding: 3px; border-radius: 10px;
+        background: rgba(255,255,255,0.08); gap: 2px;
+    }
+    button {
+        border: 0; background: transparent; color: #D4D4D8; cursor: pointer;
+        font-size: 11.5px; font-weight: 600; padding: 5px 10px; border-radius: 7px;
+        transition: background 0.14s ease, color 0.14s ease;
+    }
+    button:hover { background: rgba(255,255,255,0.08); color: #FFFFFF; }
+    button.active { background: #007AFF; color: #FFFFFF; }
+    .pill-btn {
+        background: rgba(255,255,255,0.08); color: #F4F4F5;
+        padding: 6px 10px; border-radius: 9px; font-size: 11.5px;
+    }
+    .pill-btn:hover { background: rgba(255,255,255,0.15); }
+    .err-badge {
+        padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+        background: rgba(52,211,153,0.15); color: #34D399; white-space: nowrap;
+    }
+    .err-badge.has-err { background: rgba(244,63,94,0.18); color: #FB7185; }
+</style>
+</head>
+<body>
+    <header class="toolbar">
+        <div class="group">
+            <div class="brand">
+                <span class="dot"></span>
+                <span>LZHCard Test Studio</span>
+            </div>
+            <div class="seg" role="tablist">
+                <button type="button" id="envLocalBtn" class="active">本機開發版</button>
+                <button type="button" id="envStagingBtn">測試服 Staging</button>
+            </div>
+        </div>
+        <div class="group">
+            <div class="seg">
+                <button type="button" data-vp="mobile" class="active">手機</button>
+                <button type="button" data-vp="tablet">平板</button>
+                <button type="button" data-vp="desktop">桌面</button>
+            </div>
+            <button type="button" id="reloadBtn" class="pill-btn">重載</button>
+            <button type="button" id="devToolsBtn" class="pill-btn">DevTools</button>
+            <span id="errBadge" class="err-badge">0 錯誤</span>
+        </div>
+    </header>
+    <script>
+        const api = window.LzhTestStudioAPI;
+        const envLocalBtn = document.getElementById('envLocalBtn');
+        const envStagingBtn = document.getElementById('envStagingBtn');
+        const reloadBtn = document.getElementById('reloadBtn');
+        const devToolsBtn = document.getElementById('devToolsBtn');
+        const errBadge = document.getElementById('errBadge');
+        const vpBtns = Array.from(document.querySelectorAll('[data-vp]'));
+
+        function syncUi(st) {
+            if (!st) return;
+            envLocalBtn.classList.toggle('active', st.env !== 'staging');
+            envStagingBtn.classList.toggle('active', st.env === 'staging');
+            vpBtns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-vp') === st.viewport));
+            const n = Number(st.errorCount) || 0;
+            errBadge.textContent = n > 0 ? `${n} Console 錯誤` : '0 錯誤 · 遠端就緒';
+            errBadge.classList.toggle('has-err', n > 0);
+        }
+
+        envLocalBtn.onclick = () => api.sendCommand({ type: 'configure', env: 'local' });
+        envStagingBtn.onclick = () => api.sendCommand({ type: 'configure', env: 'staging' });
+        vpBtns.forEach((b) => {
+            b.onclick = () => api.sendCommand({ type: 'configure', viewport: b.getAttribute('data-vp') });
+        });
+        reloadBtn.onclick = () => api.sendCommand({ type: 'reload', hard: true });
+        devToolsBtn.onclick = () => api.sendCommand({ type: 'devtools' });
+
+        api.onStateChange(syncUi);
+        api.getState().then(syncUi).catch(() => {});
+    </script>
+</body>
+</html>

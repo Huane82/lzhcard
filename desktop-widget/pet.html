@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>LZHCard 夥伴桌寵</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  .pet-shell {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding: 8px;
+  }
+  .speech-bubble {
+    max-width: 252px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    color: #1C1C1E;
+    border: 0.5px solid rgba(0, 0, 0, 0.12);
+    border-radius: 16px;
+    padding: 9px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+    position: relative;
+  }
+  .speech-bubble.angry {
+    border-color: #FF3B30;
+    background: rgba(255, 245, 245, 0.97);
+    color: #991B1B;
+  }
+  .speech-bubble.hidden {
+    opacity: 0; pointer-events: none; transform: translateY(6px);
+  }
+  .pet-avatar-wrap {
+    position: relative;
+    width: 160px; height: 160px;
+    cursor: grab;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .pet-avatar-wrap:active { cursor: grabbing; }
+  .pet-img {
+    width: 152px; height: 152px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.24));
+    animation: petBreathe 3s ease-in-out infinite;
+    transition: transform 0.15s ease;
+    -webkit-user-drag: none;
+  }
+  .pet-img.poke { animation: petBounce 0.46s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .pet-img.chomp { animation: petChomp 0.56s ease; }
+  .pet-img.stroll { animation: petStroll 0.36s ease-in-out infinite; }
+  @keyframes petStroll {
+    0%, 100% { transform: translateY(0) rotate(-3deg); }
+    50% { transform: translateY(-9px) rotate(3deg); }
+  }
+  .easter-actions {
+    display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px;
+  }
+  .easter-pill {
+    border: none; border-radius: 999px; padding: 4px 9px;
+    font-size: 10.5px; font-weight: 700; cursor: pointer;
+    background: #F2F2F7; color: #1C1C1E; transition: opacity 0.15s;
+  }
+  .easter-pill.blue { background: #007AFF; color: #FFFFFF; }
+  .easter-pill.rose { background: #E11D48; color: #FFFFFF; }
+  .poke-float-tag {
+    position: absolute; top: 4px; right: 6px;
+    background: #E11D48;
+    color: #FFFFFF; font-size: 11px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.4);
+    pointer-events: none;
+    animation: pokeFloatUp 1.15s ease-out forwards;
+  }
+  @keyframes pokeFloatUp {
+    0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+    20% { opacity: 1; transform: translateY(0) scale(1.05); }
+    100% { opacity: 0; transform: translateY(-28px) scale(0.95); }
+  }
+  @keyframes petBreathe {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50% { transform: translateY(-6px) scale(1.02); }
+  }
+  @keyframes petBounce {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.1, 0.9) translateY(-10px); }
+    70% { transform: scale(0.95, 1.06) translateY(0); }
+    100% { transform: scale(1); }
+  }
+  @keyframes petChomp {
+    0% { transform: scale(1) rotate(0deg); }
+    30% { transform: scale(1.16) rotate(-5deg) translateY(-8px); }
+    65% { transform: scale(0.94) rotate(4deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  .quick-dock {
+    display: flex; gap: 4px; margin-top: 4px;
+    background: rgba(28, 28, 30, 0.84);
+    backdrop-filter: blur(18px);
+    padding: 5px 7px; border-radius: 999px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  }
+  .dock-btn {
+    border: none; background: transparent; color: #FFFFFF;
+    font-size: 11px; font-weight: 600;
+    padding: 4px 8px; border-radius: 999px;
+    cursor: pointer; transition: background 0.15s;
+    white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .dock-btn svg { width: 12px; height: 12px; }
+  .dock-btn:hover { background: rgba(255, 255, 255, 0.16); }
+  .dock-btn.primary { background: #007AFF; }
+  .dock-btn.primary:hover { background: #0A84FF; }
+  .drawer {
+    display: none;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.97);
+    backdrop-filter: saturate(180%) blur(20px);
+    border: 0.5px solid rgba(0, 0, 0, 0.12);
+    border-radius: 18px;
+    padding: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    margin-bottom: 8px;
+    font-size: 12px; color: #1C1C1E;
+  }
+  .drawer.open { display: block; }
+  .drawer-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+  .drawer input[type="text"] {
+    width: 100%; padding: 7px 10px; border-radius: 10px;
+    border: 1px solid #D1D5DB; font-size: 12px; outline: none; margin-bottom: 6px;
+  }
+  .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .mini-btn {
+    flex: 1; border: none; border-radius: 10px; padding: 7px 10px;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    background: #F2F2F7; color: #1C1C1E;
+  }
+  .mini-btn.blue { background: #007AFF; color: #FFFFFF; }
+  .mini-btn.rose { background: #E11D48; color: #FFFFFF; }
+  .char-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+  .char-chip {
+    padding: 6px 8px; border-radius: 10px; border: 1px solid #E5E7EB;
+    background: #FFFFFF; font-size: 11px; font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .char-chip.active { border-color: #007AFF; background: rgba(0, 122, 255, 0.10); color: #007AFF; }
+  .food-list { display: flex; flex-direction: column; gap: 6px; }
+  .food-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 9px; border-radius: 12px; background: #F2F2F7; border: 1px solid transparent;
+  }
+  .food-row.fav { background: #FFF1F2; border-color: rgba(225, 29, 72, 0.25); }
+</style>
+</head>
+<body>
+<div class="pet-shell">
+  <div id="petDrawer" class="drawer"></div>
+
+  <div id="petBubble" class="speech-bubble">
+    <strong id="petNameTag" style="color:#E11D48;">紅蓮 悸火</strong>：
+    <span id="petBubbleText">嗨！今天單字背完了嗎？記得請我吃新鮮生魚片，不然我會去咬你的視窗喔！</span>
+  </div>
+
+  <div id="petDragZone" class="pet-avatar-wrap" title="拖曳移動｜點擊互動">
+    <img id="petImg" class="pet-img" src="" alt="LZHCard 桌寵" />
+  </div>
+
+  <!-- 極簡操作列（零 Emoji，統一單色 SVG 圖示） -->
+  <div class="quick-dock">
+    <button type="button" class="dock-btn primary" id="btnFeedSnack">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/></svg>
+      <span id="lblFeed">餵食</span>
+    </button>
+    <button type="button" class="dock-btn" id="btnQuickChallenge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+      <span id="lblQuiz">挑戰</span>
+    </button>
+    <button type="button" class="dock-btn" id="btnChompApp">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      <span id="lblChomp">搞怪</span>
+    </button>
+    <button type="button" class="dock-btn" id="btnSwitchChar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6"/></svg>
+      <span id="lblChar">角色</span>
+    </button>
+  </div>
+</div>
+
+<input type="file" id="petCustomFileInput" accept="image/*" style="display:none" />
+
+<script>
+(function () {
+  const CFG_KEY = 'lzh_desktop_pet_v15_cfg';
+
+  function getPetLang() {
+    try {
+      const saved = String(localStorage.getItem('lzhcard_native_lang') || localStorage.getItem('user_native_lang') || localStorage.getItem('lzhcard_ui_lang') || '').toLowerCase();
+      if (saved.startsWith('ja')) return 'ja';
+      if (saved.startsWith('en')) return 'en';
+      if (saved.startsWith('zh')) return 'zh-TW';
+      const nav = String((navigator && navigator.language) || '').toLowerCase();
+      if (nav.startsWith('ja')) return 'ja';
+      if (nav.startsWith('zh')) return 'zh-TW';
+      return 'en';
+    } catch (e) { return 'zh-TW'; }
+  }
+  const PET_LANG = getPetLang();
+  const trP = (zh, en, ja) => PET_LANG === 'en' ? en : (PET_LANG === 'ja' ? ja : zh);
+
+  const PRESETS = {
+    kohaku:  { name: trP('紅蓮 悸火', 'Guren Kika', '紅蓮 悸火'), happy: '/images/companions/kohaku_fullbody_cutout.png', angry: '/images/companions/kohaku_angry_cutout.png', eat: '/images/companions/kohaku_eat_cutout.png', delight: '/images/companions/kohaku_delight_cutout.png' },
+    fox_pet: { name: trP('狐安', 'Hu-an', 'こあん'), happy: '/images/companions/fox_pet_happy_cutout.png', angry: '/images/companions/fox_pet_angry_cutout.png' },
+    sakura:  { name: trP('櫻奈', 'Sakura', '桜奈'), happy: '/images/companions/sakura_happy.png', angry: '/images/companions/sakura_angry.png' },
+    soma:    { name: trP('蒼真', 'Soma', '蒼真'), happy: '/images/companions/soma_happy.png', angry: '/images/companions/soma_angry.png' }
+  };
+
+  const REMINDERS_BY_CHAR = {
+    kohaku: PET_LANG === 'en' ? [
+      'Yo partner! Knock out 5 flashcards, then treat me to fresh sashimi!',
+      'Caught you daydreaming—want a quick listening challenge?',
+      'Don’t slack on today’s goal, or I’ll playfully chomp your window!'
+    ] : (PET_LANG === 'ja' ? [
+      '相棒！5枚サクッと復習したらお刺身で打ち上げしようぜ！',
+      'ぼーっとしてたのバレたよ〜リスニングクイズで勝負する？',
+      '今日の目標サボったらウィンドウをガブッとするからね〜'
+    ] : [
+      '戰友！花 1 分鐘刷 5 張單字，再請我吃一盤冰鎮生魚片慶功吧！',
+      '抓到你在發呆囉～要來一題聽音拼字挑戰賺金幣嗎？',
+      '今天的目標別漏掉，不然我要去咬你的 LZHCard 視窗囉！'
+    ]),
+    fox_pet: PET_LANG === 'en' ? [
+      'Yip~ Hu-an is holding up a flashcard waiting for you!',
+      'Blue scarf tied tight! Let’s flip 5 quick cards together!',
+      'Purr~ How about a listening quiz before snack time?'
+    ] : (PET_LANG === 'ja' ? [
+      'こんっ〜こあんが単語カードを持って待ってるよ！',
+      '青いマフラー準備OK！まずは5枚だけ一緒にめくろう！',
+      'もふもふ〜おやつタイムの前にリスニング挑戦しよう？'
+    ] : [
+      '嗷嗚～狐安舉起字卡在桌面等你翻面囉！',
+      '藍圍巾綁緊完畢！一起花 1 分鐘把 5 張單字收進口袋吧！',
+      '呼嚕嚕～要不要先玩一題聽音拼字再請狐安吃豆皮壽司？'
+    ]),
+    sakura: PET_LANG === 'en' ? [
+      'I’ve been waiting right here on your desktop… study 5 cards with me?',
+      'Even busy workdays feel sweet when we review a few words together.',
+      'Finished your break? Come back to LZHCard—I saved your spot.'
+    ] : (PET_LANG === 'ja' ? [
+      'デスクトップでずっと待ってたよ…5枚だけ一緒に復習しよ？',
+      '忙しい日でも、あなたと単語を覚える時間は特別に感じるんだ。',
+      '休憩おわった？LZHCardで隣を空けて待ってるね。'
+    ] : [
+      '一直在桌面這裡安靜等你喔…靠過來一起刷 5 張字卡好嗎？',
+      '再忙的日子，只要能陪在你身邊複習幾個單字都覺得很溫暖呢。',
+      '休息夠了嗎？主視窗我幫你留好位置了，快回來看看我吧。'
+    ]),
+    soma: PET_LANG === 'en' ? [
+      'Took you long enough. Take a breath and knock out 5 cards with me.',
+      'Don’t overwork yourself—review one short set, then grab a coffee.',
+      'Still staring at the screen? Open LZHCard and show me your focus.'
+    ] : (PET_LANG === 'ja' ? [
+      '遅かったな。少し息抜きしたら俺と5枚だけ単語をやろう。',
+      '無理しすぎるなよ。1セット終えたら珈琲でも飲んで休め。',
+      '画面を眺めてるだけか？LZHCardを開いて集中力を見せてみろ。'
+    ] : [
+      '等你好一陣子了。深呼吸一下，跟我把這 5 張單字收掉吧。',
+      '別只顧著忙別的事，刷完一組短複習再去喝杯黑咖啡休息。',
+      '還在盯著螢幕發呆？快打開主視窗讓我看看你的專注度。'
+    ])
+  };
+
+  function getCharReminders() {
+    return REMINDERS_BY_CHAR[cfg.charId] || REMINDERS_BY_CHAR.fox_pet;
+  }
+
+  const LISTEN_WORDS = [
+    { w: 'achieve', m: trP('達成；實現', 'to succeed in reaching a goal', '達成する') },
+    { w: 'curious', m: trP('好奇的', 'eager to know or learn', '好奇心旺盛な') },
+    { w: 'sashimi', m: trP('生魚片', 'fresh sliced raw fish', 'お刺身') },
+    { w: 'resilient', m: trP('有韌性的', 'able to recover quickly', '回復力のある') },
+    { w: 'festival', m: trP('祭典', 'celebration event', 'お祭り') },
+    { w: 'sparkle', m: trP('閃耀', 'shine brightly', 'きらめく') },
+    { w: 'inspire', m: trP('啟發；鼓舞', 'fill with motivation', '鼓舞する') },
+    { w: 'grateful', m: trP('感激的', 'feeling thanks', '感謝している') }
+  ];
+
+  let cfg = { charId: 'fox_pet', customName: trP('我的專屬夥伴', 'My Partner', 'マイパートナー'), customImg: '', coinsEarned: 0, hunger: 76, pinnedText: '', autoEasterEgg: true };
+  try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}') }; } catch (e) {}
+  if (typeof cfg.autoEasterEgg !== 'boolean') cfg.autoEasterEgg = true;
+
+  let drawerMode = '';
+  let curQ = null;
+  let moodPose = 'happy';
+  let easterEggActive = false;
+  let easterHomePos = null;
+  let easterReturnTimer = null;
+
+  const imgEl = document.getElementById('petImg');
+  const bubbleEl = document.getElementById('petBubble');
+  const bubbleText = document.getElementById('petBubbleText');
+  const nameTag = document.getElementById('petNameTag');
+  const drawerEl = document.getElementById('petDrawer');
+  const dragZone = document.getElementById('petDragZone');
+  const fileInput = document.getElementById('petCustomFileInput');
+
+  document.getElementById('lblFeed').textContent = trP('餵食', 'Feed', 'ごはん');
+  document.getElementById('lblQuiz').textContent = trP('挑戰', 'Quiz', 'クイズ');
+  document.getElementById('lblChomp').textContent = trP('搞怪', 'Chomp', 'いたずら');
+  document.getElementById('lblChar').textContent = trP('角色', 'Avatar', 'キャラ');
+  bubbleText.textContent = cfg.pinnedText || getCharReminders()[0];
+
+  function saveCfg() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+
+  function syncAvatar() {
+    if ((cfg.charId === 'custom' || String(cfg.charId || '').startsWith('priv_')) && cfg.customImg) {
+      imgEl.src = cfg.customImg;
+      nameTag.textContent = cfg.customName || trP('自訂夥伴', 'Custom Partner', 'カスタム相棒');
+      return;
+    }
+    const p = PRESETS[cfg.charId] || PRESETS.kohaku;
+    if (moodPose === 'delight' && p.delight) imgEl.src = p.delight;
+    else if (moodPose === 'eat' && p.eat) imgEl.src = p.eat;
+    else if (moodPose === 'angry') imgEl.src = p.angry;
+    else imgEl.src = p.happy;
+    imgEl.onerror = () => { imgEl.src = '/images/logo-fox.svg'; };
+    nameTag.textContent = cfg.customName && !PRESETS[cfg.charId] ? cfg.customName : p.name;
+  }
+
+  function flashPose(pose, durationMs = 2800) {
+    moodPose = pose;
+    syncAvatar();
+    setTimeout(() => {
+      if (moodPose === pose) {
+        moodPose = 'happy';
+        syncAvatar();
+      }
+    }, durationMs);
+  }
+
+  function applyAppSyncedCompanion(payload) {
+    if (!payload || typeof payload !== 'object') return;
+    const incomingId = String(payload.characterId || '').trim();
+    if (!incomingId) return;
+    const isCustomOrPriv = incomingId === 'custom' || incomingId.startsWith('priv_') || !PRESETS[incomingId];
+    cfg.charId = isCustomOrPriv ? (incomingId.startsWith('priv_') ? incomingId : 'custom') : incomingId;
+    if (payload.companionName) cfg.customName = String(payload.companionName);
+    if (isCustomOrPriv && payload.avatarBase64) cfg.customImg = String(payload.avatarBase64);
+    moodPose = payload.isAngry ? 'angry' : 'happy';
+    if (typeof payload.todayNotification === 'string' && payload.todayNotification.trim()) {
+      cfg.pinnedText = payload.todayNotification.trim();
+      showBubble(cfg.pinnedText, Boolean(payload.isAngry));
+    }
+    saveCfg();
+    syncAvatar();
+  }
+
+  if (window.LZHDesktopWidget) {
+    if (typeof window.LZHDesktopWidget.getSyncedCompanion === 'function') {
+      window.LZHDesktopWidget.getSyncedCompanion().then((data) => { if (data) applyAppSyncedCompanion(data); }).catch(() => {});
+    }
+    if (typeof window.LZHDesktopWidget.onCompanionUpdate === 'function') {
+      window.LZHDesktopWidget.onCompanionUpdate((data) => applyAppSyncedCompanion(data));
+    }
+  }
+
+  function showBubble(text, angry = false) {
+    if (angry) moodPose = 'angry';
+    syncAvatar();
+    bubbleText.textContent = text;
+    bubbleEl.classList.toggle('angry', Boolean(angry));
+    bubbleEl.classList.remove('hidden');
+  }
+
+  function speakWord(w) {
+    try {
+      if (typeof speechSynthesis !== 'undefined') {
+        speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(w);
+        u.lang = 'en-US';
+        u.rate = 0.95;
+        speechSynthesis.speak(u);
+      }
+    } catch (e) {}
+  }
+
+  function setDrawer(mode) {
+    drawerMode = drawerMode === mode ? '' : mode;
+    if (!drawerMode) {
+      drawerEl.classList.remove('open');
+      if (window.LZHDesktopWidget && window.LZHDesktopWidget.setPetSize) {
+        window.LZHDesktopWidget.setPetSize(268, 310);
+      }
+      return;
+    }
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.setPetSize) {
+      window.LZHDesktopWidget.setPetSize(310, 440);
+    }
+    drawerEl.classList.add('open');
+    renderDrawer();
+  }
+
+  function nextChallenge() {
+    curQ = LISTEN_WORDS[Math.floor(Math.random() * LISTEN_WORDS.length)];
+    renderDrawer();
+    speakWord(curQ.w);
+  }
+
+  function renderDrawer() {
+    if (drawerMode === 'feed') {
+      drawerEl.innerHTML = `
+        <div class="drawer-title">
+          <span>${trP('悸火點心櫃', 'Kika’s Snacks', '悸火のおやつ')}</span>
+          <span style="color:#E11D48;font-size:11px;">${trP('飽食', 'Full', '満腹')} ${cfg.hunger || 76}%</span>
+        </div>
+        <div class="food-list">
+          <div class="food-row fav">
+            <div>
+              <div style="font-weight:700;color:#BE123C;">${trP('特選綜合生魚片（最愛）', 'Premium Sashimi (Fav)', '特選お刺身（大好物）')}</div>
+              <div style="font-size:10px;color:#881337;">${trP('飽食 +45 · 雙倍好感', 'Full +45 · 2x Bond', '満腹+45・好感2倍')}</div>
+            </div>
+            <button type="button" class="mini-btn rose" style="flex:0 0 auto;" data-pet-feed="sashimi">${trP('餵食', 'Feed', 'あげる')}</button>
+          </div>
+          <div class="food-row">
+            <div>
+              <div style="font-weight:700;">${trP('稻荷豆皮壽司', 'Inari Sushi', 'おいなりさん')}</div>
+              <div style="font-size:10px;color:#636366;">${trP('飽食 +25 · 經典點心', 'Full +25 · Classic', '満腹+25・定番')}</div>
+            </div>
+            <button type="button" class="mini-btn blue" style="flex:0 0 auto;" data-pet-feed="inari">${trP('餵食', 'Feed', 'あげる')}</button>
+          </div>
+          <div class="food-row">
+            <div>
+              <div style="font-weight:700;">${trP('花見三色糰子', 'Tri-Color Dango', '三色だんご')}</div>
+              <div style="font-size:10px;color:#636366;">${trP('飽食 +18 · 輕巧零嘴', 'Full +18 · Sweet', '満腹+18・甘味')}</div>
+            </div>
+            <button type="button" class="mini-btn blue" style="flex:0 0 auto;" data-pet-feed="dango">${trP('餵食', 'Feed', 'あげる')}</button>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="mini-btn" id="petOpenAppFromFeed">${trP('開啟主程式刷卡', 'Open LZHCard', 'アプリを開く')}</button>
+          <button type="button" class="mini-btn" id="petCloseDrawer">${trP('收合', 'Close', '閉じる')}</button>
+        </div>
+      `;
+      drawerEl.querySelectorAll('[data-pet-feed]').forEach((b) => {
+        b.onclick = () => {
+          const kind = b.getAttribute('data-pet-feed');
+          const fav = kind === 'sashimi';
+          cfg.hunger = Math.min(100, (cfg.hunger || 76) + (fav ? 45 : 22));
+          saveCfg();
+          imgEl.classList.remove('poke');
+          void imgEl.offsetWidth;
+          imgEl.classList.add('poke');
+          flashPose(fav ? 'delight' : 'eat', fav ? 4200 : 2400);
+          showBubble(fav
+            ? trP('哇——是生魚片！！超新鮮超幸福，等等背單字本狐加倍陪你！', 'Whoa—fresh sashimi!! Best treat ever, let’s crush those flashcards!', 'わぁっ、お刺身だー！！最高に幸せ、単語学習も全力で応援するよ！')
+            : trP('唔姆唔姆好好吃～吃完有精神監督你背單字啦！', 'Nom nom delicious~ Ready to cheer on your next review!', 'もぐもぐ美味しい〜これで復習を見守る元気が出たよ！'), false);
+          renderDrawer();
+        };
+      });
+      document.getElementById('petOpenAppFromFeed').onclick = () => {
+        if (window.LZHDesktopWidget && window.LZHDesktopWidget.openFullAppWindow) window.LZHDesktopWidget.openFullAppWindow();
+      };
+      document.getElementById('petCloseDrawer').onclick = () => setDrawer('');
+    } else if (drawerMode === 'challenge') {
+      if (!curQ) curQ = LISTEN_WORDS[Math.floor(Math.random() * LISTEN_WORDS.length)];
+      drawerEl.innerHTML = `
+        <div class="drawer-title">
+          <span>${trP('桌寵聽音拼字挑戰', 'Audio Spelling Quiz', 'リスニング綴りクイズ')}</span>
+          <span style="color:#007AFF;font-size:11px;">${trP('今日', 'Today', '今日')} +${cfg.coinsEarned}</span>
+        </div>
+        <div style="font-size:11px;color:#636366;margin-bottom:6px;">${trP('提示：', 'Hint: ', 'ヒント：')}<strong>${curQ.m}</strong>（${curQ.w.length}）</div>
+        <input id="petSpellInp" type="text" placeholder="${trP('輸入聽到的單字按 Enter...', 'Type the word & press Enter...', '聞こえた単語を入力...')}" autocomplete="off" />
+        <div class="btn-row">
+          <button type="button" class="mini-btn" id="petPlayBtn">${trP('重播', 'Replay', '再生')}</button>
+          <button type="button" class="mini-btn blue" id="petCheckBtn">${trP('送出', 'Submit', '回答')}</button>
+          <button type="button" class="mini-btn" id="petCloseDrawer">${trP('收合', 'Hide', '閉じる')}</button>
+        </div>
+      `;
+      const inp = document.getElementById('petSpellInp');
+      inp.focus();
+      const check = () => {
+        const val = inp.value.trim().toLowerCase();
+        if (val === curQ.w) {
+          cfg.coinsEarned += 20;
+          saveCfg();
+          flashPose('delight', 2600);
+          showBubble(trP(`答對「${curQ.w}」獲得 +20 金幣！再來一題嗎？`, `Correct! "${curQ.w}" +20 Coins! Another one?`, `「${curQ.w}」正解で +20コイン！もう1問いく？`), false);
+          nextChallenge();
+        } else {
+          showBubble(trP(`差一點！正確拼法是「${curQ.w}」（${curQ.m}）。`, `Close! Spelling is "${curQ.w}" (${curQ.m}).`, `惜しい！正解は「${curQ.w}」（${curQ.m}）だよ。`), false);
+          inp.value = '';
+          inp.focus();
+        }
+      };
+      document.getElementById('petPlayBtn').onclick = () => speakWord(curQ.w);
+      document.getElementById('petCheckBtn').onclick = check;
+      document.getElementById('petCloseDrawer').onclick = () => setDrawer('');
+      inp.onkeydown = (e) => { if (e.key === 'Enter') check(); };
+    } else if (drawerMode === 'chars') {
+      drawerEl.innerHTML = `
+        <div class="drawer-title">
+          <span>${trP('桌寵角色與自訂圖片', 'Companion Avatar', 'デスクトップ相棒')}</span>
+          <button type="button" id="petCloseDrawer" style="border:none;background:none;color:#007AFF;font-weight:700;cursor:pointer;">${trP('完成', 'Done', '完了')}</button>
+        </div>
+        <div class="char-grid">
+          <button type="button" class="char-chip ${cfg.charId==='kohaku'?'active':''}" data-c="kohaku">${PRESETS.kohaku.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='fox_pet'?'active':''}" data-c="fox_pet">${PRESETS.fox_pet.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='sakura'?'active':''}" data-c="sakura">${PRESETS.sakura.name}</button>
+          <button type="button" class="char-chip ${cfg.charId==='soma'?'active':''}" data-c="soma">${PRESETS.soma.name}</button>
+        </div>
+        <input id="petCustomNameInp" type="text" value="${cfg.customName || ''}" placeholder="${trP('自訂角色名稱', 'Custom companion name', 'カスタムキャラ名')}" />
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:10px;background:#F2F2F7;margin-bottom:6px;font-size:11px;font-weight:600;cursor:pointer;">
+          <span>${trP('隨機走出桌面搞怪互動彩蛋', 'Random Desktop Stroll Easter Egg', 'ランダムお散歩イタズラ演出')}</span>
+          <input id="petAutoEasterToggle" type="checkbox" ${cfg.autoEasterEgg ? 'checked' : ''} />
+        </label>
+        <button type="button" class="mini-btn blue" id="petUploadBtn" style="width:100%;">${trP('上傳自訂圖片 / GIF', 'Upload Custom Image / GIF', 'カスタム画像 / GIF を設定')}</button>
+      `;
+      drawerEl.querySelectorAll('[data-c]').forEach((b) => {
+        b.onclick = () => {
+          cfg.charId = b.getAttribute('data-c');
+          saveCfg();
+          syncAvatar();
+          renderDrawer();
+        };
+      });
+      const easterTgl = document.getElementById('petAutoEasterToggle');
+      if (easterTgl) {
+        easterTgl.onchange = () => {
+          cfg.autoEasterEgg = Boolean(easterTgl.checked);
+          saveCfg();
+        };
+      }
+      document.getElementById('petUploadBtn').onclick = () => {
+        cfg.customName = document.getElementById('petCustomNameInp').value.trim() || trP('專屬夥伴', 'My Partner', 'パートナー');
+        saveCfg();
+        fileInput.click();
+      };
+      document.getElementById('petCloseDrawer').onclick = () => setDrawer('');
+    }
+  }
+
+  fileInput.onchange = () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      cfg.customImg = String(reader.result || '');
+      cfg.charId = 'custom';
+      saveCfg();
+      syncAvatar();
+      showBubble(trP(`已換上「${cfg.customName}」，一起加油背單字吧！`, `Switched to "${cfg.customName}"—let’s study together!`, `「${cfg.customName}」に切り替えました！`), false);
+      renderDrawer();
+    };
+    reader.readAsDataURL(f);
+  };
+
+  let dragging = false, moved = false, lastX = 0, lastY = 0;
+  dragZone.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    dragging = true; moved = false; lastX = e.screenX; lastY = e.screenY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const dx = e.screenX - lastX, dy = e.screenY - lastY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+    lastX = e.screenX; lastY = e.screenY;
+    if (window.LZHDesktopWidget && window.LZHDesktopWidget.movePetBy) {
+      window.LZHDesktopWidget.movePetBy(dx, dy);
+    }
+  });
+  let pokeSeq = 0;
+  window.addEventListener('mouseup', () => {
+    if (dragging && !moved) {
+      imgEl.classList.remove('poke');
+      void imgEl.offsetWidth;
+      imgEl.classList.add('poke');
+      const tag = document.createElement('div');
+      tag.className = 'poke-float-tag';
+      tag.textContent = trP('+2 好感', '+2 Bond', '好感 +2');
+      dragZone.appendChild(tag);
+      setTimeout(() => tag.remove(), 1200);
+      pokeSeq += 1;
+      flashPose(pokeSeq % 3 === 0 ? 'delight' : 'happy', 2200);
+      const list = getCharReminders();
+      const nextLine = list[pokeSeq % list.length];
+      cfg.pinnedText = nextLine;
+      saveCfg();
+      showBubble(nextLine, false);
+    }
+    dragging = false;
+  });
+
+  document.getElementById('btnFeedSnack').onclick = () => setDrawer('feed');
+  document.getElementById('btnQuickChallenge').onclick = () => {
+    setDrawer('challenge');
+    if (drawerMode === 'challenge' && curQ) speakWord(curQ.w);
+  };
+  async function glidePetTo(targetX, targetY, steps = 22, stepMs = 22) {
+    if (!window.LZHDesktopWidget || typeof window.LZHDesktopWidget.getPetStageGeometry !== 'function' || typeof window.LZHDesktopWidget.setPetPos !== 'function') return;
+    const geo = await window.LZHDesktopWidget.getPetStageGeometry().catch(() => null);
+    if (!geo || !geo.petBounds) return;
+    const sx = geo.petBounds.x;
+    const sy = geo.petBounds.y;
+    imgEl.classList.add('stroll');
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const ease = 1 - Math.pow(1 - t, 3);
+      window.LZHDesktopWidget.setPetPos(sx + (targetX - sx) * ease, sy + (targetY - sy) * ease);
+      await new Promise((r) => setTimeout(r, stepMs));
+    }
+    imgEl.classList.remove('stroll');
+  }
+
+  async function finishEasterEggAndWalkHome(replyText) {
+    if (easterReturnTimer) { clearTimeout(easterReturnTimer); easterReturnTimer = null; }
+    const oldBar = bubbleEl.querySelector('.easter-actions');
+    if (oldBar) oldBar.remove();
+    if (replyText) showBubble(replyText, false);
+    flashPose('delight', 2200);
+    if (easterHomePos) {
+      const home = { ...easterHomePos };
+      easterHomePos = null;
+      await glidePetTo(home.x, home.y, 20, 20);
+    }
+    easterEggActive = false;
+  }
+
+  async function triggerDesktopWalkoutEasterEgg(manual = false) {
+    if (easterEggActive || dragging) return;
+    if (!manual && (!cfg.autoEasterEgg || drawerMode)) return;
+    easterEggActive = true;
+    if (drawerMode) setDrawer('');
+
+    try {
+      const geo = (window.LZHDesktopWidget && typeof window.LZHDesktopWidget.getPetStageGeometry === 'function')
+        ? await window.LZHDesktopWidget.getPetStageGeometry().catch(() => null)
+        : null;
+      if (geo && geo.petBounds && geo.workArea) {
+        easterHomePos = { x: geo.petBounds.x, y: geo.petBounds.y };
+        const wa = geo.workArea;
+        let tx = Math.round(wa.x + wa.width * 0.5 - geo.petBounds.width / 2);
+        let ty = Math.round(wa.y + wa.height * 0.58 - geo.petBounds.height / 2);
+        if (geo.appBounds) {
+          tx = Math.max(wa.x + 12, Math.min(wa.x + wa.width - geo.petBounds.width - 12, geo.appBounds.x + Math.round(geo.appBounds.width * 0.5) - Math.round(geo.petBounds.width / 2)));
+          ty = Math.max(wa.y + 12, Math.min(wa.y + wa.height - geo.petBounds.height - 12, geo.appBounds.y + geo.appBounds.height - geo.petBounds.height - 10));
+        }
+        showBubble(trP('欸嘿嘿～我走出來找你玩囉！準備咬一口你的視窗！', 'Hehe~ Walking out to play! Incoming window chomp!', 'えへへ〜遊びに来たよ！ウィンドウをガブッとするぞ！'), false);
+        await glidePetTo(tx, ty, 24, 22);
+      }
+
+      imgEl.classList.remove('chomp');
+      void imgEl.offsetWidth;
+      imgEl.classList.add('chomp');
+      flashPose('eat', 5000);
+      showBubble(trP('嗷嗚——喀滋！我跑出來咬住 LZHCard 視窗啦！摸摸我、請我吃點心，或答對 1 題單字我就放開～', 'NOM! I walked out and chomped your LZHCard window! Pet me, feed me, or answer 1 word to let go~', 'がおっ！LZHCardをガブッとしたよ！なでるか、おやつか、1問クイズで離してあげる〜'), false);
+      if (window.LZHDesktopWidget && typeof window.LZHDesktopWidget.chompMainWindow === 'function') {
+        try { await window.LZHDesktopWidget.chompMainWindow(); } catch (_) {}
+      }
+
+      const oldBar = bubbleEl.querySelector('.easter-actions');
+      if (oldBar) oldBar.remove();
+      const bar = document.createElement('div');
+      bar.className = 'easter-actions';
+      bar.innerHTML = `
+        <button type="button" class="easter-pill blue" data-egg-act="pet">${trP('摸頭安撫', 'Pet', 'なでる')}</button>
+        <button type="button" class="easter-pill rose" data-egg-act="snack">${trP('請吃點心', 'Snack', 'おやつ')}</button>
+        <button type="button" class="easter-pill" data-egg-act="quiz">${trP('秒答單字', 'Quiz', 'クイズ')}</button>
+        <button type="button" class="easter-pill" data-egg-act="home">${trP('回去休息', 'Go Back', '戻る')}</button>
+      `;
+      bubbleEl.appendChild(bar);
+      bar.querySelectorAll('[data-egg-act]').forEach((b) => {
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const act = b.getAttribute('data-egg-act');
+          if (act === 'pet') {
+            cfg.coinsEarned += 10;
+            saveCfg();
+            void finishEasterEggAndWalkHome(trP('嗚哇～被摸頭了，好吧還你視窗＋10 金幣，我乖乖走回角落看你背單字！', 'Aww head pats! Window returned +10 Coins, strolling back now!', 'なでられた〜！10コインあげるから隅っこに戻るね！'));
+          } else if (act === 'snack') {
+            cfg.hunger = Math.min(100, (cfg.hunger || 76) + 25);
+            saveCfg();
+            void finishEasterEggAndWalkHome(trP('香噴噴的點心！立刻放開你的視窗走回去，等等一起刷單字！', 'Yummy snack! Releasing your window and heading back!', '美味しいおやつ！ウィンドウ返して戻るね！'));
+          } else if (act === 'quiz') {
+            void finishEasterEggAndWalkHome(trP('好耶！來聽音拼字挑戰吧！', 'Yay! Time for an audio spelling quiz!', 'やった！リスニングクイズしよう！')).then(() => {
+              setDrawer('challenge');
+              if (curQ) speakWord(curQ.w);
+            });
+          } else {
+            void finishEasterEggAndWalkHome(trP('好啦好啦～那我先走回角落陪你工作囉！', 'Okay okay~ walking back to my corner!', 'はーい、また隅っこで応援してるね！'));
+          }
+        };
+      });
+
+      easterReturnTimer = setTimeout(() => {
+        if (easterEggActive) {
+          void finishEasterEggAndWalkHome(trP('看你這麼專心，我先乖乖走回角落不打擾囉！', 'Looks like you’re focused—strolling back to my corner!', '集中してるみたいだからそっと戻るね！'));
+        }
+      }, 28000);
+    } catch (_) {
+      easterEggActive = false;
+    }
+  }
+
+  document.getElementById('btnChompApp').onclick = () => {
+    void triggerDesktopWalkoutEasterEgg(true);
+  };
+  document.getElementById('btnSwitchChar').onclick = () => setDrawer('chars');
+
+  // 電腦版隨機彩蛋排程器（每 11～19 分鐘隨機決定一次走出桌面互動，絕不影響手機版）
+  function scheduleNextDesktopEasterEgg() {
+    const delayMs = (11 + Math.random() * 8) * 60 * 1000;
+    setTimeout(() => {
+      if (cfg.autoEasterEgg && !easterEggActive && !drawerMode && Math.random() < 0.65) {
+        void triggerDesktopWalkoutEasterEgg(false);
+      }
+      scheduleNextDesktopEasterEgg();
+    }, delayMs);
+  }
+  scheduleNextDesktopEasterEgg();
+
+  let dynamicTodayNotif = cfg.pinnedText || '';
+  if (window.LZHDesktopWidget && typeof window.LZHDesktopWidget.onCompanionSync === 'function') {
+    window.LZHDesktopWidget.onCompanionSync((data) => {
+      if (data && typeof data.todayNotification === 'string' && data.todayNotification.trim()) {
+        dynamicTodayNotif = data.todayNotification.trim();
+        cfg.pinnedText = dynamicTodayNotif;
+        saveCfg();
+        showBubble(dynamicTodayNotif, false);
+      }
+    });
+  }
+
+  // 飽食度緩慢衰減，但不主動覆寫目前固定顯示的通知或互動台詞
+  setInterval(() => {
+    cfg.hunger = Math.max(15, (cfg.hunger || 76) - 3);
+    saveCfg();
+    if (!cfg.pinnedText) {
+      const list = getCharReminders();
+      showBubble(list[Math.floor(Math.random() * list.length)], false);
+    }
+  }, 25 * 60 * 1000);
+
+  syncAvatar();
+})();
+</script>
+</body>
+</html>

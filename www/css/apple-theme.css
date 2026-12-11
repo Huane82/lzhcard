@@ -1,0 +1,1081 @@
+/* ==========================================================================
+   LZHCard v15 — Apple HIG 簡潔設計系統 + 全螢幕彈窗 + 極簡全域翻譯條
+   強調色：Apple Blue (#007AFF / Dark #0A84FF)
+   ========================================================================== */
+
+:root {
+  --apple-accent: #007AFF;
+  --apple-accent-hover: #0062CC;
+  --apple-accent-soft: rgba(0, 122, 255, 0.10);
+  --apple-bg: #F2F2F7;
+  --apple-surface: #FFFFFF;
+  --apple-surface-2: #F9F9FB;
+  --apple-border: rgba(60, 60, 67, 0.12);
+  --apple-text: #1C1C1E;
+  --apple-text-2: #636366;
+  --apple-text-3: #8E8E93;
+  --apple-glass: rgba(255, 255, 255, 0.78);
+  --apple-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.03);
+  --apple-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.06), 0 12px 28px rgba(0, 0, 0, 0.05);
+  --apple-radius-card: 18px;
+  --apple-radius-btn: 12px;
+  --apple-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", "Segoe UI", sans-serif;
+}
+
+.dark {
+  --apple-accent: #0A84FF;
+  --apple-accent-hover: #409CFF;
+  --apple-accent-soft: rgba(10, 132, 255, 0.16);
+  --apple-bg: #000000;
+  --apple-surface: #1C1C1E;
+  --apple-surface-2: #2C2C2E;
+  --apple-border: rgba(84, 84, 88, 0.45);
+  --apple-text: #F2F2F7;
+  --apple-text-2: #AEAEB2;
+  --apple-text-3: #8E8E93;
+  --apple-glass: rgba(28, 28, 30, 0.82);
+  --apple-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --apple-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* 1. 全站字體、底色與質感 */
+html, body {
+  font-family: var(--apple-font) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.008em;
+}
+
+body {
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+}
+
+.dark body {
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+}
+
+/* 2. 毛玻璃導覽列與底部導覽列 */
+header, nav, #main-header, #bottom-nav {
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+#main-header,
+header.sticky {
+  background-color: var(--apple-glass) !important;
+  border-bottom: 0.5px solid var(--apple-border) !important;
+  box-shadow: none !important;
+}
+
+#bottom-nav,
+nav.fixed.bottom-0 {
+  background-color: var(--apple-glass) !important;
+  border-top: 0.5px solid var(--apple-border) !important;
+  box-shadow: none !important;
+}
+
+/* 3. 蘋果感卡片與暗色表面覆寫（取代原本偏藍紫的 slate-800 AI 風） */
+.dark #main-header,
+.dark #bottom-nav {
+  background-color: var(--apple-glass) !important;
+  border-color: var(--apple-border) !important;
+}
+
+.dark #sec-settings > div,
+.dark #sec-list > div,
+.dark #sec-stats > div,
+.dark #sec-store > div,
+.dark #sec-home #homeQuickActionDock > button,
+.dark #sec-home #homeQuickActionDock > div > button,
+.dark #sec-home #homeCardFlashcard,
+.dark #sec-home #homeCardQuiz,
+.dark #sec-home #homeCardWorld3d,
+.dark #quizContainer,
+.dark .modal-container,
+.dark .apple-card {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
+  color: var(--apple-text) !important;
+}
+
+.dark #lzhV15HomeStrip button:not([title="開啟夥伴中心"]) {
+  background-color: var(--apple-surface-2) !important;
+  color: var(--apple-text) !important;
+  border: 0.5px solid var(--apple-border);
+}
+
+.dark .lzh-fs-body-inner > div {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
+}
+
+.dark input[type="text"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="email"],
+.dark input[type="search"],
+.dark textarea,
+.dark select {
+  background-color: var(--apple-surface-2) !important;
+  border-color: var(--apple-border) !important;
+  color: var(--apple-text) !important;
+  border-radius: 12px;
+}
+
+.dark input[type="checkbox"],
+.dark input[type="radio"] {
+  color-scheme: dark;
+  accent-color: var(--apple-accent);
+}
+
+/* 亮色卡片清爽邊框與細陰影 */
+#sec-home > div button.rounded-2xl,
+#sec-home > div .rounded-2xl,
+#flashcard,
+.apple-card {
+  border-radius: var(--apple-radius-card);
+  box-shadow: var(--apple-shadow-sm);
+}
+
+#flashcard {
+  box-shadow: var(--apple-shadow-md);
+  border: 0.5px solid var(--apple-border) !important;
+}
+
+/* 亮/暗模式下字卡正背面統一純淨底色（解決 #12 亮色背面仍暗色） */
+#flashcard > div {
+  background: var(--apple-surface) !important;
+  color: var(--apple-text) !important;
+}
+.dark #flashcard > div {
+  background: var(--apple-surface) !important;
+  color: var(--apple-text) !important;
+}
+
+/* 去 AI 感：把誇張的多彩大漸層弱化成蘋果單一強調色 */
+#sec-home .bg-gradient-to-br,
+#sec-home .bg-gradient-to-r {
+  background-image: none;
+}
+
+/* ==========================================================================
+   4. 全螢幕彈窗系統（#3：幾乎所有彈窗全螢幕化，左上角統一「‹ 返回」）
+   ========================================================================== */
+
+.lzh-fs-sheet {
+  padding: 0 !important;
+  align-items: stretch !important;
+  justify-content: stretch !important;
+  background-color: var(--apple-bg) !important;
+  backdrop-filter: none !important;
+}
+
+.lzh-fs-sheet > .lzh-fs-panel,
+.lzh-fs-sheet > div:not(.lzh-fs-backdrop) {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  min-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  margin: 0 !important;
+  background-color: var(--apple-bg) !important;
+  color: var(--apple-text) !important;
+  box-shadow: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  animation: lzhSheetSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Drawer 類（chatDrawer, settingsDrawer, storeDrawer）隱藏半透明遮罩並讓內容區佔滿全螢幕 */
+.lzh-fs-drawer {
+  background-color: var(--apple-bg) !important;
+}
+
+.lzh-fs-drawer > .lzh-drawer-backdrop {
+  display: none !important;
+}
+
+.lzh-fs-drawer .lzh-drawer-wrap {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  padding: 0 !important;
+  pointer-events: auto !important;
+}
+
+.lzh-fs-drawer .lzh-drawer-panel {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background-color: var(--apple-bg) !important;
+  box-shadow: none !important;
+  pointer-events: auto !important;
+  animation: lzhSheetSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 統一左上角「‹ 返回」頂部列 */
+.lzh-fs-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 8px) 16px 10px 8px;
+  background-color: var(--apple-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 0.5px solid var(--apple-border);
+  flex-shrink: 0;
+}
+
+.lzh-fs-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 10px;
+  color: var(--apple-accent);
+  font-size: 15px;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  flex-shrink: 0;
+}
+
+.lzh-fs-back-btn:hover {
+  background-color: var(--apple-accent-soft);
+}
+
+.lzh-fs-back-btn:active {
+  opacity: 0.65;
+}
+
+.lzh-fs-title {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 56vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--apple-text);
+  pointer-events: none;
+}
+
+.lzh-fs-body-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+  padding-bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 28px);
+}
+
+.lzh-fs-body-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.lzh-fs-wide .lzh-fs-body-inner {
+  max-width: 1120px;
+}
+
+@keyframes lzhSheetSlideIn {
+  from {
+    opacity: 0.5;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ==========================================================================
+   5. 可拖曳、可貼邊收合之 App 內點詞翻譯極簡懸浮球 (v15.3 AssistiveTouch 風格)
+   ========================================================================== */
+
+/* 在一般 App / 網頁模式隱藏舊版複雜懸浮球與頁內多頁籤懸浮視窗（電腦桌寵殼層例外） */
+html:not([data-widget-mode="desktop"]) #floatingTranslatorBall {
+  display: none !important;
+}
+
+#lzhQuickGlobalBar {
+  position: fixed;
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: var(--apple-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 0.5px solid var(--apple-border);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-dragging {
+  cursor: grabbing;
+  transform: scale(1.04);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24);
+}
+
+#lzhQuickGlobalBar .lzh-qgb-expanded-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-side-left .lzh-qgb-expanded-wrap {
+  flex-direction: row-reverse;
+}
+
+#lzhQuickGlobalBar .lzh-qgb-expand-tab {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 26px;
+  height: 46px;
+  border: none;
+  background: transparent;
+  color: var(--apple-text-2);
+  cursor: pointer;
+  padding: 0;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed {
+  padding: 0;
+  opacity: 0.78;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed:hover,
+#lzhQuickGlobalBar.lzh-qgb-collapsed:active {
+  opacity: 1;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed.lzh-qgb-side-right {
+  border-radius: 14px 0 0 14px;
+  border-right: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed.lzh-qgb-side-left {
+  border-radius: 0 14px 14px 0;
+  border-left: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed .lzh-qgb-expanded-wrap {
+  display: none;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-collapsed .lzh-qgb-expand-tab {
+  display: inline-flex;
+}
+
+#lzhQuickGlobalBar.lzh-qgb-state-on .lzh-qgb-expand-tab .lzh-qgb-dot {
+  background-color: #34C759;
+  box-shadow: 0 0 0 2px rgba(52, 199, 89, 0.35);
+}
+
+#lzhQuickGlobalBar.lzh-qgb-state-off .lzh-qgb-expand-tab .lzh-qgb-dot {
+  background-color: #8E8E93;
+}
+
+.lzh-qgb-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(142, 142, 147, 0.14);
+  color: var(--apple-text-2);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.lzh-qgb-collapse-btn:hover {
+  background: rgba(142, 142, 147, 0.24);
+  color: var(--apple-text);
+}
+
+#sec-flashcard,
+#sec-quiz {
+  padding-bottom: 144px;
+}
+
+.dark #lzhQuickGlobalBar {
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+}
+
+html[data-widget-mode="desktop"] #lzhQuickGlobalBar,
+body.lzh-w3d-open #lzhQuickGlobalBar {
+  display: none !important;
+}
+
+.lzh-qgb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  white-space: nowrap;
+}
+
+.lzh-qgb-btn:active {
+  transform: scale(0.96);
+}
+
+.lzh-qgb-toggle-on {
+  background-color: var(--apple-accent);
+  color: #FFFFFF;
+}
+
+.lzh-qgb-toggle-off {
+  background-color: rgba(142, 142, 147, 0.16);
+  color: var(--apple-text-2);
+}
+
+.lzh-qgb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.lzh-qgb-toggle-on .lzh-qgb-dot {
+  background-color: #34C759;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.45);
+}
+
+.lzh-qgb-toggle-off .lzh-qgb-dot {
+  background-color: #8E8E93;
+}
+
+.lzh-qgb-camera {
+  background-color: var(--apple-surface-2);
+  color: var(--apple-text);
+  border: 0.5px solid var(--apple-border);
+  padding: 0 11px;
+}
+
+.lzh-qgb-camera:hover {
+  background-color: var(--apple-accent-soft);
+  color: var(--apple-accent);
+}
+
+/* ==========================================================================
+   6. Apple Segmented Control / Buttons
+   ========================================================================== */
+.apple-btn-primary {
+  background-color: var(--apple-accent);
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: var(--apple-radius-btn);
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.apple-btn-primary:hover {
+  background-color: var(--apple-accent-hover);
+}
+
+.apple-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.apple-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 12px;
+  background-color: rgba(142, 142, 147, 0.14);
+  gap: 2px;
+}
+
+.apple-segmented > button {
+  padding: 6px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--apple-text-2);
+  transition: all 0.15s ease;
+}
+
+.apple-segmented > button[aria-selected="true"],
+.apple-segmented > button.active {
+  background-color: var(--apple-surface);
+  color: var(--apple-text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* ==========================================================================
+   7. 全站 Apple 級順滑動畫、Z-Index 嚴格分層與 3D 滿版支援 (v15.1)
+   ========================================================================== */
+
+/* 嚴格分層：Toast 與成就通知永遠置頂，不被管理員面板或任何全螢幕彈窗遮蓋 */
+#toast-container {
+  z-index: 100000 !important;
+  top: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 12px) !important;
+}
+
+#lzhLineNotifStack {
+  z-index: 99950 !important;
+}
+
+#lzhAchievementToastHost {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, var(--lzh-safe-top, 0px)) + 16px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100010 !important;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 380px);
+}
+
+/* 3D 大世界滿版殼層 */
+.lzh-fs-fullbleed {
+  padding: 0 !important;
+  background-color: #000000 !important;
+}
+
+/* Apple 級微互動：所有按鈕、切換卡、頁籤皆具備彈性按壓與順暢過渡 */
+button,
+[role="button"] {
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.2s ease,
+    opacity 0.16s ease;
+}
+
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: scale(0.97);
+}
+
+/* 主區塊切換流暢淡入上滑 */
+main > section:not(.hidden) {
+  animation: lzhSectionEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lzhSectionEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 統一按鈕與卡片暗色一致質感（清除舊版偏藍灰與雜亂漸層） */
+.dark #homeGamePortalContainer > div > div,
+.dark #sec-stats .rounded-2xl,
+.dark #sec-list .rounded-2xl {
+  background-color: var(--apple-surface) !important;
+  border-color: var(--apple-border) !important;
+}
+
+/* 測試環境極簡蘋果風頂部提示條（僅 staging 顯示，完整避開 iOS 動態島與 Android 狀態列） */
+#lzhStagingBanner {
+  position: sticky;
+  top: 0;
+  z-index: 48;
+  background: rgba(255, 248, 235, 0.94);
+  border-bottom: 0.5px solid rgba(217, 119, 6, 0.28);
+  color: #92400E;
+  font-size: 12px;
+  font-weight: 600;
+  padding: calc(max(6px, env(safe-area-inset-top, var(--lzh-safe-top, 0px)))) 12px 6px;
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.dark #lzhStagingBanner {
+  color: #FDE68A;
+  background: rgba(44, 34, 16, 0.94);
+  border-bottom-color: rgba(251, 191, 36, 0.26);
+}
+#lzhStagingBanner .lzh-stg-inner {
+  max-width: 72rem;
+  margin: 0 auto;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#lzhStagingBanner .lzh-stg-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.3;
+}
+#lzhStagingBanner .lzh-stg-ico {
+  flex-shrink: 0;
+}
+#lzhStagingBanner .lzh-stg-desc {
+  opacity: 0.82;
+  font-weight: 500;
+}
+@media (max-width: 520px) {
+  #lzhStagingBanner .lzh-stg-desc {
+    display: none;
+  }
+}
+#lzhStagingBanner .lzh-stg-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(180, 83, 9, 0.35);
+  background: rgba(217, 119, 6, 0.14);
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dark #lzhStagingBanner .lzh-stg-switch-btn {
+  border-color: rgba(251, 191, 36, 0.38);
+  background: rgba(251, 191, 36, 0.18);
+}
+body.lzh-admin-mode #lzhStagingBanner {
+  display: none !important;
+}
+
+/* ==========================================================================
+   LZHCard v15.4.3 — 全螢幕自適應聊天室（桌機雙欄滿版＋行動端單對話 100% 全螢幕）
+   ========================================================================== */
+.lzh-chat-layout {
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 899px) {
+  .lzh-chat-sidebar {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+    border-right: none !important;
+  }
+  .lzh-chat-main {
+    width: 0 !important;
+    flex: 0 0 0 !important;
+    overflow: visible !important;
+  }
+  .lzh-chat-empty {
+    display: none !important;
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-window {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 65 !important;
+    animation: lzhSheetSlideIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-header {
+    padding-top: max(10px, env(safe-area-inset-top)) !important;
+  }
+  #chatDrawer.lzh-chat-room-open .lzh-active-chat-composer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (min-width: 900px) {
+  .lzh-chat-sidebar {
+    width: 360px !important;
+    flex: 0 0 360px !important;
+  }
+  .lzh-chat-main {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    position: relative !important;
+  }
+  .lzh-active-chat-window {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  #chatDrawer.lzh-chat-room-fullscreen .lzh-active-chat-window {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 65 !important;
+  }
+}
+
+/* ==========================================================================
+   LZHCard v15.4.3 — 圖片辨識片語成塊、縮放平移與全螢幕看圖器
+   ========================================================================== */
+.ocr-word-box.ocr-phrase-box {
+  border: 1.5px solid rgba(99, 102, 241, 0.9) !important;
+  background-color: rgba(99, 102, 241, 0.17) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25) inset;
+}
+.ocr-word-box.ocr-phrase-box:hover {
+  background-color: rgba(99, 102, 241, 0.28) !important;
+}
+.ocr-word-box.ocr-phrase-box.ocr-selected {
+  border-color: rgba(16, 185, 129, 0.95) !important;
+  background-color: rgba(16, 185, 129, 0.26) !important;
+}
+.ocr-word-box.ocr-merge-pending {
+  border: 2px dashed #F59E0B !important;
+  background-color: rgba(245, 158, 11, 0.28) !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 120 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background-color: #07090F !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrZoomBar {
+  padding-top: max(10px, env(safe-area-inset-top)) !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(14px);
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrViewport {
+  flex: 1 1 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+}
+#photoOcrStageShell.lzh-ocr-viewer-fullscreen #photoOcrLookupCard {
+  position: fixed !important;
+  left: 12px !important;
+  right: 12px !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  max-width: 560px;
+  margin: 0 auto;
+  z-index: 130 !important;
+}
+
+/* ==========================================================================
+   LZHCard v15.9 — 小狐動態立繪微動畫、五芒星煙花粒子、吃掉 App 演出、派蒙狐安與全螢幕管理員模式
+   ========================================================================== */
+@keyframes lzhKohakuBreathe {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.018); }
+}
+
+@keyframes lzhKohakuBounce {
+  0% { transform: scale(1) translateY(0); }
+  30% { transform: scale(1.08, 0.93) translateY(-10px); }
+  62% { transform: scale(0.96, 1.05) translateY(1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+@keyframes lzhKohakuChomp {
+  0% { transform: scale(0.92) rotate(-2deg); }
+  30% { transform: scale(1.12) rotate(3deg) translateY(-6px); }
+  55% { transform: scale(0.94, 1.08) rotate(-3deg); }
+  80% { transform: scale(1.06) rotate(1.5deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes lzhStarBurstFly {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.45) rotate(0deg); }
+  65% { opacity: 0.95; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1) rotate(110deg); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.18), calc(-50% + var(--dy) * 1.18 + 16px)) scale(0.3) rotate(180deg); }
+}
+
+@keyframes lzhAppSpitPop {
+  0% { transform: scale(0.18) rotate(-4deg); opacity: 0.25; }
+  65% { transform: scale(1.03) rotate(0.6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes lzhPaimonPopIn {
+  0% { opacity: 0; transform: translate(-24px, 18px) scale(0.65) rotate(-8deg); }
+  65% { opacity: 1; transform: translate(4px, -4px) scale(1.06) rotate(2deg); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); }
+}
+
+@keyframes lzhLiveVoiceRing {
+  0% { transform: scale(0.88); opacity: 0.72; }
+  50% { transform: scale(1.14); opacity: 0.32; }
+  100% { transform: scale(0.88); opacity: 0.72; }
+}
+
+.lzh-kohaku-breathe {
+  animation: lzhKohakuBreathe 3.2s ease-in-out infinite;
+}
+
+.lzh-kohaku-bounce {
+  animation: lzhKohakuBounce 0.56s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lzh-kohaku-chomp {
+  animation: lzhKohakuChomp 0.62s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lzh-kohaku-star-burst {
+  animation: lzhStarBurstFly 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lzh-app-swallowed {
+  transform: scale(0.08) translateY(24vh) rotate(6deg) !important;
+  opacity: 0 !important;
+  transition: transform 0.55s cubic-bezier(0.55, 0.06, 0.68, 0.19), opacity 0.42s ease !important;
+  pointer-events: none !important;
+}
+
+.lzh-app-spit-back {
+  animation: lzhAppSpitPop 0.58s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lzh-paimon-pop {
+  animation: lzhPaimonPopIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.lzh-live-ring {
+  animation: lzhLiveVoiceRing 2.1s ease-in-out infinite;
+}
+
+/* 全螢幕獨立管理員作業模式（連點左上角 Logo 5 下無縫切換） */
+body.lzh-admin-mode #main-header,
+body.lzh-admin-mode > main,
+body.lzh-admin-mode #bottom-nav,
+body.lzh-admin-mode #lzhQuickGlobalBar {
+  display: none !important;
+}
+
+body.lzh-admin-mode {
+  overflow: hidden !important;
+}
+
+#lzhAdminFullscreenShell {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: none;
+  flex-direction: column;
+  background-color: #F2F2F7;
+  color: #1C1C1E;
+}
+
+.dark #lzhAdminFullscreenShell {
+  background-color: #000000;
+  color: #F5F5F7;
+}
+
+body.lzh-admin-mode #lzhAdminFullscreenShell {
+  display: flex;
+}
+
+/* ==========================================================================
+   LZHCard v15.9.1 — 最高層授權彈窗、製卡工坊與 iOS Safe Area 全適配
+   ========================================================================== */
+#lzhConfirmModal {
+  z-index: 10040 !important;
+}
+
+#aiPrivacyConsentModal {
+  z-index: 10050 !important;
+  padding-top: max(16px, env(safe-area-inset-top, var(--lzh-safe-top, 0px))) !important;
+  padding-bottom: max(16px, env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px))) !important;
+}
+
+#privacyPolicyModal {
+  z-index: 10060 !important;
+}
+
+/* 全螢幕彈窗底部安全區與 iOS 慣性滑動強化 */
+.lzh-fs-body-scroll {
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 32px) !important;
+}
+
+/* 專業學習工坊與製卡全螢幕 iOS 適配（防自動縮放、100dvh、動態島／Home Bar 安全留白） */
+#lzhLearningWorkspaceModal,
+#lzhPersonalizationModal,
+#lzhLearningReviewModal {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+#lzhLearningWorkspaceModal .lzh-studio-scroll,
+#lzhPersonalizationModal .lzh-studio-scroll,
+#lzhLearningReviewModal .lzh-studio-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: calc(env(safe-area-inset-bottom, var(--lzh-safe-bottom, 0px)) + 32px);
+}
+
+@media (max-width: 768px) {
+  #lzhLearningWorkspaceModal input,
+  #lzhLearningWorkspaceModal select,
+  #lzhLearningWorkspaceModal textarea,
+  #lzhPersonalizationModal input,
+  #lzhPersonalizationModal select,
+  #lzhPersonalizationModal textarea,
+  #cardModal input,
+  #cardModal select,
+  #cardModal textarea,
+  #batchModal input,
+  #batchModal select,
+  #batchModal textarea,
+  #quickAddModal input,
+  #quickAddModal select,
+  #quickAddModal textarea,
+  #lzhAdminFullscreenShell input:not([type="checkbox"]):not([type="radio"]),
+  #lzhAdminFullscreenShell select,
+  #lzhAdminFullscreenShell textarea,
+  #lzhAdminTestHubFullscreenModal input:not([type="checkbox"]):not([type="radio"]),
+  #lzhAdminTestHubFullscreenModal select,
+  #lzhAdminTestHubFullscreenModal textarea,
+  #chatDrawer input:not([type="checkbox"]):not([type="radio"]),
+  #chatDrawer textarea,
+  #settingsDrawer input:not([type="checkbox"]):not([type="radio"]),
+  #settingsDrawer select,
+  #settingsDrawer textarea,
+  #lzhBookStudioModal input:not([type="checkbox"]):not([type="radio"]),
+  #lzhBookStudioModal textarea,
+  #searchInput,
+  #storeSearchInput {
+    font-size: 16px !important;
+    line-height: 1.4;
+  }
+
+  #cardModal button,
+  #batchModal button,
+  #quickAddModal button,
+  #lzhLearningWorkspaceModal button {
+    min-height: 40px;
+  }
+}
+
+/* v16.4：全站輸入框效能與捲動合成層隔離（杜絕打字時引發大面積重排或 GPU 毛玻璃閃爍） */
+#chatMessagesBox,
+#adminConsoleBody,
+#adminAiMessagesBox,
+#adminPlayersRowsContainer {
+  contain: layout style;
+}
+
+#lzhAdminFullscreenShell input,
+#lzhAdminFullscreenShell textarea,
+#lzhAdminTestHubFullscreenModal input,
+#chatInput {
+  transition: none !important;
+}
+
+#adminAiPromptInput,
+.dark #adminAiPromptInput {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* v16.5.0：大世界強制全螢幕橫向防跑版（改採 visualViewport CSS 變數取代 iOS 易飄移之 100vh/100vw，且同步維持圖書館／閱讀器／兌換彈窗方向一致） */
+body.lzh-w3d-open #world3dModal {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: var(--lzh-w3d-w, 100vw) !important;
+  height: var(--lzh-w3d-h, 100dvh) !important;
+  overflow: hidden !important;
+  padding: 0 !important;
+}
+
+body.lzh-w3d-css-landscape #world3dModal {
+  overflow: hidden !important;
+  padding: 0 !important;
+  display: block !important;
+}
+
+body.lzh-w3d-css-landscape #lzhWorld3dHost,
+body.lzh-w3d-css-landscape #lzhLibraryFullscreenModal,
+body.lzh-w3d-css-landscape #lzhBookReaderFullscreenModal,
+body.lzh-w3d-css-landscape #dailyMissionsModal {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--lzh-w3d-h, 100dvh) !important;
+  height: var(--lzh-w3d-w, 100vw) !important;
+  max-height: var(--lzh-w3d-w, 100vw) !important;
+  transform: rotate(90deg) translateY(-100%) !important;
+  transform-origin: top left !important;
+}
+
+#dailyMissionsModal {
+  z-index: 96 !important;
+}
+
+/* v16.2：主頁極簡蘋果風單色線條圖示規範（日間純黑線、暗色純白線） */
+.lzh-mono-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: transparent;
+  color: #111827;
+  border: 1px solid rgba(17, 24, 39, 0.12);
+}
+
+.dark .lzh-mono-icon-box {
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+
+
+
+

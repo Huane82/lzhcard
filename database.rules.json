@@ -1,0 +1,132 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "$uid === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('isAdmin').val() === true"
+      }
+    },
+    "status": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "$uid === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('isAdmin').val() === true"
+      }
+    },
+    "chats": {
+      "$chatId": {
+        ".read": "auth != null && ($chatId === 'chat_group_public' || data.child('members/' + auth.uid).exists() || data.child('invitedUids/' + auth.uid).exists() || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)",
+        ".write": "auth != null && ($chatId === 'chat_group_public' || !data.exists() || data.child('members/' + auth.uid).exists() || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)",
+        "members": {
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid && (!newData.exists() || (newData.val() === true && (data.parent().parent().child('invitedUids/' + auth.uid).val() === true || data.parent().parent().child('type').val() === 'group'))))"
+          }
+        },
+        "ownerUid": {
+          ".validate": "(!data.exists() && newData.val() === auth.uid) || data.val() === newData.val() || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+        },
+        "teacherMode": {
+          ".validate": "!data.parent().exists() || data.parent().child('ownerUid').val() === auth.uid || data.val() === newData.val() || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+        },
+        "maxMembers": {
+          ".validate": "newData.isNumber() && (newData.parent().child('teacherMode').val() !== true || newData.val() <= 50)"
+        },
+        "classroomSettings": {
+          ".validate": "!data.parent().exists() || data.parent().child('ownerUid').val() === auth.uid || newData.parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+        },
+        "dailyTasks": {
+          ".validate": "!data.parent().exists() || data.parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+        },
+        "studentSnapshots": {
+          "$uid": {
+            ".validate": "$uid === auth.uid || data.parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+          }
+        },
+        "challenges": {
+          "$challengeId": {
+            "title": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "sourceType": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "format": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "pacing": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "status": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "currentQuestionIndex": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "questions": { ".validate": "data.parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true" },
+            "participants": {
+              "$uid": {
+                ".validate": "$uid === auth.uid || data.parent().parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+              }
+            },
+            "responses": {
+              "$uid": {
+                ".validate": "$uid === auth.uid || data.parent().parent().parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true"
+              }
+            }
+          }
+        },
+        "messages": {
+          "$msgId": {
+            ".validate": "newData.hasChildren(['sender', 'senderUid', 'text', 'time']) && (newData.child('senderUid').val() === auth.uid || newData.child('sender').val() === '系統提示') && (data.parent().parent().child('teacherMode').val() !== true || data.parent().parent().child('ownerUid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true || (data.parent().parent().child('classroomSettings/muteAll').val() !== true && data.parent().parent().child('classroomSettings/mutedUids/' + auth.uid).val() !== true))"
+          }
+        }
+      }
+    },
+    "announcements": {
+      ".read": true,
+      ".write": "auth != null && (root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+    },
+    "friendRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "groupInvites": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "duels": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt", "status", "updatedAt"],
+      "$roomCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid || !data.child('guestUid').exists() || data.child('guestUid').val() == null || data.child('guestUid').val() === '' || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+      }
+    },
+    "battles": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt", "status", "updatedAt"],
+      "$battleId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('guestUid').val() === auth.uid || !data.child('guestUid').exists() || data.child('guestUid').val() == null || data.child('guestUid').val() === '' || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+      }
+    },
+    "matchmakingQueue": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt", "status", "updatedAt"],
+      "$uid": {
+        ".write": "auth != null && ($uid === auth.uid || !newData.exists() || !data.exists() || !data.child('matchedRoom').exists() || data.child('matchedRoom').val() == null || data.child('matchedRoom').val() === '' || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+      }
+    },
+    "ghostSnapshots": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt", "status", "updatedAt"],
+      "$snapId": {
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+      }
+    },
+    "raids": {
+      ".read": "auth != null",
+      ".indexOn": ["createdAt", "status", "updatedAt"],
+      "$raidCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid || data.child('members/' + auth.uid).exists() || data.child('status').val() === 'active' || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+      }
+    },
+    "friendRemovals": {
+      "$uid": {
+        ".read": "auth != null && ($uid === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)",
+        ".write": "auth != null && ($uid === auth.uid || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)",
+        "$removalId": {
+          ".write": "auth != null && ($uid === auth.uid || (newData.exists() && !data.exists() && newData.child('fromUid').val() === auth.uid) || root.child('users/' + auth.uid + '/role').val() === 'admin' || root.child('users/' + auth.uid + '/isAdmin').val() === true)"
+        }
+      }
+    }
+  }
+}

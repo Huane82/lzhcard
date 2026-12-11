@@ -1,0 +1,7 @@
+name = "lzhcard-muse-bridge"
+main = "index.js"
+compatibility_date = "2024-12-01"
+
+[[kv_namespaces]]
+binding = "MUSE_RELAY_KV"
+id = "fb4e16ca8b384c2882644f4e5bd456a2"
