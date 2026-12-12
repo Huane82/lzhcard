@@ -47,6 +47,8 @@ const MIME_TYPES = {
     '.wav': 'audio/wav',
     '.mp3': 'audio/mpeg',
     '.webm': 'video/webm',
+    '.glb': 'model/gltf-binary',
+    '.gltf': 'model/gltf+json',
     '.txt': 'text/plain; charset=utf-8'
 };
 
@@ -240,9 +242,13 @@ async function resolveTargetWidgetUrl() {
     const cliUrl = getCliArgValue('--url=');
     if (cliUrl) return cliUrl;
 
+    const cliEnv = String(getCliArgValue('--env=') || '').trim().toLowerCase();
+    const envQuery = cliEnv === 'staging' ? '&env=staging' : '';
+
     if (process.env.LZHCARD_APP_URL && process.env.LZHCARD_APP_URL.trim()) {
         const u = new URL(process.env.LZHCARD_APP_URL.trim());
         u.searchParams.set('widget', 'desktop');
+        if (cliEnv === 'staging') u.searchParams.set('env', 'staging');
         return u.toString();
     }
 
@@ -253,15 +259,15 @@ async function resolveTargetWidgetUrl() {
 
     const localOrigin = await ensureLocalHttpStaticServer();
     if (localOrigin) {
-        return `${localOrigin}/index.html?widget=desktop`;
+        return `${localOrigin}/index.html?widget=desktop${envQuery}`;
     }
 
     const devReachable = await probeLocalServer('http://localhost:3000/', 450);
     if (devReachable) {
-        return 'http://localhost:3000/?widget=desktop';
+        return `http://localhost:3000/?widget=desktop${envQuery}`;
     }
 
-    return `${WIDGET_HTTP_ORIGIN}/index.html?widget=desktop`;
+    return `${WIDGET_HTTP_ORIGIN}/index.html?widget=desktop${envQuery}`;
 }
 
 function getDisplayForBounds(bounds) {

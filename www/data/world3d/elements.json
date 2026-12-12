@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "sevenElements": [
+    {
+      "id": "flame",
+      "order": 1,
+      "name": { "zh-TW": "烈炎", "en": "Flame", "ja": "烈炎" },
+      "atom": { "zh-TW": "氧原子", "en": "Oxygen Atom", "ja": "酸素原子" },
+      "color": "#FF6A2B",
+      "glow": "rgba(255, 106, 43, 0.55)",
+      "consumeRate": 1.15,
+      "repairRate": 1.1,
+      "hasHeatDrainRepair": true,
+      "consumeSkill": { "zh-TW": "聚氧助燃・氣爆・強風", "en": "Oxygen Ignition & Blast", "ja": "酸素燃焼・気爆" },
+      "repairSkill": { "zh-TW": "剝奪火場熱量（滅火降溫回充魔石）", "en": "Heat Siphon (Extinguish & Repair Stone)", "ja": "熱量奪取（消火・魔石修復）" },
+      "combatStyle": { "zh-TW": "高爆發輸出，善於從戰場火焰回收熱能修補魔石。", "en": "High burst; siphons fire heat to repair Magic Stones.", "ja": "高火力・戦場の熱を回収して魔石を修復。" }
+    },
+    {
+      "id": "acid",
+      "order": 2,
+      "name": { "zh-TW": "酸蝕", "en": "Acid", "ja": "酸蝕" },
+      "atom": { "zh-TW": "氫原子", "en": "Hydrogen Atom", "ja": "水素原子" },
+      "color": "#38BDF8",
+      "glow": "rgba(56, 189, 248, 0.55)",
+      "consumeRate": 0.95,
+      "repairRate": 1.45,
+      "hasHeatDrainRepair": true,
+      "consumeSkill": { "zh-TW": "電解氫爆・高壓水刃推進", "en": "Hydrogen Detonation & Hydro Blade", "ja": "水素爆発・高圧水刃" },
+      "repairSkill": { "zh-TW": "抽離水分子動能造冰（最強魔石修補手）", "en": "Cryo Kinetic Drain (Top Stone Repair)", "ja": "水分子制氷（最強の魔石修復）" },
+      "combatStyle": { "zh-TW": "續航之王，透過造冰持續滿耐久再伺機引爆。", "en": "Sustain specialist; freezes to keep stones full before detonation.", "ja": "持続戦の王・制氷で魔石を保ちつつ起爆。" }
+    },
+    {
+      "id": "diamond",
+      "order": 3,
+      "name": { "zh-TW": "鑽石", "en": "Diamond", "ja": "金剛" },
+      "atom": { "zh-TW": "碳原子", "en": "Carbon Atom", "ja": "炭素原子" },
+      "color": "#22C55E",
+      "glow": "rgba(34, 197, 94, 0.55)",
+      "consumeRate": 1.2,
+      "repairRate": 0.85,
+      "hasHeatDrainRepair": true,
+      "consumeSkill": { "zh-TW": "重組共價鍵・結晶造鑽・催生植物", "en": "Covalent Diamond Lattice & Flora", "ja": "共有結合結晶・植物促生" },
+      "repairSkill": { "zh-TW": "分解高能有機物吸熱回充", "en": "Organic Endothermic Breakdown", "ja": "高エネルギー有機物分解吸熱" },
+      "combatStyle": { "zh-TW": "消耗平穩偏高，適合攜帶高純度魔石打陣地戰。", "en": "Steady阵地戰 control requiring high-purity stones.", "ja": "高純度魔石を活かす陣地戦タイプ。" }
+    },
+    {
+      "id": "geo",
+      "order": 4,
+      "name": { "zh-TW": "磐岩", "en": "Geo", "ja": "磐岩" },
+      "atom": { "zh-TW": "金屬與矽", "en": "Metal & Silicon", "ja": "金属・ケイ素" },
+      "color": "#F59E0B",
+      "glow": "rgba(245, 158, 11, 0.55)",
+      "consumeRate": 1.55,
+      "repairRate": 0.25,
+      "hasHeatDrainRepair": false,
+      "consumeSkill": { "zh-TW": "巨石搬運・金屬重塑・岩盾壁壘", "en": "Monolith Lift & Metal Forge", "ja": "巨岩操作・金属変形" },
+      "repairSkill": { "zh-TW": "幾乎無直接吸熱手段，高度仰賴備用魔石替換", "en": "Minimal heat drain; relies on spare stone swaps", "ja": "吸熱修復が困難・予備魔石交換に依存" },
+      "combatStyle": { "zh-TW": "重裝耗能大戶，戰鬥中頻繁「換彈匣（換魔石）」。", "en": "Heavy powerhouse relying on tactical stone reloads.", "ja": "高消費の重装型・戦術的な魔石換装が鍵。" }
+    },
+    {
+      "id": "electro",
+      "order": 5,
+      "name": { "zh-TW": "雷電", "en": "Electro", "ja": "雷電" },
+      "atom": { "zh-TW": "自由電子", "en": "Free Electron", "ja": "自由電子" },
+      "color": "#A855F7",
+      "glow": "rgba(168, 85, 247, 0.55)",
+      "consumeRate": 1.25,
+      "repairRate": 1.0,
+      "hasHeatDrainRepair": true,
+      "consumeSkill": { "zh-TW": "雷擊・電磁軌道加速・電弧點火", "en": "Lightning Strike & Rail Acceleration", "ja": "落雷・電磁加速・アーク点火" },
+      "repairSkill": { "zh-TW": "吸收環境靜電或敵方雷電回充魔石", "en": "Static & Arc Recharging", "ja": "静電気・敵雷撃の吸収充電" },
+      "combatStyle": { "zh-TW": "高風險高報酬，極度考驗魔杖絕緣與導能品質。", "en": "High-risk speed & burst testing staff conductivity.", "ja": "ハイリスク高速連撃・魔杖の導能品質が命。" }
+    },
+    {
+      "id": "light",
+      "order": 6,
+      "name": { "zh-TW": "光輻", "en": "Radiance", "ja": "光輻" },
+      "atom": { "zh-TW": "光子", "en": "Photon", "ja": "光子" },
+      "color": "#FDE047",
+      "glow": "rgba(253, 224, 71, 0.58)",
+      "consumeRate": 1.05,
+      "repairRate": 1.35,
+      "hasHeatDrainRepair": true,
+      "consumeSkill": { "zh-TW": "高能雷射切割・紅外線炙烤・光學幻象", "en": "Laser Cut, Infrared Scorch & Mirage", "ja": "レーザー切断・赤外線焼灼・幻象" },
+      "repairSkill": { "zh-TW": "吸收日光與熱輻射（張開絕對黑暗領域）", "en": "Solar & Radiation Drain (Absolute Dark)", "ja": "環境光・熱放射吸収（絶対暗黒領域）" },
+      "combatStyle": { "zh-TW": "烈日下近乎無限續航，夜晚則大幅消耗魔石。", "en": "Near-infinite daytime sustain; stone-heavy at night.", "ja": "昼は無限持続、夜は魔石消費が急増。" }
+    },
+    {
+      "id": "gravity",
+      "order": 7,
+      "name": { "zh-TW": "重力", "en": "Gravity", "ja": "重力" },
+      "atom": { "zh-TW": "暗物質", "en": "Dark Matter", "ja": "暗黒物質" },
+      "color": "#818CF8",
+      "glow": "rgba(129, 140, 248, 0.58)",
+      "consumeRate": 1.85,
+      "repairRate": 0.0,
+      "hasHeatDrainRepair": false,
+      "consumeSkill": { "zh-TW": "重力場壓制・空間扭曲・微黑洞牽引", "en": "Gravity Crush & Spatial Distortion", "ja": "重力圧殺・空間歪曲" },
+      "repairSkill": { "zh-TW": "無法透過常規熱量修補，須仰賴高純度魔石", "en": "Cannot repair via heat; requires top-grade stones", "ja": "通常吸熱では修復不可・最高純度魔石必須" },
+      "combatStyle": { "zh-TW": "頂級奢侈屬性，非神杖與高純度魔石難以駕馭。", "en": "Apex luxury element demanding master-tier gear.", "ja": "最高位の希少属性・頂点の魔杖と魔石が必要。" }
+    }
+  ],
+  "specialElements": {
+    "none": {
+      "id": "none",
+      "name": { "zh-TW": "無屬性", "en": "Elementless", "ja": "無属性" },
+      "atom": { "zh-TW": "尚未覺醒（後續劇情透過特殊方式取得）", "en": "Unawakened", "ja": "未覚醒（物語進行で獲得）" },
+      "color": "#94A3B8"
+    },
+    "unknown": {
+      "id": "unknown",
+      "name": { "zh-TW": "未知", "en": "Unknown", "ja": "不明" },
+      "atom": { "zh-TW": "動量特化・記憶封印中", "en": "Momentum Anomaly (Sealed)", "ja": "運動量特化・記憶封印中" },
+      "color": "#FB7185"
+    }
+  }
+}

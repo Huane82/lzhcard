@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-12T12:45:00+08:00",
+  "repo": "Huane82/lzhcard",
+  "launcher": {
+    "version": "1.0.0",
+    "releaseTag": "launcher-v1.0.0",
+    "setupUrl": "https://github.com/Huane82/lzhcard/releases/latest/download/LZHCard-Launcher-Setup-1.0.0.exe",
+    "releasesPageUrl": "https://github.com/Huane82/lzhcard/releases"
+  },
+  "channels": {
+    "prod": {
+      "id": "prod",
+      "label": {
+        "zh-TW": "正式服",
+        "en": "Production",
+        "ja": "本番サーバー"
+      },
+      "version": "18.1.0",
+      "releaseTag": "desktop-prod-v18.1.0",
+      "releaseDate": "2026-12-12",
+      "exeName": "LZHCard 電腦版.exe",
+      "launchArgs": ["--env=prod"],
+      "zipUrl": "https://github.com/Huane82/lzhcard/releases/download/desktop-prod-v18.1.0/LZHCard-Windows-prod-v18.1.0.zip",
+      "fallbackWebUrl": "https://flashcards-5f514.web.app/",
+      "sizeBytes": 0,
+      "sha256": "",
+      "changelog": {
+        "zh-TW": [
+          "整合 LZHCard 完整單字學習、3D 冒險大世界、狐狸桌寵與系統懸浮點詞翻譯",
+          "支援電腦鍵盤 WASD／空白鍵／滑鼠連招與中文輸入法無縫相容",
+          "可透過啟動器隨時檢查並一鍵更新至最新版本"
+        ],
+        "en": [
+          "Complete LZHCard Desktop App with 3D Adventure World, flashcards, desktop pet & floating translator",
+          "Full PC keyboard & mouse combat support with seamless IME compatibility",
+          "One-click automatic updates and file integrity repair via LZHCard Launcher"
+        ],
+        "ja": [
+          "単語学習・3Dワールド・デスクトップペット・画面翻訳を統合した完全版PCクライアント",
+          "PCキーボード・マウス操作および日本語／中文IME環境を完全サポート",
+          "LZHCard ランチャーからワンクリックで自動更新・ファイル修復が可能"
+        ]
+      }
+    },
+    "staging": {
+      "id": "staging",
+      "label": {
+        "zh-TW": "測試服",
+        "en": "Staging",
+        "ja": "テストサーバー"
+      },
+      "version": "18.2.0",
+      "releaseTag": "desktop-staging-v18.2.0",
+      "releaseDate": "2026-12-12",
+      "exeName": "LZHCard 電腦版.exe",
+      "launchArgs": ["--env=staging"],
+      "zipUrl": "https://github.com/Huane82/lzhcard/releases/download/desktop-staging-v18.2.0/LZHCard-Windows-staging-v18.2.0.zip",
+      "fallbackWebUrl": "https://flashcards-5f514--staging-wbsphgxf.web.app/?env=staging",
+      "sizeBytes": 0,
+      "sha256": "",
+      "changelog": {
+        "zh-TW": [
+          "v18.1.0 搶先體驗：深曜黑狐安面板、3D 四人列陣隊伍配置、互動世界地圖與星火烹飪系統",
+          "修復自訂頭像還原為帳號原本頭像的雙向同步問題",
+          "全面強化電腦瀏覽器與桌面端鍵盤操控與焦點防護"
+        ],
+        "en": [
+          "v18.1.0 Staging Preview: Obsidian Hu-an Menu, 3D 4-Member Party Stage, World Map & Cooking",
+          "Fixed restoring original account avatar across 3D World and Profile",
+          "Hardened PC keyboard/mouse & IME input handling in 3D World"
+        ],
+        "ja": [
+          "v18.1.0 先行テスト：ダークこあんパネル、3Dチーム編成、ワールドマップ、料理システム",
+          "元のアカウントアイコンへ正しく復元できるよう双方向同期を修正",
+          "PCブラウザ・デスクトップ版のキーボード／IME操作を全面強化"
+        ]
+      }
+    }
+  },
+  "announcements": [
+    {
+      "id": "ann_v18_1",
+      "date": "2026-12-12",
+      "tag": { "zh-TW": "版本更新", "en": "Update", "ja": "更新" },
+      "title": {
+        "zh-TW": "LZHCard 電腦啟動器 v1.0 正式推出",
+        "en": "LZHCard PC Launcher v1.0 Released",
+        "ja": "LZHCard PCランチャー v1.0 公開"
+      },
+      "summary": {
+        "zh-TW": "支援正式服與測試服雙頻道獨立管理、即時速度進度條下載、自動解壓更新與檔案修復驗證。",
+        "en": "Dual-channel Production/Staging management with live progress downloads, auto-update, and file verification.",
+        "ja": "本番／テスト版のデュアル管理、高速ダウンロード進捗、自動更新・ファイル修復に対応。"
+      }
+    },
+    {
+      "id": "ann_v18_0",
+      "date": "2026-12-12",
+      "tag": { "zh-TW": "大世界", "en": "World 3D", "ja": "3Dワールド" },
+      "title": {
+        "zh-TW": "3D 大世界 v18.1：鍵鼠操控與純動作戰鬥全面進化",
+        "en": "3D World v18.1: Pure Action Combat & Full PC Controls",
+        "ja": "3Dワールド v18.1：アクション戦闘＆PC操作を強化"
+      },
+      "summary": {
+        "zh-TW": "支援 WASD、方向鍵、空白鍵跳躍、右鍵衝刺、左鍵連招、M 鍵地圖與 Esc 狐安選單。",
+        "en": "Full WASD, Space Jump, Right-Click Dash, Left-Click Combo, M Map, and Esc Hu-an Menu.",
+        "ja": "WASD移動、スペース跳躍、右クリック回避、左クリック攻撃、Mマップ、Escメニューに対応。"
+      }
+    }
+  ]
+}

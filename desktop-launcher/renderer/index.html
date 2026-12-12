@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LZHCard Launcher</title>
+    <style>
+        :root {
+            --bg: #0B0E17;
+            --surface: #141926;
+            --surface-2: #1B2235;
+            --accent: #0A84FF;
+            --accent-hover: #0070E0;
+            --border: rgba(255, 255, 255, 0.11);
+            --text: #F8FAFC;
+            --muted: #94A3B8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+            -webkit-font-smoothing: antialiased;
+            user-select: none;
+        }
+        .titlebar {
+            -webkit-app-region: drag;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 14px 0 18px;
+            background: rgba(11, 14, 23, 0.72);
+            backdrop-filter: blur(18px);
+            border-bottom: 1px solid var(--border);
+            position: relative;
+            z-index: 30;
+        }
+        .no-drag { -webkit-app-region: no-drag; }
+        .brand-wrap { display: flex; align-items: center; gap: 10px; }
+        .brand-logo { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; }
+        .brand-title { font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
+        .brand-ver {
+            font-size: 10.5px;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            color: var(--muted);
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.07);
+        }
+        .win-actions { display: flex; align-items: center; gap: 6px; }
+        .icon-btn {
+            width: 32px; height: 32px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #CBD5E1;
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }
+        .icon-btn.close:hover { background: rgba(244, 63, 94, 0.85); color: #FFFFFF; }
+        .shell {
+            position: relative;
+            width: 100%;
+            height: calc(100% - 44px);
+            display: flex;
+            overflow: hidden;
+        }
+        .hero-bg {
+            position: absolute;
+            inset: 0;
+            background-size: cover;
+            background-position: center 22%;
+            transform: scale(1.02);
+            transition: opacity 0.35s ease;
+        }
+        .hero-scrim {
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(90deg, rgba(11, 14, 23, 0.94) 0%, rgba(11, 14, 23, 0.62) 48%, rgba(11, 14, 23, 0.32) 100%),
+                linear-gradient(0deg, rgba(11, 14, 23, 0.96) 0%, rgba(11, 14, 23, 0.25) 42%, rgba(11, 14, 23, 0.45) 100%);
+        }
+        .sidebar {
+            position: relative;
+            z-index: 10;
+            width: 72px;
+            background: rgba(9, 12, 20, 0.86);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 0;
+        }
+        .rail-group { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        .rail-btn {
+            width: 44px; height: 44px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(20, 25, 38, 0.72);
+            color: #94A3B8;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .rail-btn:hover, .rail-btn.active {
+            background: rgba(10, 132, 255, 0.2);
+            border-color: var(--accent);
+            color: #FFFFFF;
+        }
+        .main-stage {
+            position: relative;
+            z-index: 10;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 26px 32px 26px 34px;
+            min-width: 0;
+        }
+        .top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .channel-tabs {
+            display: inline-flex;
+            padding: 4px;
+            border-radius: 14px;
+            background: rgba(20, 25, 38, 0.84);
+            border: 1px solid var(--border);
+            backdrop-filter: blur(16px);
+            gap: 4px;
+        }
+        .ch-tab {
+            padding: 7px 16px;
+            border-radius: 10px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .ch-tab.active {
+            background: var(--accent);
+            color: #FFFFFF;
+            box-shadow: 0 4px 14px rgba(10, 132, 255, 0.35);
+        }
+        .lang-pill {
+            display: inline-flex;
+            padding: 3px;
+            border-radius: 12px;
+            background: rgba(20, 25, 38, 0.78);
+            border: 1px solid var(--border);
+            gap: 2px;
+        }
+        .lang-btn {
+            padding: 5px 10px;
+            border-radius: 9px;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 11px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .lang-btn.active { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }
+        .hero-copy { max-width: 520px; margin-top: 12px; }
+        .hero-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            background: rgba(10, 132, 255, 0.18);
+            border: 1px solid rgba(10, 132, 255, 0.42);
+            color: #7DD3FC;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            margin-bottom: 14px;
+        }
+        .hero-title { font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1.15; }
+        .hero-sub { font-size: 13px; color: #CBD5E1; line-height: 1.65; margin-top: 10px; }
+        .bottom-dock {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 24px;
+        }
+        .news-card {
+            width: 390px;
+            background: rgba(20, 25, 38, 0.82);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 16px 18px;
+        }
+        .news-head {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 11px; font-weight: 800; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.06em;
+            margin-bottom: 10px;
+        }
+        .news-list { display: flex; flex-direction: column; gap: 8px; }
+        .news-item {
+            padding: 9px 11px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .news-meta { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #38BDF8; font-weight: 700; margin-bottom: 3px; }
+        .news-date { color: #64748B; font-family: ui-monospace, monospace; }
+        .news-title { font-size: 12px; font-weight: 700; color: #F1F5F9; }
+        .news-desc { font-size: 11px; color: #94A3B8; margin-top: 2px; line-height: 1.45; }
+        .action-dock {
+            width: 360px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 12px;
+        }
+        .status-line {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #CBD5E1;
+        }
+        .status-pill {
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 10.5px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .status-pill.ready { background: rgba(16, 185, 129, 0.18); border-color: rgba(16, 185, 129, 0.45); color: #6EE7B7; }
+        .status-pill.update { background: rgba(10, 132, 255, 0.22); border-color: rgba(10, 132, 255, 0.55); color: #7DD3FC; }
+        .progress-wrap {
+            width: 100%;
+            background: rgba(20, 25, 38, 0.88);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px 14px;
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .progress-wrap.show { display: flex; }
+        .progress-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 999px; transition: width 0.2s ease; }
+        .progress-meta { display: flex; justify-content: space-between; font-size: 11px; color: #CBD5E1; font-family: ui-monospace, monospace; }
+        .cta-row { width: 100%; display: flex; align-items: center; gap: 10px; }
+        .primary-btn {
+            flex: 1;
+            height: 52px;
+            border-radius: 16px;
+            border: none;
+            background: var(--accent);
+            color: #FFFFFF;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            cursor: pointer;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            box-shadow: 0 10px 28px rgba(10, 132, 255, 0.38);
+            transition: all 0.16s ease;
+        }
+        .primary-btn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+        .primary-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+        .primary-btn.danger { background: #E11D48; box-shadow: 0 10px 24px rgba(225, 29, 72, 0.35); }
+        .sub-btn {
+            width: 52px; height: 52px;
+            border-radius: 16px;
+            border: 1px solid var(--border);
+            background: rgba(20, 25, 38, 0.88);
+            color: #E2E8F0;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .sub-btn:hover { background: rgba(30, 38, 58, 0.96); border-color: rgba(255, 255, 255, 0.25); }
+        .error-banner {
+            width: 100%;
+            padding: 10px 12px;
+            border-radius: 14px;
+            background: rgba(225, 29, 72, 0.16);
+            border: 1px solid rgba(251, 113, 133, 0.4);
+            color: #FECDD3;
+            font-size: 11.5px;
+            line-height: 1.45;
+            display: none;
+        }
+        .error-banner.show { display: block; }
+        .modal-backdrop {
+            position: fixed;
+            inset: 44px 0 0 0;
+            z-index: 40;
+            background: rgba(5, 8, 15, 0.72);
+            backdrop-filter: blur(12px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+        }
+        .modal-backdrop.show { display: flex; }
+        .modal-card {
+            width: 100%;
+            max-width: 520px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 22px 24px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .modal-head { display: flex; align-items: center; justify-content: space-between; }
+        .modal-title { font-size: 16px; font-weight: 800; }
+        .setting-row {
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .setting-label { font-size: 12.5px; font-weight: 700; }
+        .setting-sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+        .pill-action {
+            padding: 7px 13px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: #FFFFFF;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .pill-action:hover { border-color: var(--accent); background: rgba(10, 132, 255, 0.22); }
+        .pill-action.danger:hover { border-color: #FB7185; background: rgba(225, 29, 72, 0.25); }
+        .toast {
+            position: fixed;
+            top: 58px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 60;
+            padding: 9px 18px;
+            border-radius: 999px;
+            background: rgba(20, 25, 38, 0.96);
+            border: 1px solid rgba(10, 132, 255, 0.55);
+            color: #FFFFFF;
+            font-size: 12px;
+            font-weight: 700;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            display: none;
+        }
+        .toast.show { display: block; }
+    </style>
+</head>
+<body>
+    <header class="titlebar">
+        <div class="brand-wrap">
+            <img src="../assets/icon.png" alt="LZHCard" class="brand-logo" onerror="this.style.display='none'">
+            <span class="brand-title">LZHCard Launcher</span>
+            <span id="launcherVerTag" class="brand-ver">v1.0.0</span>
+            <button type="button" id="launcherSelfUpdateBtn" class="no-drag pill-action" style="display:none;padding:3px 10px;font-size:10.5px;"></button>
+        </div>
+        <div class="win-actions no-drag">
+            <button type="button" id="btnRefresh" class="icon-btn" title="Check Updates">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </button>
+            <button type="button" id="btnMin" class="icon-btn" title="Minimize">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <button type="button" id="btnClose" class="icon-btn close" title="Close">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <div class="shell">
+        <div id="heroBg" class="hero-bg"></div>
+        <div class="hero-scrim"></div>
+
+        <aside class="sidebar">
+            <div class="rail-group">
+                <button type="button" id="railHome" class="rail-btn active" title="LZHCard">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                </button>
+                <button type="button" id="railWeb" class="rail-btn" title="Web App">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                </button>
+                <button type="button" id="railFolder" class="rail-btn" title="Install Folder">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                </button>
+            </div>
+            <div class="rail-group">
+                <button type="button" id="railSettings" class="rail-btn" title="Settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-stage">
+            <div class="top-row">
+                <div class="channel-tabs">
+                    <button type="button" class="ch-tab active" data-channel="prod" id="tabProd">正式服</button>
+                    <button type="button" class="ch-tab" data-channel="staging" id="tabStaging">測試服</button>
+                </div>
+                <div class="lang-pill">
+                    <button type="button" class="lang-btn active" data-lang="zh-TW">繁中</button>
+                    <button type="button" class="lang-btn" data-lang="en">EN</button>
+                    <button type="button" class="lang-btn" data-lang="ja">日本語</button>
+                </div>
+            </div>
+
+            <section class="hero-copy">
+                <div id="heroKicker" class="hero-kicker">LZHCard PC Client · v18.1.0</div>
+                <h1 id="heroTitle" class="hero-title">LZHCard 冒險與學習桌面版</h1>
+                <p id="heroSub" class="hero-sub">整合 3D 冒險大世界、智能記憶字卡、狐狸桌寵與系統級懸浮點詞翻譯，透過啟動器一站完成高速下載、自動更新與檔案修復。</p>
+            </section>
+
+            <section class="bottom-dock">
+                <div class="news-card">
+                    <div class="news-head">
+                        <span id="newsHeaderLabel">最新公告與更新日誌</span>
+                        <span id="releaseDateLabel" style="font-family:ui-monospace,monospace;">2026-12-12</span>
+                    </div>
+                    <div id="newsList" class="news-list"></div>
+                </div>
+
+                <div class="action-dock">
+                    <div class="status-line">
+                        <span id="verSummary">雲端版本 v18.1.0</span>
+                        <span id="installStatusPill" class="status-pill">尚未安裝</span>
+                    </div>
+
+                    <div id="errorBanner" class="error-banner"></div>
+
+                    <div id="progressWrap" class="progress-wrap">
+                        <div class="progress-meta">
+                            <span id="progressPhase">準備下載...</span>
+                            <span id="progressPct">0%</span>
+                        </div>
+                        <div class="progress-track">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+                        <div class="progress-meta">
+                            <span id="progressBytes">0 MB / 0 MB</span>
+                            <span id="progressSpeed">0 MB/s</span>
+                        </div>
+                    </div>
+
+                    <div class="cta-row">
+                        <button type="button" id="primaryActionBtn" class="primary-btn">下載並安裝</button>
+                        <button type="button" id="verifyBtn" class="sub-btn" title="Verify & Repair">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+                        </button>
+                        <button type="button" id="openSettingsQuickBtn" class="sub-btn" title="Settings">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 啟動器設定彈窗 -->
+    <div id="settingsModal" class="modal-backdrop">
+        <div class="modal-card">
+            <div class="modal-head">
+                <h2 id="setTitle" class="modal-title">啟動器與安裝設定</h2>
+                <button type="button" id="closeSettingsBtn" class="icon-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+
+            <div class="setting-row">
+                <div>
+                    <div id="lblInstallPath" class="setting-label">遊戲安裝目錄</div>
+                    <div id="valInstallPath" class="setting-sub">C:\Users\...\AppData\Local\LZHCard\Client</div>
+                </div>
+                <button type="button" id="btnPickDir" class="pill-action">變更目錄</button>
+            </div>
+
+            <div class="setting-row">
+                <div>
+                    <div id="lblMinOnLaunch" class="setting-label">啟動主程式後自動最小化啟動器</div>
+                    <div id="subMinOnLaunch" class="setting-sub">節省背景資源，關閉主程式後可從工作列叫回</div>
+                </div>
+                <button type="button" id="btnToggleMinLaunch" class="pill-action">已開啟</button>
+            </div>
+
+            <div class="setting-row">
+                <div>
+                    <div id="lblVerifyFiles" class="setting-label">檔案完整性驗證與修復</div>
+                    <div id="subVerifyFiles" class="setting-sub">檢查主執行檔與 3D 大世界資源是否齊全</div>
+                </div>
+                <button type="button" id="btnModalVerify" class="pill-action">立即驗證</button>
+            </div>
+
+            <div class="setting-row">
+                <div>
+                    <div id="lblUninstall" class="setting-label">移除目前頻道的本機主程式</div>
+                    <div id="subUninstall" class="setting-sub">僅刪除已下載的程式本體，不會影響雲端帳號存檔</div>
+                </div>
+                <button type="button" id="btnUninstallChannel" class="pill-action danger">移除安裝</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="./app.js"></script>
+</body>
+</html>

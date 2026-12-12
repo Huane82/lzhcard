@@ -123,6 +123,7 @@
 
         const renderer = new THREE.WebGLRenderer({
             antialias: quality === 'high' && !isTouchMobile,
+            alpha: true,
             powerPreference: 'high-performance'
         });
         renderer.setSize(width, height);
@@ -142,15 +143,19 @@
         const interiorFog = new THREE.FogExp2(0x2B2118, 0.016);
         scene.fog = exteriorFog;
 
-        // PMREM 環境反射貼圖（提升 PBR 金屬／織物／皮膚層次感）
+        // PMREM 環境反射貼圖（提升 PBR 金屬／織物／皮膚層次感；妥善釋放 RoomEnvironment 防 VRAM 洩漏）
         let pmremGen = null;
         let envRT = null;
         if (addons.RoomEnvironment) {
             try {
                 pmremGen = new THREE.PMREMGenerator(renderer);
-                envRT = pmremGen.fromScene(new addons.RoomEnvironment(), 0.04);
+                const roomEnv = new addons.RoomEnvironment();
+                envRT = pmremGen.fromScene(roomEnv, 0.04);
+                if (typeof roomEnv.dispose === 'function') roomEnv.dispose();
                 scene.environment = envRT.texture;
                 scene.environmentIntensity = 0.34;
+                pmremGen.dispose();
+                pmremGen = null;
             } catch (_) {}
         }
 
@@ -324,10 +329,27 @@
 
         function dispose() {
             try {
+                scene.traverse((obj) => {
+                    if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+                        obj.geometry.dispose();
+                    }
+                    if (obj.material) {
+                        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                        mats.forEach((m) => {
+                            if (!m) return;
+                            if (m.dispose) m.dispose();
+                        });
+                    }
+                });
                 if (composer && typeof composer.dispose === 'function') composer.dispose();
                 if (envRT) envRT.dispose();
                 if (pmremGen) pmremGen.dispose();
+                renderer.renderLists?.dispose?.();
                 renderer.dispose();
+                if (typeof renderer.forceContextLoss === 'function') renderer.forceContextLoss();
+                if (renderer.domElement && renderer.domElement.parentNode) {
+                    renderer.domElement.parentNode.removeChild(renderer.domElement);
+                }
             } catch (_) {}
         }
 

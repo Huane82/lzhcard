@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "slots": [
+    { "id": "head", "kind": "fixed", "name": { "zh-TW": "頭部", "en": "Head", "ja": "頭部" } },
+    { "id": "body", "kind": "fixed", "name": { "zh-TW": "身軀", "en": "Body", "ja": "胴体" } },
+    { "id": "legs", "kind": "fixed", "name": { "zh-TW": "腿部", "en": "Legs", "ja": "脚部" } },
+    { "id": "free_1", "kind": "free", "name": { "zh-TW": "自由位 I", "en": "Free Slot I", "ja": "自由枠 I" } },
+    { "id": "free_2", "kind": "free", "name": { "zh-TW": "自由位 II", "en": "Free Slot II", "ja": "自由枠 II" } }
+  ],
+  "typeRules": {
+    "head": { "maxEquipCount": 1, "allowedSlots": ["head"], "label": { "zh-TW": "頭冠／護目", "en": "Headgear", "ja": "頭部" } },
+    "body": { "maxEquipCount": 1, "allowedSlots": ["body"], "label": { "zh-TW": "胸鎧／外殼", "en": "Chest Armor", "ja": "胴鎧" } },
+    "legs": { "maxEquipCount": 1, "allowedSlots": ["legs"], "label": { "zh-TW": "腿甲／推進靴", "en": "Leg Armor", "ja": "脚鎧" } },
+    "bracelet": { "maxEquipCount": 2, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "手環（雙手特例：可戴 2 個）", "en": "Bracelet (Dual-Hand: Max 2)", "ja": "腕輪（両手特例：最大2）" } },
+    "ring": { "maxEquipCount": 2, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "戒指（雙手特例：可戴 2 個）", "en": "Ring (Dual-Hand: Max 2)", "ja": "指輪（両手特例：最大2）" } },
+    "earring": { "maxEquipCount": 2, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "耳飾（雙耳特例：可戴 2 個）", "en": "Earring (Dual-Ear: Max 2)", "ja": "耳飾（両耳特例：最大2）" } },
+    "necklace": { "maxEquipCount": 1, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "項鍊（限 1 個）", "en": "Necklace (Max 1)", "ja": "首飾（最大1）" } },
+    "cloak": { "maxEquipCount": 1, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "背飾／相位披風（限 1 個）", "en": "Phase Cloak (Max 1)", "ja": "位相マント（最大1）" } },
+    "core_emblem": { "maxEquipCount": 1, "allowedSlots": ["free_1", "free_2"], "label": { "zh-TW": "量子核心徽記（限 1 個）", "en": "Quantum Core (Max 1)", "ja": "量子コア（最大1）" } }
+  },
+  "items": [
+    {
+      "id": "qa_head_horizon",
+      "type": "head",
+      "rarity": 4,
+      "name": { "zh-TW": "視界折射冠", "en": "Horizon Visor", "ja": "視界屈折冠" },
+      "source": { "zh-TW": "深淵秘境・初始認可", "en": "Abyss Dungeon Recognition", "ja": "深淵秘境の認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 220, "atk": 18, "def": 14, "stoneEfficiency": 0.08, "critRate": 0.04 }
+    },
+    {
+      "id": "qa_head_aether",
+      "type": "head",
+      "rarity": 5,
+      "name": { "zh-TW": "星軌觀測額環", "en": "Astral Orbit Diadem", "ja": "星軌観測サークレット" },
+      "source": { "zh-TW": "深淵魔王討伐認可", "en": "Abyss Boss Clear", "ja": "深淵魔王討伐認可" },
+      "stats": { "hp": 360, "atk": 34, "def": 22, "stoneEfficiency": 0.14, "critRate": 0.08 }
+    },
+    {
+      "id": "qa_body_phase",
+      "type": "body",
+      "rarity": 4,
+      "name": { "zh-TW": "零相微粒胸甲", "en": "Zero-Phase Vest", "ja": "零相微粒子胸甲" },
+      "source": { "zh-TW": "深淵秘境・初始認可", "en": "Abyss Dungeon Recognition", "ja": "深淵秘境の認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 420, "atk": 16, "def": 36, "stoneEfficiency": 0.06, "critRate": 0.02 }
+    },
+    {
+      "id": "qa_body_rift",
+      "type": "body",
+      "rarity": 5,
+      "name": { "zh-TW": "裂縫編織外殼", "en": "Riftweave Carapace", "ja": "裂縫編織シェル" },
+      "source": { "zh-TW": "知識試煉 S 級認可", "en": "Exam Trial S-Rank", "ja": "知識試練 S ランク認可" },
+      "stats": { "hp": 680, "atk": 28, "def": 56, "stoneEfficiency": 0.12, "critRate": 0.05 }
+    },
+    {
+      "id": "qa_legs_flux",
+      "type": "legs",
+      "rarity": 4,
+      "name": { "zh-TW": "躍遷磁浮脛甲", "en": "Flux Greaves", "ja": "躍遷磁浮脚甲" },
+      "source": { "zh-TW": "新手村試煉認可", "en": "Village Trial Recognition", "ja": "始まりの村試練認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 260, "atk": 22, "def": 24, "stoneEfficiency": 0.05, "critRate": 0.04 }
+    },
+    {
+      "id": "qa_legs_momentum",
+      "type": "legs",
+      "rarity": 5,
+      "name": { "zh-TW": "動量折射推進靴", "en": "Momentum Thruster Boots", "ja": "運動量推進ブーツ" },
+      "source": { "zh-TW": "深淵魔王討伐認可", "en": "Abyss Boss Clear", "ja": "深淵魔王討伐認可" },
+      "stats": { "hp": 410, "atk": 40, "def": 34, "stoneEfficiency": 0.10, "critRate": 0.07 }
+    },
+    {
+      "id": "qa_bracelet_left",
+      "type": "bracelet",
+      "rarity": 4,
+      "name": { "zh-TW": "量子共振手環・蒼", "en": "Resonance Bracelet (Azure)", "ja": "量子共鳴腕輪・蒼" },
+      "source": { "zh-TW": "深淵秘境・初始認可", "en": "Abyss Dungeon Recognition", "ja": "深淵秘境の認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 120, "atk": 26, "def": 10, "stoneEfficiency": 0.10, "critRate": 0.05 }
+    },
+    {
+      "id": "qa_bracelet_right",
+      "type": "bracelet",
+      "rarity": 5,
+      "name": { "zh-TW": "量子共振手環・銀", "en": "Resonance Bracelet (Silver)", "ja": "量子共鳴腕輪・銀" },
+      "source": { "zh-TW": "深淵秘境・進階認可", "en": "Abyss Clear Recognition", "ja": "深淵クリア認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 150, "atk": 36, "def": 14, "stoneEfficiency": 0.12, "critRate": 0.06 }
+    },
+    {
+      "id": "qa_earring_twin_a",
+      "type": "earring",
+      "rarity": 4,
+      "name": { "zh-TW": "雙子位相耳墜・左", "en": "Twin Phase Earring (L)", "ja": "双子位相耳飾・左" },
+      "source": { "zh-TW": "知識試煉認可", "en": "Exam Trial Recognition", "ja": "知識試練の認可" },
+      "stats": { "hp": 110, "atk": 24, "def": 12, "stoneEfficiency": 0.14, "critRate": 0.05 }
+    },
+    {
+      "id": "qa_earring_twin_b",
+      "type": "earring",
+      "rarity": 5,
+      "name": { "zh-TW": "雙子位相耳墜・右", "en": "Twin Phase Earring (R)", "ja": "双子位相耳飾・右" },
+      "source": { "zh-TW": "知識試煉 S 級認可", "en": "Exam Trial S-Rank", "ja": "知識試練 S ランク認可" },
+      "stats": { "hp": 140, "atk": 32, "def": 16, "stoneEfficiency": 0.16, "critRate": 0.07 }
+    },
+    {
+      "id": "qa_ring_entropy",
+      "type": "ring",
+      "rarity": 4,
+      "name": { "zh-TW": "逆熵導能指環", "en": "Negentropy Ring", "ja": "逆エントロピー指輪" },
+      "source": { "zh-TW": "深淵秘境認可", "en": "Abyss Recognition", "ja": "深淵秘境の認可" },
+      "stats": { "hp": 90, "atk": 28, "def": 8, "stoneEfficiency": 0.15, "critRate": 0.06 }
+    },
+    {
+      "id": "qa_ring_singularity",
+      "type": "ring",
+      "rarity": 5,
+      "name": { "zh-TW": "奇點引力指環", "en": "Singularity Ring", "ja": "特異点指輪" },
+      "source": { "zh-TW": "深淵魔王討伐認可", "en": "Abyss Boss Clear", "ja": "深淵魔王討伐認可" },
+      "stats": { "hp": 130, "atk": 44, "def": 12, "stoneEfficiency": 0.18, "critRate": 0.09 }
+    },
+    {
+      "id": "qa_necklace_prism",
+      "type": "necklace",
+      "rarity": 5,
+      "name": { "zh-TW": "質能稜鏡吊墜", "en": "Mass-Energy Prism Pendant", "ja": "質能プリズム首飾" },
+      "source": { "zh-TW": "知識試煉認可", "en": "Exam Trial Recognition", "ja": "知識試練の認可" },
+      "starterRecognized": true,
+      "stats": { "hp": 200, "atk": 30, "def": 20, "stoneEfficiency": 0.20, "critRate": 0.05 }
+    },
+    {
+      "id": "qa_cloak_void",
+      "type": "cloak",
+      "rarity": 5,
+      "name": { "zh-TW": "虛空折疊披風", "en": "Void-Fold Phase Cloak", "ja": "虚空位相マント" },
+      "source": { "zh-TW": "深淵魔王討伐認可", "en": "Abyss Boss Clear", "ja": "深淵魔王討伐認可" },
+      "stats": { "hp": 310, "atk": 25, "def": 42, "stoneEfficiency": 0.12, "critRate": 0.06 }
+    }
+  ]
+}

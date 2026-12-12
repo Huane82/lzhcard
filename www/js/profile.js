@@ -745,15 +745,43 @@
             || (authUser ? (authUser.displayName || (authUser.email ? authUser.email.split('@')[0] : '')) : '')
             || (isProfileGuest() ? profileTr('guestMode', '訪客玩家') : profileTr('defaultPlayerName', '玩家'));
 
-        const resolvedRawAvatar = (authUser && typeof global.resolveAuthUserPhotoUrl === 'function')
-            ? global.resolveAuthUserPhotoUrl(authUser, u)
-            : ((authUser && authUser.photoURL) || u.photoURL || cached.photoURL || defaultAvatar);
-        const avatar = sanitizeSafeUrl(resolvedRawAvatar, defaultAvatar);
+        const isCharPresetUrl = (url) => /^images\/(world3d|companions)\//i.test(String(url || '').trim());
+        let customWorldAvatar = '';
+        let storedOriginalAvatar = '';
+        try {
+            const rawWProf = localStorage.getItem('lzh_world3d_profile_v18');
+            if (rawWProf) {
+                const parsedW = JSON.parse(rawWProf);
+                if (parsedW && typeof parsedW.customAvatarUrl === 'string' && parsedW.customAvatarUrl.trim()) {
+                    customWorldAvatar = parsedW.customAvatarUrl.trim();
+                }
+            }
+            storedOriginalAvatar = localStorage.getItem('lzh_original_account_avatar_v18') || '';
+        } catch (_) {}
+
+        const authOrigPhoto = (authUser && authUser.photoURL && !isCharPresetUrl(authUser.photoURL)) ? String(authUser.photoURL).trim() : '';
+        const originalAccountAvatar = authOrigPhoto
+            || (u.originalPhotoURL && !isCharPresetUrl(u.originalPhotoURL) ? String(u.originalPhotoURL).trim() : '')
+            || (storedOriginalAvatar && !isCharPresetUrl(storedOriginalAvatar) ? storedOriginalAvatar.trim() : '')
+            || (u.photoURL && !isCharPresetUrl(u.photoURL) ? String(u.photoURL).trim() : '')
+            || (cached.photoURL && !isCharPresetUrl(cached.photoURL) ? String(cached.photoURL).trim() : '')
+            || defaultAvatar;
+        if (originalAccountAvatar && !isCharPresetUrl(originalAccountAvatar) && originalAccountAvatar !== defaultAvatar) {
+            u.originalPhotoURL = originalAccountAvatar;
+            try { localStorage.setItem('lzh_original_account_avatar_v18', originalAccountAvatar); } catch (_) {}
+        }
+
+        const activeCustomCharAvatar = customWorldAvatar || (u.customCharacterAvatar && String(u.customCharacterAvatar).trim()) || '';
+        const resolvedRawAvatar = activeCustomCharAvatar || originalAccountAvatar;
+        const avatar = (resolvedRawAvatar && resolvedRawAvatar.startsWith('images/'))
+            ? resolvedRawAvatar
+            : sanitizeSafeUrl(resolvedRawAvatar, defaultAvatar);
         return {
             uid: authUser ? authUser.uid : (u.uid || ''),
             nickname,
             avatar,
-            defaultAvatar,
+            defaultAvatar: sanitizeSafeUrl(originalAccountAvatar, defaultAvatar),
+            hasCustomCharAvatar: Boolean(activeCustomCharAvatar),
             bio: u.bio || '',
             cosmetics: {
                 frame: u.cosmetics.frame || 'default',
@@ -982,6 +1010,48 @@
                     </button>
                 `;
             }).join('');
+        } else if (currentCustomizerTab === 'avatars') {
+            const charPresets = (global.LZHWorld3DModules && global.LZHWorld3DModules.WorldSystems && global.LZHWorld3DModules.WorldSystems.CHARACTER_AVATAR_PRESETS) || [
+                { id: 'lanyan', name: { 'zh-TW': '藍硯', en: 'Lan Yan', ja: '藍硯' }, url: 'images/world3d/lanyan_avatar.jpg' },
+                { id: 'baiying', name: { 'zh-TW': '白影', en: 'Bai Ying', ja: '白影' }, url: 'images/world3d/baiying_avatar.jpg' },
+                { id: 'kika', name: { 'zh-TW': '紅蓮 悸火', en: 'Guren Kika', ja: '紅蓮 悸火' }, url: 'images/companions/kohaku_happy.png' },
+                { id: 'huan', name: { 'zh-TW': '嚮導・狐安', en: 'Hu-an', ja: 'こあん' }, url: 'images/companions/fox_pet_happy.png' }
+            ];
+            const langKey = (typeof global.getCurrentLanguage === 'function' ? global.getCurrentLanguage() : 'zh-TW') || 'zh-TW';
+            const pickNm = (o) => (o && (o[langKey] || o[langKey.slice(0, 2)] || o['zh-TW'])) || '';
+            const isDefaultSel = !charPresets.some((p) => p.url === identity.avatar);
+            cosmeticItemsHtml = [
+                ...charPresets.map((p) => {
+                    const selected = identity.avatar === p.url;
+                    return `
+                        <button type="button" onclick="selectProfileCharacterAvatar('${escapeProfileHTML(p.url)}')"
+                            class="p-3 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${selected
+                                ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 ring-2 ring-brand-500/30'
+                                : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
+                            <img src="${escapeProfileHTML(p.url)}" alt="${escapeProfileHTML(pickNm(p.name))}" class="w-11 h-11 rounded-full object-cover object-top bg-slate-900 border border-white/20 shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold text-slate-800 dark:text-slate-100 truncate">${escapeProfileHTML(pickNm(p.name))}</span>
+                                    ${selected ? `<span class="text-[10px] font-bold text-brand-600 dark:text-brand-400 shrink-0">${escapeProfileHTML(trP('使用中', 'Active', '適用中'))}</span>` : ''}
+                                </div>
+                                <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">${escapeProfileHTML(trP('大世界指定角色立繪頭像（雙向同步）', 'World character portrait avatar (synced)', 'キャラクターアイコン（双方向同期）'))}</p>
+                            </div>
+                        </button>
+                    `;
+                }),
+                `
+                    <button type="button" onclick="selectProfileCharacterAvatar('')"
+                        class="p-3 rounded-xl border text-left transition flex items-center gap-3 cursor-pointer ${isDefaultSel
+                            ? 'bg-brand-50 dark:bg-brand-950/50 border-brand-500 ring-2 ring-brand-500/30'
+                            : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 hover:border-brand-300'}">
+                        <img src="${safeDefaultAvatar}" alt="default" class="w-11 h-11 rounded-full object-cover bg-slate-200 dark:bg-slate-800 shrink-0">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${escapeProfileHTML(trP('恢復帳號預設頭像', 'Restore Account Avatar', '初期アイコンに戻す'))}</div>
+                            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeProfileHTML(trP('改回 Google 或系統原始頭像', 'Revert to original Google / default avatar', '元のアカウント画像に戻す'))}</p>
+                        </div>
+                    </button>
+                `
+            ].join('');
         } else {
             cosmeticItemsHtml = PROFILE_COSMETIC_CATALOG.titles.map(item => {
                 const unlocked = isCosmeticUnlocked('titles', item.id, u, stats);
@@ -1046,6 +1116,10 @@
                             <span>${escapeProfileHTML(profileTr('btnPreviewPublicCard', '預覽我的公開名片'))}</span>
                         </button>
                     ` : ''}
+                    <button type="button" onclick="switchProfileCustomizerTab('avatars'); setTimeout(()=>{ const el=document.getElementById('profileCustomizerPanel'); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); }, 60);"
+                        class="px-3 py-1.5 bg-[#0A84FF] hover:bg-[#0070E0] text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                        <span>${escapeProfileHTML(trP('自訂角色頭像', 'Custom Avatar', 'キャラアイコン'))}</span>
+                    </button>
                     <button type="button" onclick="openSettingsDrawer()"
                         class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-sliders"></i>
@@ -1231,17 +1305,18 @@
                 </div>
             </div>
 
-            <!-- 個人檔案外觀客製化 (頭像外框 / 橫幅 / 稱號) -->
-            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-2xs space-y-4">
+            <!-- 個人檔案外觀客製化 (自訂角色頭像 / 頭像外框 / 橫幅 / 稱號) -->
+            <div id="profileCustomizerPanel" class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-2xs space-y-4">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-700 pb-3">
                     <div>
                         <h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                             <i class="fa-solid fa-wand-magic-sparkles text-purple-500"></i>
                             <span>${escapeProfileHTML(profileTr('profileCosmeticsTitle', '名片外觀自訂櫃'))}</span>
                         </h3>
-                        <p class="text-[11px] text-slate-400">${escapeProfileHTML(profileTr('profileCosmeticsDesc', '即時套用並同步顯示於聊天室與商店作者名片'))}</p>
+                        <p class="text-[11px] text-slate-400">${escapeProfileHTML(profileTr('profileCosmeticsDesc', '即時套用並雙向同步顯示於大世界名片、聊天室與商店作者名片'))}</p>
                     </div>
-                    <div class="inline-flex bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                    <div class="inline-flex flex-wrap bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+                        <button type="button" onclick="switchProfileCustomizerTab('avatars')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'avatars' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('自訂頭像', 'Avatars', 'アイコン'))}</button>
                         <button type="button" onclick="switchProfileCustomizerTab('frames')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'frames' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('頭像外框', 'Frames', 'フレーム'))}</button>
                         <button type="button" onclick="switchProfileCustomizerTab('banners')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'banners' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('個人橫幅', 'Banners', 'バナー'))}</button>
                         <button type="button" onclick="switchProfileCustomizerTab('titles')" class="px-2.5 py-1 rounded-lg transition cursor-pointer ${currentCustomizerTab === 'titles' ? 'bg-white dark:bg-slate-800 text-brand-600 dark:text-brand-400 shadow-2xs' : 'text-slate-500'}">${escapeProfileHTML(trP('稱號徽章', 'Badges', '称号バッジ'))}</button>
@@ -1282,10 +1357,85 @@
     }
 
     function switchProfileCustomizerTab(tab) {
-        if (!['frames', 'banners', 'titles'].includes(tab)) return;
+        if (!['avatars', 'frames', 'banners', 'titles'].includes(tab)) return;
         currentCustomizerTab = tab;
         renderProfileSection();
     }
+
+    function selectProfileCharacterAvatar(avatarUrl) {
+        const cleanUrl = String(avatarUrl || '').trim();
+        const isCharPresetUrl = (s) => /^images\/(world3d|companions)\//i.test(String(s || '').trim());
+        const u = ensureUserProfileDefaults();
+        const authUser = getCurrentAuthUser();
+        const ws = global.LZHWorld3DModules && global.LZHWorld3DModules.WorldSystems;
+
+        // 切換至角色頭像前先備份原本帳號頭像，避免遺失
+        if (cleanUrl) {
+            const origNow = (authUser && authUser.photoURL && !isCharPresetUrl(authUser.photoURL) ? authUser.photoURL : '')
+                || (u.originalPhotoURL && !isCharPresetUrl(u.originalPhotoURL) ? u.originalPhotoURL : '')
+                || (u.photoURL && !isCharPresetUrl(u.photoURL) ? u.photoURL : '')
+                || (u.avatar && !isCharPresetUrl(u.avatar) ? u.avatar : '');
+            if (origNow) {
+                u.originalPhotoURL = origNow;
+                try { localStorage.setItem('lzh_original_account_avatar_v18', origNow); } catch (_) {}
+            }
+            u.customCharacterAvatar = cleanUrl;
+            u.avatar = cleanUrl;
+            u.photoURL = cleanUrl;
+        } else {
+            // 徹底還原為原本的 Google / 帳號頭像（清除所有快取與角色預設覆蓋）
+            const fallbackDice = authUser
+                ? `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(authUser.uid)}`
+                : PROFILE_DEFAULT_AVATAR;
+            let storedOrig = '';
+            try { storedOrig = localStorage.getItem('lzh_original_account_avatar_v18') || ''; } catch (_) {}
+            const restored = (authUser && authUser.photoURL && !isCharPresetUrl(authUser.photoURL) ? String(authUser.photoURL).trim() : '')
+                || (u.originalPhotoURL && !isCharPresetUrl(u.originalPhotoURL) ? String(u.originalPhotoURL).trim() : '')
+                || (storedOrig && !isCharPresetUrl(storedOrig) ? storedOrig.trim() : '')
+                || (ws && typeof ws.resolveOriginalAccountAvatar === 'function' ? ws.resolveOriginalAccountAvatar() : '')
+                || fallbackDice;
+            u.customCharacterAvatar = '';
+            u.avatar = restored;
+            u.photoURL = restored;
+            try {
+                if (authUser && typeof global.saveCachedUserIdentity === 'function') {
+                    global.saveCachedUserIdentity(authUser.uid, { photoURL: restored });
+                }
+            } catch (_) {}
+            try {
+                const uid = String((authUser && authUser.uid) || u.uid || '').trim();
+                if (uid && typeof global.db !== 'undefined' && global.db && typeof global.db.collection === 'function') {
+                    global.db.collection('users').doc(uid).set({
+                        customCharacterAvatar: '',
+                        avatar: restored,
+                        photoURL: restored
+                    }, { merge: true }).catch(() => {});
+                }
+            } catch (_) {}
+        }
+
+        try {
+            if (ws && typeof ws.saveProfileCustomization === 'function') {
+                ws.saveProfileCustomization({ customAvatarUrl: cleanUrl });
+            } else {
+                const raw = localStorage.getItem('lzh_world3d_profile_v18');
+                const parsed = raw ? JSON.parse(raw) : {};
+                if (cleanUrl) parsed.customAvatarUrl = cleanUrl;
+                else delete parsed.customAvatarUrl;
+                localStorage.setItem('lzh_world3d_profile_v18', JSON.stringify(parsed));
+            }
+        } catch (_) {}
+        try { if (typeof global.saveStorage === 'function') global.saveStorage(); } catch (_) {}
+        try { applyCosmeticFrameToNavAvatars(); } catch (_) {}
+        try { if (typeof global.updateAuthHeaderUI === 'function') global.updateAuthHeaderUI(); } catch (_) {}
+        renderProfileSection();
+        if (typeof global.showToast === 'function') {
+            global.showToast(cleanUrl
+                ? trP('已切換自訂角色頭像並同步至 3D 大世界！', 'Character avatar updated & synced with 3D World!', 'キャラアイコンを更新・同期しました！')
+                : trP('已成功換回原本的帳號頭像！', 'Restored your original account avatar!', '元のアカウントアイコンに戻しました！'), 'success');
+        }
+    }
+    global.selectProfileCharacterAvatar = selectProfileCharacterAvatar;
 
     let isPurchasingCosmetic = false;
 
@@ -2164,6 +2314,7 @@
     global.computeMyLearningStats = computeMyLearningStats;
     global.isCosmeticUnlocked = isCosmeticUnlocked;
     global.applyNavAvatarFrame = applyNavAvatarFrame;
+    global.getMyDisplayIdentity = getMyDisplayIdentity;
     global.buildMyPublicProfilePayload = buildMyPublicProfilePayload;
     global.syncMyPublicProfile = syncMyPublicProfile;
     global.renderProfileSection = renderProfileSection;

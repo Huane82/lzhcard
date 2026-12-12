@@ -1190,3 +1190,39 @@ window.addEventListener('lzh:state-updated', () => {
         renderBlockedUsersSettingsList();
     }
 });
+
+/**
+ * 同步電腦啟動器下載卡片的版本徽章與最新下載連結（讀取 data/launcher-manifest.json）
+ */
+async function syncPcLauncherDownloadCard() {
+    const dlBtn = document.getElementById('btnDownloadPcLauncher');
+    const relBtn = document.getElementById('btnPcLauncherReleases');
+    const verBadge = document.getElementById('pcLauncherVersionBadge');
+    if (!dlBtn && !verBadge) return;
+    try {
+        const res = await fetch('data/launcher-manifest.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const manifest = await res.json();
+        const launcher = manifest && manifest.launcher;
+        if (!launcher) return;
+        if (verBadge && launcher.version) {
+            verBadge.textContent = 'v' + String(launcher.version).replace(/^v/i, '');
+        }
+        if (dlBtn && launcher.setupUrl) {
+            dlBtn.href = launcher.setupUrl;
+        }
+        if (relBtn && launcher.releasesPageUrl) {
+            relBtn.href = launcher.releasesPageUrl;
+        }
+    } catch (_) {
+        // 離線或讀取失敗時沿用 HTML 預設 GitHub Releases 最新連結
+    }
+}
+
+if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', syncPcLauncherDownloadCard, { once: true });
+    } else {
+        syncPcLauncherDownloadCard();
+    }
+}

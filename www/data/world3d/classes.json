@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "classes": [
+    {
+      "id": "none",
+      "name": { "zh-TW": "無", "en": "None", "ja": "なし" },
+      "summary": {
+        "zh-TW": "尚未歸屬任何異界職業體系。異界雙子雖暫無既定職業，卻能模仿學習並重現對方戰技，潛能深不可測。",
+        "en": "No fixed class doctrine yet—capable of limitless adaptation and twin skill reconstruction.",
+        "ja": "いかなる職業体系にも属さない自由な器。互いの技を模倣・再構成し得る。"
+      }
+    },
+    {
+      "id": "traveler_twin",
+      "name": { "zh-TW": "異界雙子（無屬性）", "en": "Outworld Twin", "ja": "異界の双子" },
+      "summary": {
+        "zh-TW": "來自異界的一對兄妹，現階段無屬性；能模仿學習並重現對方技能，甚至讓意識共鳴接管彼此身體。",
+        "en": "Elementless siblings capable of mimicking and reconstructing each other's combat techniques.",
+        "ja": "現在は無属性の異界兄妹。互いの技を模倣・再構成し、意識共鳴すら可能。"
+      }
+    },
+    {
+      "id": "warrior",
+      "name": { "zh-TW": "戰士", "en": "Warrior", "ja": "戦士" },
+      "summary": {
+        "zh-TW": "同時掌握部分「魔法纏繞（防禦坦度）」與部分「鬥氣纏繞（肌肉魔力強化）」，攻守均衡。",
+        "en": "Blends partial Magic Shroud defense with Aura Muscle Enhancement for balanced front-line combat.",
+        "ja": "部分的な魔法纏繞と闘気纏繞を両立する攻守兼備の前衛。"
+      }
+    },
+    {
+      "id": "assassin",
+      "name": { "zh-TW": "刺客", "en": "Assassin", "ja": "暗殺者" },
+      "summary": {
+        "zh-TW": "專精「鬥氣纏繞」，將魔力注入肌肉突破爆發速度與極限肌力，但無魔法護體。",
+        "en": "Pure Aura Muscle Enhancement for explosive speed and lethal strikes.",
+        "ja": "闘気纏繞に特化し、筋肉出力と瞬発力を極限まで引き上げる。"
+      }
+    },
+    {
+      "id": "tank",
+      "name": { "zh-TW": "坦克", "en": "Vanguard Tank", "ja": "重装守護" },
+      "summary": {
+        "zh-TW": "專精「魔法纏繞」，以高密度魔力甲殼吸收衝擊與元素傷害。",
+        "en": "Pure Magic Shroud specialist absorbing massive damage on the frontline.",
+        "ja": "魔法纏繞に特化し、圧倒的な耐久力で味方を守る。"
+      }
+    },
+    {
+      "id": "mage",
+      "name": { "zh-TW": "法師", "en": "Mage", "ja": "魔導師" },
+      "summary": {
+        "zh-TW": "無法纏繞但能大量外放七大屬性魔力；透過魔杖＋魔石質能轉換爐施法，高手可純手操超越魔導具精細度。",
+        "en": "Channels massive elemental output via Magic Stone mass-energy staves; masters surpass conduits bare-handed.",
+        "ja": "纏繞不可だが大量の属性外放が可能。魔杖と魔石の質能変換炉で戦う。"
+      }
+    },
+    {
+      "id": "marksman",
+      "name": { "zh-TW": "射手", "en": "Marksman", "ja": "射手" },
+      "summary": {
+        "zh-TW": "無屬性，但擅長將魔力／鬥氣纏繞附著至彈藥、武器乃至隊友身上。",
+        "en": "Elementless specialist able to coat weapons, projectiles, and even allies with aura.",
+        "ja": "無属性だが物品や味方へ魔力・闘気を纏繞させる支援・射撃職。"
+      }
+    },
+    {
+      "id": "archer_artisan",
+      "name": { "zh-TW": "弓箭手／工匠", "en": "Ranger / Artisan", "ja": "弓兵・工匠" },
+      "summary": {
+        "zh-TW": "無屬性且無法自由操縱魔力，但魔力庫遠超常人且能逆向將魔力轉回體力熱量（只需喝水即可數年不食），常兼任偵察兵與魔導具工匠。",
+        "en": "Huge mana pool with rare reverse mana-to-stamina conversion; excels as long-range scout and magic-tool artisan.",
+        "ja": "魔力を体力へ逆変換でき数年絶食も可能。偵察兵や魔導具工匠として活躍。"
+      }
+    },
+    {
+      "id": "cleric",
+      "name": { "zh-TW": "神官（專屬特化）", "en": "Cleric (Unique)", "ja": "神官（固有特化）" },
+      "summary": {
+        "zh-TW": "無法自由塑形但空放即固定發動超規格專屬技：直接消耗魔力從環境抓取原料修復組織（不同於法師加速自癒會折壽），重傷與絕症僅需對應材料即可根治。",
+        "en": "Fixed transcendent restoration skill pulling raw matter from the environment to heal without lifespan cost.",
+        "ja": "環境から原料を直接取り込み修復する固有治癒術の使い手（寿命消費なし）。"
+      }
+    },
+    {
+      "id": "specialist",
+      "name": { "zh-TW": "攻擊型特化者（極罕見）", "en": "Apex Specialist", "ja": "攻撃型特化者" },
+      "summary": {
+        "zh-TW": "空放即發動超規格破壞技且魔力量龐大，全盛期一擊足以毀滅一國。代表人物：紅蓮 悸火（動量注入，目前失憶弱化中）。",
+        "en": "Ultra-rare offensive anomaly whose single full-power strike can level a nation. Example: Guren Kika (currently amnesiac & weakened).",
+        "ja": "一撃で一国を滅ぼし得る極希少な攻撃型固有能力者。代表：紅蓮 悸火（現在記憶喪失・弱体化中）。"
+      }
+    }
+  ],
+  "worldviewCodex": [
+    {
+      "id": "magic_stone_cycle",
+      "title": { "zh-TW": "魔石與質能轉換雙向循環", "en": "Magic Stone Mass-Energy Cycle", "ja": "魔石の双方向質能変換" },
+      "body": {
+        "zh-TW": "魔杖如同微型質能轉換爐，魔石是質量燃料。放熱／做功魔法將質量轉為能量（消耗魔石耐久）；剝奪環境熱量（造冰、滅火、吸光）則將能量倒灌凝結為質量修補魔石。徒手僅靠人體熱量難以施展大魔法，但體內 24 小時緩慢轉化並儲存魔力或事前吸收魔石者，可短時間無杖操縱。",
+        "en": "Staves act as mass-energy reactors fueled by Magic Stones. Exothermic casting drains stone durability; draining ambient heat (freezing, extinguishing, absorbing light) condenses energy back into mass to repair the stone.",
+        "ja": "魔杖は小型質能変換炉、魔石は質量燃料。放熱魔法で魔石を消費し、吸熱魔法（制氷・消火・吸光）でエネルギーを質量へ戻し修復する。"
+      }
+    },
+    {
+      "id": "gods_handiwork",
+      "title": { "zh-TW": "神明的手筆（生命疆界）", "en": "The God's Handiwork", "ja": "神の手筆（生命疆界）" },
+      "body": {
+        "zh-TW": "整個世界嚴格遵從物理與化學法則，唯獨「無法直接干涉活體生物體內的原子」成為絕對禁區。法師不能直接抽乾敵人肺中氧氣或凝結體內血液——這道打破科學框架的神秘法則被稱為「神明的手筆」。",
+        "en": "Every spell obeys strict physics and chemistry, except one absolute taboo: living organisms' internal atoms cannot be directly manipulated—known across the world as 'The God's Handiwork'.",
+        "ja": "物理化学法則が絶対のこの世界で唯一「生物体内の原子への直接干渉」だけが禁じられている。人々はそれを『神の手筆』と呼ぶ。"
+      }
+    },
+    {
+      "id": "quantum_armor_lore",
+      "title": { "zh-TW": "量子鎧（無形認可武裝）", "en": "Quantum Armor", "ja": "量子鎧（無形認可武装）" },
+      "body": {
+        "zh-TW": "平時可見實體結構，穿戴時卻隱沒於量子相態之中看不見、摸不著，完全由使用者主觀意識決定穿脫。唯有透過攻略副本或試煉獲得器具認可，方能隨時隨地召喚穿戴。全身上限 5 件（頭、身、腿固定 3 格＋2 自由位；除手環、戒指、耳飾可成對穿戴 2 件外，同部位與同類型皆不可重複）。",
+        "en": "Visible at rest yet completely intangible and invisible when worn by conscious will. Earned through dungeon recognition. Max 5 pieces: Head, Body, Legs + 2 Free slots (no duplicates except Bracelets, Rings, and Earrings, which allow up to 2).",
+        "ja": "平時は視認できるが装着すると不可視・無形となり意識で自在に着脱できる武装。ダンジョンで認可を得て解放。最大5枠（頭・胴・脚＋自由2枠。腕輪・指輪・耳飾のみ2個装着可）。"
+      }
+    }
+  ]
+}

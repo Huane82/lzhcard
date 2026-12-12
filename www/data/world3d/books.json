@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "books": [
+    {
+      "id": "book_magic_stone",
+      "accent": "#38BDF8",
+      "category": { "zh-TW": "自然法則寓言", "en": "Fables of Law", "ja": "自然法則の寓話" },
+      "title": { "zh-TW": "魔石與灰燼之秤", "en": "The Scale of Magic Stone & Ash", "ja": "魔石と灰の天秤" },
+      "subtitle": { "zh-TW": "論質能轉換、放熱消耗與吸熱修補", "en": "On Mass-Energy Cycles & Heat-Drain Repair", "ja": "質量とエネルギーの循環について" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・燃燒的石頭", "en": "Ch.1 · The Burning Stone", "ja": "第一巻・燃える石" },
+          "body": {
+            "zh-TW": "古時候有個貪心的學徒，以為握著魔石便能憑空變出永恆的火焰。老鐵匠搖頭，將一枚透亮的結晶放上天秤：『世上沒有白來的奇蹟。你每釋放一次炙熱的法術，魔石就悄悄失去一分重量；當光芒吞盡它的身軀，它便會碎成無聲的灰。』\n\n這便是異界最冷酷也最公平的法則——質能等價。魔力從不憑空誕生，而是結晶以自身質量換取能量之果。",
+            "en": "Long ago, a greedy apprentice thought a Magic Stone granted endless flame from nothing. An old smith placed a crystal on a brass scale: 'No miracle is free. Every blaze you unleash steals a sliver of the stone's mass until it turns to silent ash.'\n\nSuch is the world's unyielding law of mass-energy balance.",
+            "ja": "昔、欲深い見習いは魔石から無限の炎が生まれると信じていた。老鍛冶師は天秤に結晶を載せて言った。『奇跡に代償なきものはない。放熱の度に石は質量を失い、やがて灰へと還るのだ』と。"
+          }
+        },
+        {
+          "title": { "zh-TW": "卷二・逆向的寒霜", "en": "Ch.2 · The Reverse Frost", "ja": "第二巻・逆行する霜" },
+          "body": {
+            "zh-TW": "然而年輕的旅者問道：『既然放熱會磨損魔石，若我反過來奪走周遭的熱呢？』\n\n老鐵匠露出了罕見的微笑。於是後世法師學會了「吸熱修補」——在戰鬥空檔引導酸蝕、光輻、烈炎與雷電之力逆吸周圍熱量，使裂開的晶格重新凝結。唯有磐岩太過沉重、重力屬於暗物質領域，難以靠尋常熱流逆轉修補，旅者行走荒野時，懷裡總得多備幾顆魔石。",
+            "en": "Yet a clever traveler asked: 'If releasing heat wears the stone away, what if I draw heat back in?'\n\nThus mages mastered Heat-Drain Repair—pulling ambient warmth back into cracked crystals to mend their lattice, though heavy Geo and dark-matter Gravity rarely yield to ordinary warmth.",
+            "ja": "しかし旅人は尋ねた。『放熱で減るなら、周囲の熱を奪えば修復できるのでは？』と。こうして魔導師たちは『吸熱修復』を編み出した。ただし磐岩と暗黒物質の重力のみは容易に逆転できない。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "book_deity_handiwork",
+      "accent": "#F59E0B",
+      "category": { "zh-TW": "天界啟示錄", "en": "Celestial Chronicles", "ja": "天界啓示録" },
+      "title": { "zh-TW": "神明折紙錄與白狐之謎", "en": "The Deity's Origami & The White-Tailed Guide", "ja": "神の折り紙録と狐の謎" },
+      "subtitle": { "zh-TW": "關於世界境界、時間靜止與無名考官的傳聞", "en": "On World Ranks, Frozen Time & The Examiner", "ja": "世界ランク・時間停止と試験官の伝承" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・雲層之上的彈指", "en": "Ch.1 · A Snap Above the Clouds", "ja": "第一巻・雲上の指弾き" },
+          "body": {
+            "zh-TW": "傳說在純白無邊的雲海盡頭，有一位全身發光、無人能看清面容的存在。凡人稱那些超越常理的次元裂縫、量子鎧與時間靜止為『神明的手筆』——宛如孩童隨手摺出的紙鶴，一個念頭便足以重寫生死的軌道。\n\n據聞每當異界靈魂再度自天界降落凡軀時，周遭的風、落葉與魔物都會在那一秒凝結如畫，直到靈魂歸位才轟然重啟。",
+            "en": "Beyond the boundless white clouds dwells a radiant being whose face none can discern. Mortals call dimensional rifts, intangible Quantum Armor, and frozen moments 'The Deity's Handiwork.'\n\nWhenever an outworld soul descends anew, wind and leaf freeze midair until the vessel awakens.",
+            "ja": "純白の雲海の彼方には、全身が眩く光り素顔の知れぬ神がいるという。次元裂縫や不可視の量子鎧、降魂時の時間停止はすべて『神の手筆』と呼ばれている。"
+          }
+        },
+        {
+          "title": { "zh-TW": "卷二・圍著藍巾的小狐", "en": "Ch.2 · The Fox in the Blue Scarf", "ja": "第二巻・青いマフラーの小狐" },
+          "body": {
+            "zh-TW": "冒險者公會裡流傳著一則奇聞：有一隻自稱『狐安』的橙色小狐，平日愛撒嬌又貪吃，卻能在特定時刻開啟連高階法師都無法觸碰的試煉空間，為旅者主持『世界等級突破考試』。\n\n有人在深夜見過牠頭頂隱約浮現天界光環的倒影——沒人知道這隻愛笑的小嚮導，究竟與雲端那位神明立下了什麼古老的約定。",
+            "en": "Guild rumors whisper of an orange fox named Hu-an who loves snacks yet holds the uncanny authority to open Ascension Trial realms for travelers.\n\nA few swore they saw a faint celestial halo above its ears at midnight—hinting at an ancient pact with the Luminous Deity.",
+            "ja": "ギルドには奇妙な噂がある。普段は甘えん坊な小狐『こあん』が、特定の条件では神の権能にも似た試練空間を開き、旅人の世界ランク突破試験を司るのだという。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "book_seven_elements",
+      "accent": "#0A84FF",
+      "category": { "zh-TW": "元素與微觀寓言", "en": "Elemental Fables", "ja": "七属性の寓話" },
+      "title": { "zh-TW": "七元星圖與微粒之歌", "en": "Song of the Seven Primordial Particles", "ja": "七元星図と微粒子の歌" },
+      "subtitle": { "zh-TW": "烈炎・酸蝕・鑽石・磐岩・雷電・光輻・重力", "en": "Flame, Acid, Diamond, Geo, Electro, Radiance, Gravity", "ja": "烈炎・酸蝕・金剛・磐岩・雷電・光輻・重力" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・七位工匠的禮物", "en": "Ch.1 · Gifts of Seven Artisans", "ja": "第一巻・七人の工匠の贈り物" },
+          "body": {
+            "zh-TW": "詩人說，世界由七位隱形工匠共同編織：\n\n一曰『烈炎』，聚氧燃燒，熱情而熾烈；二曰『酸蝕』，以氫化霧、亦能製冰凝寒；三曰『鑽石』，以碳晶築起萬物最堅硬的稜角；四曰『磐岩』，匯聚金屬與矽土支撐大地；五曰『雷電』，是掙脫束縛的自由電子奔騰於天際；六曰『光輻』，乘著純粹光子治癒或穿透黑暗；七曰『重力』，潛藏於暗物質深淵，無聲卻主宰星辰軌跡。",
+            "en": "Poets sing of seven unseen artisans: Flame (Oxygen), Acid (Hydrogen & Frost), Diamond (Carbon), Geo (Metal & Silicon), Electro (Free Electrons), Radiance (Photons), and Gravity (Dark Matter).",
+            "ja": "詩人たちは世界を織る七つの粒子を歌う。酸素の『烈炎』、水素の『酸蝕』、炭素の『金剛』、金属と珪素の『磐岩』、自由電子の『雷電』、光子の『光輻』、そして暗黒物質の『重力』である。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "book_eight_classes",
+      "accent": "#10B981",
+      "category": { "zh-TW": "王國職志", "en": "Realm Compendium", "ja": "王国職業誌" },
+      "title": { "zh-TW": "八職行者與無名之器", "en": "The Eight Paths & The Classless Vessel", "ja": "八職の行者と無職の器" },
+      "subtitle": { "zh-TW": "從戰士、法師到罕見特化者的旅人指南", "en": "From Warriors & Mages to Rare Specialists", "ja": "戦士・魔導師から希少な特化者まで" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・八大道路", "en": "Ch.1 · Eight Paths of the Realm", "ja": "第一巻・八つの道" },
+          "body": {
+            "zh-TW": "異界冒險者依天性分為八大道路：執劍衝鋒的『戰士』、驅動法器編織微粒的『法師』、穿行陰影的『刺客』、守望光輻的『神官』、以巧手鑄箭的『弓兵工匠』、駕馭盾甲的『守護者』、熟讀典籍的『學者』，以及萬中無一、突破常理法則的『特化者』。\n\n然而偶爾會出現職業欄空白、顯示為『無』的異界旅者——那並非沒有才能，而是像未寫下樂譜的五線紙，能承載任何未來的旋律。",
+            "en": "Adventurers walk eight classic paths: Warrior, Mage, Assassin, Cleric, Archer-Artisan, Guardian, Scholar, and the rare Specialist. Yet certain outworld travelers bear Class 'None'—an unwritten canvas capable of echoing any path.",
+            "ja": "異界の冒険者は戦士・魔導師・暗殺者・神官・工匠弓兵・守護者・学者・特化者の八職に分かれる。だが稀に職業が『無』の旅人が現れ、あらゆる技を模倣し得る器となる。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "book_crimson_fox",
+      "accent": "#FB7185",
+      "category": { "zh-TW": "傳奇人物誌", "en": "Legends", "ja": "伝説人物誌" },
+      "title": { "zh-TW": "紅蓮與隕星的失落詩篇", "en": "Lost Verses of the Crimson Fox", "ja": "紅蓮と隕星の失われた詩篇" },
+      "subtitle": { "zh-TW": "關於一位失憶烈炎法師的殘頁", "en": "Fragments on an Amnesiac Flame Mage", "ja": "記憶を失った烈炎魔導師の断片" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・花火下的狐影", "en": "Ch.1 · Fox Beneath the Fireworks", "ja": "第一巻・花火の下の狐影" },
+          "body": {
+            "zh-TW": "有人說她曾是一名能對巨岩灌注恐怖動量、令其化作烈焰隕星墜落大地的絕世法師；也有人說，如今的她早已忘卻往昔姓名與榮光，只記得名為『紅蓮 悸火』。\n\n她身旁總浮游著一枚綻放五芒花火的緋紅法器，戰鬥時不再揮舞笨重刀劍，而是輕揚雙手、以聚氧烈炎凝出漫天流星彈幕，只為在旅途中尋回那段遺失的記憶。",
+            "en": "Legends speak of a flame mage who once infused colossal boulders with nation-shattering momentum. Today, amnesiac and known only as Guren Kika, she commands a floating crimson catalyst—weaving graceful fireballs in search of her forgotten past.",
+            "ja": "かつて巨岩に凄まじい運動量を注ぎ隕石のごとく落としたという烈炎魔導師。記憶を失った今は『紅蓮 悸火』と名乗り、浮遊する緋紅の法器を操りながら旅を続けている。"
+          }
+        }
+      ]
+    },
+    {
+      "id": "book_quantum_armor",
+      "accent": "#A78BFA",
+      "category": { "zh-TW": "秘寶手札", "en": "Relic Notes", "ja": "秘宝手記" },
+      "title": { "zh-TW": "無形之鎧：量子器具考", "en": "Armor Unseen: Notes on Quantum Gear", "ja": "見えざる鎧・量子器具考" },
+      "subtitle": { "zh-TW": "唯獲認可者可憑意識隨時穿脫的五格奇物", "en": "Five-Slot Intangible Relics Bound by Recognition", "ja": "認可された者のみ意識で着脱できる五枠の奇物" },
+      "chapters": [
+        {
+          "title": { "zh-TW": "卷一・看不見的守護", "en": "Ch.1 · The Invisible Bulwark", "ja": "第一巻・見えぬ守護" },
+          "body": {
+            "zh-TW": "量子鎧平時靜靜陳列在遺跡深處，形如精雕金屬與晶石；可一旦旅者通過試煉獲得器具的認可，將其穿戴於身，它便會瞬間化為看不見、摸不著的無形力場，僅憑主觀意識即可一念著裝或卸下。\n\n人體共鳴極限為五件：頭、身、腿三處固定共鳴點，外加兩處自由位。除卻成雙成對的手環、戒指與耳飾容許配戴兩件外，其餘同類器具皆會彼此排斥，絕不可重複穿戴。",
+            "en": "Quantum Armor looks solid when dormant, yet turns completely intangible once worn by will after earning its recognition in trials. Up to 5 pieces resonate at once: Head, Body, Legs + 2 Free slots; only Bracelets, Rings, and Earrings permit pairs.",
+            "ja": "量子鎧は平常時は視認できるが、試練で認可を得て装着すると不可視の力場となる。頭・胴・脚と自由2枠の計5枠まで装備でき、腕輪・指輪・耳飾のみ2個装着が許されている。"
+          }
+        }
+      ]
+    }
+  ]
+}

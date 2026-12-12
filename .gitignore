@@ -42,3 +42,5 @@ desktop-widget/dist-widget/
 .muse-bridge.secret.json
 .muse-security-state.json
 cloudflare-worker/muse-relay/.wrangler/
+desktop-launcher/dist-launcher/
+desktop-launcher/releases/

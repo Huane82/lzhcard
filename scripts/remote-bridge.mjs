@@ -1466,10 +1466,14 @@ const server = http.createServer(async (req, res) => {
                 ...(cliInfo && typeof cliInfo === 'object' ? cliInfo : {}),
                 usage: cliUsage
             };
+            const startupVbsPath = path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'LZHCard-RemoteBridge.vbs');
+            const startupEnabled = fs.existsSync(startupVbsPath);
+            const agyUnifiedReachable = Boolean(cliStatus.installed || agyReachable);
             return sendJson(res, 200, {
                 ok: true,
                 hostname: os.hostname(),
                 appVersion: getAppVersion(),
+                startupEnabled,
                 models: MODEL_CATALOG,
                 defaultModel: 'gemini-4-neon-xhigh',
                 defaultEngine: cliStatus.installed ? 'agy-cli' : 'antigravity',
@@ -1479,8 +1483,10 @@ const server = http.createServer(async (req, res) => {
                 },
                 agyCli: cliStatus,
                 antigravity: {
-                    configured: agyConn.configured,
-                    reachable: agyReachable,
+                    configured: Boolean(cliStatus.installed || agyConn.configured),
+                    reachable: agyUnifiedReachable,
+                    mode: cliStatus.installed ? 'agy-cli' : (agyReachable ? 'ide-rpc' : 'pending'),
+                    ideRpcReachable: agyReachable,
                     updatedAt: agyConn.updatedAt
                 },
                 directEngine: getDirectEngineStatus(),

@@ -295,6 +295,17 @@
         };
     }
 
+    function setCurrency(currency, value) {
+        const key = normalizeCurrencyKey(currency);
+        if (!Object.prototype.hasOwnProperty.call(state.wallet, key)) return false;
+        const nextVal = Math.max(0, Math.round(Number(value) || 0));
+        state.wallet[key] = nextVal;
+        if (key === 'coins' && global.userData) global.userData.coins = nextVal;
+        if (key === 'appuStones' && global.userData) global.userData.appuStones = nextVal;
+        saveState();
+        return true;
+    }
+
     function spendCurrency(currency, amount) {
         const cost = Math.max(0, Math.round(Number(amount) || 0));
         if (cost <= 0) return true;
@@ -1453,6 +1464,7 @@
         getWallet,
         addCoins,
         addCurrency,
+        setCurrency,
         spendCurrency,
         convertAppuToCiya,
         exchangeCiyaForBells,

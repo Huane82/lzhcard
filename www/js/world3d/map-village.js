@@ -416,55 +416,276 @@
         });
     }
 
-    function buildSlimesAndCrystals(THREE, scene, entities, walkablePlatforms) {
-        const slimeDefs = [
-            { name: '風屬性單字史萊姆', color: 0x34D399, x: 11.5, z: 16.5 },
-            { name: '水屬性單字史萊姆', color: 0x38BDF8, x: -12.5, z: 17.0 },
-            { name: '火屬性單字史萊姆', color: 0xFB7185, x: 32.5, z: -10.5 },
-            { name: '雷屬性單字史萊姆', color: 0xC084FC, x: -24.5, z: -14.5 },
-            { name: '岩屬性單字史萊姆', color: 0xFBBF24, x: 13.0, z: -18.5 }
+    /**
+     * 確保怪物生成點與移動座標絕對不重疊任何建築物、圖書館、涼亭、遺跡牆或溪流
+     */
+    function isPointBlockedForMonster(x, z, radius, colliders, climbables) {
+        const r = Math.max(0.6, Number(radius) || 1.0);
+        // 排除無縫大圖書館室內外與考試涼亭
+        if (x >= -19.2 - r && x <= -4.4 + r && z >= 0.0 - r && z <= 13.0 + r) return true;
+        if (x >= 10.2 - r && x <= 18.4 + r && z >= -5.2 - r && z <= 2.8 + r) return true;
+        // 排除溪流主河道
+        const streamX = 23 + Math.sin(z * 0.07) * 2.2;
+        if (Math.abs(x - streamX) < 3.4 + r) return true;
+        // 排除所有建築物與攀爬遺跡碰撞箱
+        for (const c of (colliders || [])) {
+            if (x >= c.minX - r && x <= c.maxX + r && z >= c.minZ - r && z <= c.maxZ + r) return true;
+        }
+        for (const b of (climbables || [])) {
+            if (x >= b.minX - r && x <= b.maxX + r && z >= b.minZ - r && z <= b.maxZ + r) return true;
+        }
+        return false;
+    }
+
+    function findSafeMonsterSpot(x, z, radius, colliders, climbables) {
+        if (!isPointBlockedForMonster(x, z, radius + 0.6, colliders, climbables)) return { x, z };
+        for (let ring = 2; ring <= 14; ring += 2) {
+            for (let a = 0; a < 16; a++) {
+                const ang = (a / 16) * Math.PI * 2;
+                const nx = x + Math.cos(ang) * ring;
+                const nz = z + Math.sin(ang) * ring;
+                if (Math.abs(nx) > 46 || Math.abs(nz) > 46) continue;
+                if (!isPointBlockedForMonster(nx, nz, radius + 0.7, colliders, climbables)) {
+                    return { x: nx, z: nz };
+                }
+            }
+        }
+        return { x, z };
+    }
+
+    function createMonsterTelegraphAndHpBar(THREE, parentGroup, radius, barY) {
+        // 地面 0.8 秒紅色攻擊預警圈（外圈＋擴張內環）
+        const teleGroup = new THREE.Group();
+        const outerRing = new THREE.Mesh(
+            new THREE.RingGeometry(radius * 1.45, radius * 1.72, 32),
+            new THREE.MeshBasicMaterial({ color: 0xFB7185, transparent: true, opacity: 0.88, side: THREE.DoubleSide, depthWrite: false })
+        );
+        outerRing.rotation.x = -Math.PI / 2;
+        const innerFill = new THREE.Mesh(
+            new THREE.CircleGeometry(radius * 1.45, 32),
+            new THREE.MeshBasicMaterial({ color: 0xF43F5E, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+        );
+        innerFill.rotation.x = -Math.PI / 2;
+        innerFill.scale.setScalar(0.1);
+        teleGroup.add(outerRing, innerFill);
+        teleGroup.position.y = 0.08;
+        teleGroup.visible = false;
+        parentGroup.add(teleGroup);
+
+        // 怪物頭頂極簡血條（受擊後顯示）
+        const hpGroup = new THREE.Group();
+        hpGroup.position.y = barY;
+        const hpBg = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.36, 0.14),
+            new THREE.MeshBasicMaterial({ color: 0x0B0E17, transparent: true, opacity: 0.78, side: THREE.DoubleSide })
+        );
+        const hpFillMat = new THREE.MeshBasicMaterial({ color: 0xFB7185, side: THREE.DoubleSide });
+        const hpFill = new THREE.Mesh(new THREE.PlaneGeometry(1.28, 0.085), hpFillMat);
+        hpFill.position.z = 0.01;
+        hpGroup.add(hpBg, hpFill);
+        hpGroup.visible = false;
+        parentGroup.add(hpGroup);
+
+        return { teleGroup, teleInner: innerFill, hpGroup, hpFill };
+    }
+
+    function buildElementalSlimeMesh(THREE, spec) {
+        const g = new THREE.Group();
+        const outerMat = new THREE.MeshPhysicalMaterial({
+            color: spec.color,
+            roughness: 0.14,
+            metalness: 0.05,
+            clearcoat: 0.92,
+            clearcoatRoughness: 0.12,
+            transparent: true,
+            opacity: 0.84
+        });
+        const outer = new THREE.Mesh(new THREE.SphereGeometry(0.92, 22, 16), outerMat);
+        outer.scale.set(1.16, 0.78, 1.16);
+        outer.position.y = 0.68;
+        outer.castShadow = true;
+
+        // 底部柔軟果凍裙邊
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.84, 0.14, 10, 24), outerMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.16;
+
+        // 內部旋轉發光元素晶核
+        const core = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.36, 0),
+            new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: spec.color, emissiveIntensity: 0.95, roughness: 0.18 })
+        );
+        core.position.y = 0.72;
+
+        // 精緻高光動漫大眼＋微光腮紅
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0B0E17 });
+        const specMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
+        const blushMat = new THREE.MeshBasicMaterial({ color: 0xFDA4AF, transparent: true, opacity: 0.65 });
+        for (const sx of [-1, 1]) {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), eyeMat);
+            eye.scale.set(0.88, 1.18, 0.65);
+            eye.position.set(sx * 0.30, 0.76, 0.92);
+            const hl = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), specMat);
+            hl.position.set(sx * 0.27, 0.81, 0.98);
+            const blush = new THREE.Mesh(new THREE.CircleGeometry(0.085, 12), blushMat);
+            blush.position.set(sx * 0.44, 0.64, 0.91);
+            blush.rotation.y = sx * 0.38;
+            g.add(eye, hl, blush);
+        }
+
+        // 各屬性專屬立體冠飾（風翼／水冠／烈炎角／岩晶甲）
+        const accentMat = new THREE.MeshStandardMaterial({
+            color: spec.accent || spec.color,
+            emissive: spec.color,
+            emissiveIntensity: 0.52,
+            roughness: 0.28,
+            metalness: 0.35
+        });
+        if (spec.kind === 'wind') {
+            for (const sx of [-1, 1]) {
+                const wing = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 4), accentMat);
+                wing.scale.set(0.35, 1, 1);
+                wing.position.set(sx * 0.82, 1.05, -0.08);
+                wing.rotation.z = sx * -0.95;
+                g.add(wing);
+            }
+            const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.48, 5), accentMat);
+            leaf.position.set(0, 1.54, 0);
+            g.add(leaf);
+        } else if (spec.kind === 'water') {
+            const tiara = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.055, 8, 20), accentMat);
+            tiara.rotation.x = Math.PI / 2;
+            tiara.position.y = 1.44;
+            const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.20, 0), accentMat);
+            drop.scale.set(0.75, 1.35, 0.75);
+            drop.position.y = 1.72;
+            g.add(tiara, drop);
+        } else if (spec.kind === 'fire') {
+            for (const sx of [-1, 1]) {
+                const horn = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.64, 7), accentMat);
+                horn.position.set(sx * 0.36, 1.48, 0.08);
+                horn.rotation.z = sx * -0.42;
+                horn.rotation.x = 0.2;
+                g.add(horn);
+            }
+            const crownFlame = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.56, 6), accentMat);
+            crownFlame.position.y = 1.62;
+            g.add(crownFlame);
+        } else {
+            // Geo 岩晶皇冠甲片
+            for (let k = 0; k < 5; k++) {
+                const a = (k / 5) * Math.PI * 2;
+                const plate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.12), accentMat);
+                plate.position.set(Math.sin(a) * 0.86, 0.92, Math.cos(a) * 0.86);
+                plate.rotation.y = a;
+                plate.rotation.x = -0.35;
+                g.add(plate);
+            }
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 6), accentMat);
+            horn.position.y = 1.52;
+            g.add(horn);
+        }
+
+        g.add(outer, rim, core);
+        g.userData.coreMesh = core;
+        g.userData.bodyMesh = outer;
+        return g;
+    }
+
+    function buildShadowSentinelMesh(THREE) {
+        const g = new THREE.Group();
+        const armorMat = new THREE.MeshStandardMaterial({ color: 0x1E1B3A, roughness: 0.32, metalness: 0.65 });
+        const trimMat = new THREE.MeshStandardMaterial({ color: 0xA855F7, emissive: 0x9333EA, emissiveIntensity: 0.85, roughness: 0.2 });
+        const visorMat = new THREE.MeshBasicMaterial({ color: 0xF43F5E });
+
+        const torso = new THREE.Mesh(new THREE.OctahedronGeometry(0.62, 1), armorMat);
+        torso.scale.set(0.95, 1.35, 0.82);
+        torso.position.y = 1.38;
+        torso.castShadow = true;
+
+        const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), trimMat);
+        chestCore.position.set(0, 1.44, 0.42);
+
+        const helm = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.68, 6), armorMat);
+        helm.position.y = 2.28;
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.24), visorMat);
+        visor.position.set(0, 2.18, 0.26);
+
+        for (const sx of [-1, 1]) {
+            const pauldron = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 5), armorMat);
+            pauldron.position.set(sx * 0.86, 1.68, 0);
+            pauldron.rotation.z = sx * -0.72;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 16), trimMat);
+            ring.position.set(sx * 0.82, 1.25, 0.15);
+            g.add(pauldron, ring);
+        }
+
+        // 浮空深淵光刃
+        const bladeGrp = new THREE.Group();
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.45, 0.05), trimMat);
+        blade.position.y = 0.65;
+        const guard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.10, 0.12), armorMat);
+        bladeGrp.add(blade, guard);
+        bladeGrp.position.set(-0.98, 1.15, 0.35);
+        bladeGrp.rotation.set(0.45, 0, -0.25);
+
+        const baseHalo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.04, 8, 28), trimMat);
+        baseHalo.rotation.x = Math.PI / 2;
+        baseHalo.position.y = 0.25;
+
+        g.add(torso, chestCore, helm, visor, bladeGrp, baseHalo);
+        g.userData.coreMesh = chestCore;
+        g.userData.bladeMesh = bladeGrp;
+        return g;
+    }
+
+    function buildSlimesAndCrystals(THREE, scene, entities, walkablePlatforms, villageColliders, climbables) {
+        // 所有怪物座標皆嚴格設於寬闊草坪／遺跡空地，再經 findSafeMonsterSpot 雙重驗證絕不重疊建築物！
+        const monsterDefs = [
+            { name: '風靈晶核史萊姆', kind: 'wind', color: 0x34D399, accent: 0xA7F3D0, x: 5.5, z: 18.5, hp: 95, dmg: 14, ranged: false },
+            { name: '水韻晶核史萊姆', kind: 'water', color: 0x38BDF8, accent: 0xBAE6FD, x: -4.5, z: 24.5, hp: 100, dmg: 14, ranged: false },
+            { name: '烈炎角冠史萊姆', kind: 'fire', color: 0xFB7185, accent: 0xFDBA74, x: 29.0, z: -15.5, hp: 110, dmg: 16, ranged: true },
+            { name: '深淵暗影魔偶', kind: 'sentinel', color: 0xA855F7, accent: 0xF43F5E, x: -20.5, z: -18.5, hp: 145, dmg: 18, ranged: false },
+            { name: '岩甲巨角史萊姆', kind: 'geo', color: 0xFBBF24, accent: 0xFEF08A, x: 17.5, z: -20.5, hp: 120, dmg: 16, ranged: false }
         ];
-        for (const s of slimeDefs) {
-            const g = new THREE.Group();
-            // 移除 transmission 避免 Three.js 每幀執行二次全場景重繪，改以高效果凍半透明材質
-            const outer = new THREE.Mesh(
-                new THREE.SphereGeometry(0.88, 16, 12),
-                new THREE.MeshStandardMaterial({
-                    color: s.color,
-                    roughness: 0.20,
-                    metalness: 0.05,
-                    transparent: true,
-                    opacity: 0.82
-                })
-            );
-            outer.scale.set(1.12, 0.82, 1.12);
-            outer.position.y = 0.72;
-            outer.castShadow = true;
 
-            const core = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.32, 0),
-                new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: s.color, emissiveIntensity: 0.65 })
-            );
-            core.position.y = 0.74;
+        for (const s of monsterDefs) {
+            const rad = s.kind === 'sentinel' ? 1.15 : 1.05;
+            const safe = findSafeMonsterSpot(s.x, s.z, rad, villageColliders, climbables);
+            const g = s.kind === 'sentinel' ? buildShadowSentinelMesh(THREE) : buildElementalSlimeMesh(THREE, s);
+            const hudParts = createMonsterTelegraphAndHpBar(THREE, g, rad, s.kind === 'sentinel' ? 2.85 : 2.15);
 
-            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0F172A });
-            const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), eyeMat);
-            eyeL.position.set(-0.26, 0.82, 0.82);
-            const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), eyeMat);
-            eyeR.position.set(0.26, 0.82, 0.82);
-            g.add(outer, core, eyeL, eyeR);
-
-            const baseY = getTerrainHeightAt(s.x, s.z);
-            g.position.set(s.x, baseY, s.z);
+            const baseY = getTerrainHeightAt(safe.x, safe.z);
+            g.position.set(safe.x, baseY, safe.z);
             scene.add(g);
             entities.push({
-                id: `slime_${s.x}_${s.z}`,
+                id: `monster_${s.kind}_${Math.round(safe.x)}_${Math.round(safe.z)}`,
                 type: 'slime',
+                monsterKind: s.kind,
                 name: s.name,
                 mesh: g,
                 baseY,
-                hp: 90,
-                maxHp: 90,
+                homeX: safe.x,
+                homeZ: safe.z,
+                radius: rad,
+                hp: s.hp,
+                maxHp: s.hp,
+                atkDmg: s.dmg,
+                ranged: Boolean(s.ranged),
+                aggroRange: s.kind === 'sentinel' ? 12.5 : 10.5,
+                atkRange: s.ranged ? 8.2 : 2.75,
+                moveSpeed: s.kind === 'sentinel' ? 4.3 : 3.5,
+                aiState: 'idle',
+                aiTimer: 0,
+                aiCooldownUntil: 0,
+                lungeDirX: 0,
+                lungeDirZ: 1,
+                hitAppliedThisStrike: false,
+                teleGroup: hudParts.teleGroup,
+                teleInner: hudParts.teleInner,
+                hpGroup: hudParts.hpGroup,
+                hpFill: hudParts.hpFill,
+                accentColor: s.color,
                 alive: true,
                 phase: Math.random() * 6
             });
@@ -573,30 +794,72 @@
         scene.add(runeRing);
 
         const bossGroup = new THREE.Group();
+        const bossArmorMat = new THREE.MeshStandardMaterial({ color: 0x1A102B, roughness: 0.34, metalness: 0.62 });
         const bossCore = new THREE.Mesh(
-            new THREE.OctahedronGeometry(1.55, 1),
-            new THREE.MeshStandardMaterial({ color: 0xE11D48, emissive: 0xBE123C, emissiveIntensity: 0.78, roughness: 0.25, metalness: 0.35 })
+            new THREE.OctahedronGeometry(1.18, 1),
+            new THREE.MeshStandardMaterial({ color: 0xFB7185, emissive: 0xE11D48, emissiveIntensity: 0.95, roughness: 0.2, metalness: 0.3 })
         );
-        bossCore.position.y = 2.6;
+        bossCore.position.y = 2.65;
         bossCore.castShadow = true;
-        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.12, 10, 32), runeMat);
-        ring1.position.y = 2.6;
+        // 威嚴黑曜石魔冠與雙角面具
+        const bossMask = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.48, 1.05, 6), bossArmorMat);
+        bossMask.position.set(0, 3.65, 0.18);
+        const bossVisor = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.14, 0.28), new THREE.MeshBasicMaterial({ color: 0xFDE047 }));
+        bossVisor.position.set(0, 3.68, 0.65);
+        for (const sx of [-1, 1]) {
+            const bHorn = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.18, 6), runeMat);
+            bHorn.position.set(sx * 0.56, 4.35, 0.05);
+            bHorn.rotation.z = sx * -0.45;
+            const gauntlet = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.15, 0.72), bossArmorMat);
+            gauntlet.position.set(sx * 2.15, 2.55, 0.45);
+            gauntlet.rotation.z = sx * 0.25;
+            const claw = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.65, 5), runeMat);
+            claw.position.set(sx * 2.15, 1.85, 0.55);
+            claw.rotation.x = Math.PI;
+            bossGroup.add(bHorn, gauntlet, claw);
+        }
+        const ring1 = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.12, 10, 36), runeMat);
+        ring1.position.y = 2.65;
         ring1.rotation.x = 0.7;
-        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.7, 0.08, 8, 32), new THREE.MeshStandardMaterial({ color: 0xC084FC, emissive: 0x9333EA, emissiveIntensity: 0.9 }));
-        ring2.position.y = 2.6;
+        const ring2 = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.08, 8, 36), new THREE.MeshStandardMaterial({ color: 0xC084FC, emissive: 0x9333EA, emissiveIntensity: 0.95 }));
+        ring2.position.y = 2.65;
         ring2.rotation.y = 0.9;
-        bossGroup.add(bossCore, ring1, ring2);
+        bossGroup.add(bossCore, bossMask, bossVisor, ring1, ring2);
+        bossGroup.userData.coreMesh = bossCore;
+        bossGroup.userData.ring1 = ring1;
+        bossGroup.userData.ring2 = ring2;
+        const bossHud = createMonsterTelegraphAndHpBar(THREE, bossGroup, 2.35, 5.25);
         bossGroup.position.set(0, altarY + 0.45, -31);
         scene.add(bossGroup);
 
         entities.push({
             id: 'abyss_boss',
             type: 'boss',
+            monsterKind: 'boss',
             name: '深淵知識魔王（錯題領主）',
             mesh: bossGroup,
             baseY: altarY + 0.45,
+            homeX: 0,
+            homeZ: -31,
+            radius: 2.2,
             hp: 260,
             maxHp: 260,
+            atkDmg: 24,
+            ranged: true,
+            aggroRange: 14.5,
+            atkRange: 11.5,
+            moveSpeed: 2.2,
+            aiState: 'idle',
+            aiTimer: 0,
+            aiCooldownUntil: 0,
+            lungeDirX: 0,
+            lungeDirZ: 1,
+            hitAppliedThisStrike: false,
+            teleGroup: bossHud.teleGroup,
+            teleInner: bossHud.teleInner,
+            hpGroup: bossHud.hpGroup,
+            hpFill: bossHud.hpFill,
+            accentColor: 0xF43F5E,
             alive: true,
             phase: 0
         });
@@ -958,11 +1221,10 @@
         groundMesh.receiveShadow = true;
         villageGroup.add(groundMesh);
 
-        // 2. 東側溪流 + 石拱橋 + 可攀爬遺跡 + 單字史萊姆與結晶 + 無縫推門實體大圖書館 + 考試試煉大廳
+        // 2. 東側溪流 + 石拱橋 + 可攀爬遺跡 + 無縫推門實體大圖書館 + 考試試煉大廳（先寫入建築碰撞盒，最後才安全放置怪物！）
         const stream = createAnimatedStream(THREE, villageGroup);
         buildStoneBridge(THREE, villageGroup, walkablePlatforms);
         buildClimbableRuinsAndBoss(THREE, villageGroup, climbables, walkablePlatforms, entities);
-        buildSlimesAndCrystals(THREE, villageGroup, entities, walkablePlatforms);
         const libCtrl = buildSeamlessGrandLibraryAndExamHall(
             THREE,
             villageGroup,
@@ -1036,6 +1298,33 @@
                     maxZ: p.z + p.collide
                 });
             }
+        }
+
+        // 3.5 在所有建築碰撞盒註冊完畢後，於安全開闊區生成美化版大世界怪物與記憶結晶（絕不與房屋重疊）
+        buildSlimesAndCrystals(THREE, villageGroup, entities, walkablePlatforms, villageColliders, climbables);
+
+        function resolveMonsterCollisions(nx, nz, radius = 1.0) {
+            let rx = Math.max(-48, Math.min(48, nx));
+            let rz = Math.max(-48, Math.min(48, nz));
+            const r = Math.max(0.65, Number(radius) || 1.0);
+            const pushOut = (box) => {
+                if (rx > box.minX - r && rx < box.maxX + r && rz > box.minZ - r && rz < box.maxZ + r) {
+                    const dL = Math.abs(rx - (box.minX - r));
+                    const dR = Math.abs(rx - (box.maxX + r));
+                    const dF = Math.abs(rz - (box.maxZ + r));
+                    const dB = Math.abs(rz - (box.minZ - r));
+                    const m = Math.min(dL, dR, dF, dB);
+                    if (m === dL) rx = box.minX - r;
+                    else if (m === dR) rx = box.maxX + r;
+                    else if (m === dF) rz = box.maxZ + r;
+                    else rz = box.minZ - r;
+                }
+            };
+            pushOut({ minX: -18.8, maxX: -4.8, minZ: 0.4, maxZ: 12.6 }); // 大圖書館外框
+            pushOut({ minX: 10.6, maxX: 18.0, minZ: -4.8, maxZ: 2.4 });  // 知識試煉涼亭
+            for (const c of villageColliders) pushOut(c);
+            for (const b of climbables) pushOut(b);
+            return { x: rx, z: rz };
         }
 
         // 4. 原神式近距 LOD 草地 + 輕量光塵
@@ -1220,6 +1509,8 @@
             getActiveEntities: () => entities,
             getTerrainHeightAt,
             getSurfaceHeightAt,
+            resolveMonsterCollisions,
+            isPointBlockedForMonster: (x, z, r = 1.0) => isPointBlockedForMonster(x, z, r, villageColliders, climbables),
             update,
             applyQuality,
             dispose: () => { disposed = true; }

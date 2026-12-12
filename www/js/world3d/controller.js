@@ -18,6 +18,8 @@
     const PLAYER_RADIUS = 0.56;
     const WORLD_BOUND = 54;
     const IFRAME_MS = 380;
+    const STEP_OFFSET = 0.48;
+    const MAX_SLOPE_TAN = Math.tan((42 * Math.PI) / 180);
 
     function normalizeAngle(a) {
         while (a > Math.PI) a -= Math.PI * 2;
@@ -26,7 +28,7 @@
     }
 
     function createWorldController(opts) {
-        const { engine, mapData, getChar, onAttackHitEntity, onSkillHitEntity, onHudTick, isModalBlocked } = opts;
+        const { engine, mapData, getChar, onAttackHitEntity, onSkillHitEntity, onMagicStoneRepair, onInteractKey, onHudTick, isModalBlocked } = opts;
         const { THREE, camera } = engine;
 
         let playerRig = null;
@@ -82,10 +84,21 @@
         const camPointers = new Map(); // pointerId -> { x, y }
         let lastPinchDist = 0;
         let sensitivity = opts.initialSensitivity || 1.0;
+        let sensX = Number(opts.initialSensX || sensitivity || 1.0);
+        let sensY = Number(opts.initialSensY || sensitivity || 1.0);
+        let autoRecenter = opts.initialAutoRecenter !== false;
 
         function setCamDist(d) {
             camTargetDist = Math.max(CAM_DIST_MIN, Math.min(CAM_DIST_MAX, Number(d) || 6.4));
             return camTargetDist;
+        }
+
+        function setCameraConfig(cfg = {}) {
+            if (cfg.sensX !== undefined) sensX = Math.max(0.4, Math.min(2.4, Number(cfg.sensX) || 1.0));
+            if (cfg.sensY !== undefined) sensY = Math.max(0.4, Math.min(2.4, Number(cfg.sensY) || 1.0));
+            if (typeof cfg.autoRecenter === 'boolean') autoRecenter = cfg.autoRecenter;
+            if (cfg.defaultCamDist !== undefined) setCamDist(cfg.defaultCamDist);
+            sensitivity = sensX;
         }
 
         function isCssLandscape() {
@@ -689,11 +702,34 @@
                 const pts = Array.from(camPointers.values());
                 return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
             };
+            let camDownX = 0;
+            let camDownY = 0;
+            let camDownAt = 0;
+            let camMovedDist = 0;
+            let camMouseBtn = -1;
+
             const onCamDown = (e) => {
                 if (e.target && e.target.closest && e.target.closest('button, [data-w3d-no-cam="1"]')) return;
                 if (isModalBlocked && isModalBlocked()) return;
                 if (e.pointerId === joyPointerId) return;
+                // 點擊 3D 畫布時自動釋放任何按鈕焦點並讓大世界取得鍵盤控制權
+                try {
+                    if (document.activeElement && document.activeElement !== document.body && typeof document.activeElement.blur === 'function') {
+                        document.activeElement.blur();
+                    }
+                    const hostEl = document.getElementById('lzhWorld3dHost');
+                    if (hostEl && typeof hostEl.focus === 'function') hostEl.focus({ preventScroll: true });
+                } catch (_) {}
+                if (e.pointerType === 'mouse' && e.button === 2) {
+                    triggerDashDown();
+                    return;
+                }
                 const pt = mapPointerXY(e.clientX, e.clientY);
+                camDownX = pt.x;
+                camDownY = pt.y;
+                camDownAt = Date.now();
+                camMovedDist = 0;
+                camMouseBtn = e.pointerType === 'mouse' ? e.button : -1;
                 camPointers.set(e.pointerId, { x: pt.x, y: pt.y });
                 if (camPointers.size === 2) {
                     lastPinchDist = computePinchDist();
@@ -716,15 +752,27 @@
                 }
                 const dx = pt.x - prev.x;
                 const dy = pt.y - prev.y;
-                const spd = 0.0065 * sensitivity;
-                yaw -= dx * spd;
-                pitch = Math.max(-0.08, Math.min(1.12, pitch + dy * spd));
+                camMovedDist += Math.hypot(dx, dy);
+                yaw -= dx * 0.0065 * sensX;
+                pitch = Math.max(-0.08, Math.min(1.12, pitch + dy * 0.0065 * sensY));
             };
             const onCamUp = (e) => {
+                if (e.pointerType === 'mouse' && e.button === 2) {
+                    triggerDashUp();
+                }
                 if (camPointers.has(e.pointerId)) {
                     camPointers.delete(e.pointerId);
+                    if (camMouseBtn === 0 && camMovedDist < 6 && (Date.now() - camDownAt) < 240 && !(isModalBlocked && isModalBlocked())) {
+                        triggerAttack();
+                    }
+                    camMouseBtn = -1;
                     lastPinchDist = camPointers.size >= 2 ? computePinchDist() : 0;
                 }
+            };
+            const onContextMenu = (e) => {
+                if (isModalBlocked && isModalBlocked()) return;
+                if (e.target && e.target.closest && e.target.closest('[data-w3d-no-cam="1"]')) return;
+                e.preventDefault();
             };
             const onWheel = (e) => {
                 if (isModalBlocked && isModalBlocked()) return;
@@ -734,6 +782,7 @@
                 camTargetDist = Math.max(CAM_DIST_MIN, Math.min(CAM_DIST_MAX, camTargetDist + delta));
             };
             containerEl.addEventListener('pointerdown', onCamDown);
+            containerEl.addEventListener('contextmenu', onContextMenu);
             containerEl.addEventListener('wheel', onWheel, { passive: false });
             global.addEventListener('pointermove', onCamMove);
             global.addEventListener('pointerup', onCamUp);
@@ -763,31 +812,113 @@
             bindPressBtn(buttons.attackBtn, () => triggerAttack());
             bindPressBtn(buttons.skillBtn, () => triggerSkill());
 
+            // 徹底解決 Windows Chrome/Edge 中文注音輸入法 (IME Process/229) 與按鈕焦點吞鍵問題：
+            // 1. 同時辨識 e.code / e.key / e.keyCode
+            // 2. 掛載於 document 捕獲階段 (capture: true)，避免任何外層元件截斷事件
+            // 3. 探索狀態下自動 blur() 非輸入框按鈕並 preventDefault()，避免空白鍵誤觸按鈕或捲動頁面
+            const GAME_KEY_SET = new Set([
+                'KeyW', 'KeyA', 'KeyS', 'KeyD',
+                'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                'Space', 'ShiftLeft', 'ShiftRight',
+                'KeyJ', 'KeyF', 'KeyE', 'KeyR'
+            ]);
+            const normalizeGameKey = (e) => {
+                if (e.code && GAME_KEY_SET.has(e.code)) return e.code;
+                const k = String(e.key || '').toLowerCase();
+                if (k === 'w') return 'KeyW';
+                if (k === 'a') return 'KeyA';
+                if (k === 's') return 'KeyS';
+                if (k === 'd') return 'KeyD';
+                if (k === 'j') return 'KeyJ';
+                if (k === 'f') return 'KeyF';
+                if (k === 'e') return 'KeyE';
+                if (k === 'r') return 'KeyR';
+                if (k === ' ' || k === 'spacebar') return 'Space';
+                if (k === 'shift') return 'ShiftLeft';
+                if (k === 'arrowup') return 'ArrowUp';
+                if (k === 'arrowdown') return 'ArrowDown';
+                if (k === 'arrowleft') return 'ArrowLeft';
+                if (k === 'arrowright') return 'ArrowRight';
+                const kc = Number(e.keyCode || e.which) || 0;
+                if (kc === 87) return 'KeyW';
+                if (kc === 65) return 'KeyA';
+                if (kc === 83) return 'KeyS';
+                if (kc === 68) return 'KeyD';
+                if (kc === 38) return 'ArrowUp';
+                if (kc === 40) return 'ArrowDown';
+                if (kc === 37) return 'ArrowLeft';
+                if (kc === 39) return 'ArrowRight';
+                if (kc === 32) return 'Space';
+                if (kc === 16) return 'ShiftLeft';
+                if (kc === 74) return 'KeyJ';
+                if (kc === 70) return 'KeyF';
+                if (kc === 69) return 'KeyE';
+                if (kc === 82) return 'KeyR';
+                return '';
+            };
+            const isTypingElement = (el) => {
+                if (!el) return false;
+                const tag = String(el.tagName || '').toUpperCase();
+                return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+            };
+            const clearAllKeys = () => {
+                Object.keys(keys).forEach((k) => { keys[k] = false; });
+                dashHeld = false;
+            };
+
             const onKeyDown = (e) => {
                 if (isModalBlocked && isModalBlocked()) return;
-                const wasDown = Boolean(keys[e.code]);
-                keys[e.code] = true;
+                if (isTypingElement(e.target) || isTypingElement(document.activeElement)) return;
+                const code = normalizeGameKey(e);
+                if (!code) return;
+                if (document.activeElement && document.activeElement.tagName === 'BUTTON' && typeof document.activeElement.blur === 'function') {
+                    try { document.activeElement.blur(); } catch (_) {}
+                }
+                e.preventDefault();
+                const wasDown = Boolean(keys[code]);
+                keys[code] = true;
                 if (!wasDown) {
-                    if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
-                    else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDashDown();
-                    else if (e.code === 'KeyJ' || e.code === 'KeyF') triggerAttack();
-                    else if (e.code === 'KeyE') triggerSkill();
+                    if (code === 'Space') triggerJump();
+                    else if (code === 'ShiftLeft' || code === 'ShiftRight') triggerDashDown();
+                    else if (code === 'KeyJ') triggerAttack();
+                    else if (code === 'KeyF') {
+                        if (!(typeof onInteractKey === 'function' && onInteractKey())) triggerAttack();
+                    }
+                    else if (code === 'KeyE') triggerSkill();
+                    else if (code === 'KeyR' && typeof onMagicStoneRepair === 'function') onMagicStoneRepair();
                 }
             };
             const onKeyUp = (e) => {
-                keys[e.code] = false;
-                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDashUp();
+                const code = normalizeGameKey(e);
+                if (!code) return;
+                if (!(isModalBlocked && isModalBlocked()) && !isTypingElement(e.target)) {
+                    e.preventDefault();
+                }
+                keys[code] = false;
+                if (code === 'ShiftLeft' || code === 'ShiftRight') {
+                    keys.ShiftLeft = false;
+                    keys.ShiftRight = false;
+                    triggerDashUp();
+                }
             };
-            global.addEventListener('keydown', onKeyDown);
-            global.addEventListener('keyup', onKeyUp);
+            const onVisChange = () => { if (document.hidden) clearAllKeys(); };
+            document.addEventListener('keydown', onKeyDown, true);
+            document.addEventListener('keyup', onKeyUp, true);
+            global.addEventListener('blur', clearAllKeys);
+            document.addEventListener('visibilitychange', onVisChange);
 
             return () => {
+                clearAllKeys();
+                containerEl.removeEventListener('pointerdown', onCamDown);
+                containerEl.removeEventListener('contextmenu', onContextMenu);
                 containerEl.removeEventListener('wheel', onWheel);
                 global.removeEventListener('pointermove', onCamMove);
                 global.removeEventListener('pointerup', onCamUp);
                 global.removeEventListener('pointercancel', onCamUp);
-                global.removeEventListener('keydown', onKeyDown);
-                global.removeEventListener('keyup', onKeyUp);
+                document.removeEventListener('keydown', onKeyDown, true);
+                document.removeEventListener('keyup', onKeyUp, true);
+                global.removeEventListener('blur', clearAllKeys);
+                document.removeEventListener('visibilitychange', onVisChange);
             };
         }
 
@@ -807,6 +938,7 @@
         return {
             setRig,
             setSensitivity,
+            setCameraConfig,
             setCamDist,
             step,
             bindInputs,
@@ -825,6 +957,11 @@
                 isInvuln: isInvulnerable(),
                 comboStep,
                 attackTimer,
+                stepOffset: STEP_OFFSET,
+                maxSlopeDeg: 42,
+                sensX,
+                sensY,
+                autoRecenter,
                 camDist: +camCurrentDist.toFixed(2),
                 camTargetDist: +camTargetDist.toFixed(2),
                 camDistMin: CAM_DIST_MIN,

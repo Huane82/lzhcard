@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    {
+      "id": "traveler_male",
+      "name": { "zh-TW": "藍硯", "en": "Lan Yan", "ja": "藍硯（ランヤン）" },
+      "title": { "zh-TW": "異界兄長・無相雙子", "en": "Outworld Elder Brother", "ja": "異界の兄・無相の双子" },
+      "elementId": "none",
+      "classId": "none",
+      "weaponType": "sword",
+      "birthday": { "zh-TW": "未知", "en": "Unknown", "ja": "不明" },
+      "portrait": "images/world3d/lanyan_avatar.jpg",
+      "baseStats": { "hp": 1180, "atk": 115, "def": 68, "critRate": 0.12, "stoneEfficiency": 1.05 },
+      "talents": [
+        { "id": "t_na", "name": { "zh-TW": "未消化古劍・連斬", "en": "Dragon-Belly Blade Combo", "ja": "龍腹の古剣・連斬" }, "desc": { "zh-TW": "揮舞自巨龍腹中拾得的劍進行三段高速斬擊。", "en": "3-hit swift combo with the undigested sword recovered inside the dragon.", "ja": "龍の腹から拾った剣で放つ三段連斬。" } },
+        { "id": "t_es", "name": { "zh-TW": "雙子鏡像・擬態突刺", "en": "Twin Mirror Thrust", "ja": "双子鏡像・擬態突刺" }, "desc": { "zh-TW": "短暫重現妹妹白影的步法與氣息，發動高速破防突進。", "en": "Mirrors Bai Ying's agility for a rapid armor-piercing lunge.", "ja": "妹・白影の歩法を再現し高速突進を放つ。" } },
+        { "id": "t_pass", "name": { "zh-TW": "同源重構共鳴", "en": "Sibling Reconstruction Link", "ja": "同源再構成共鳴" }, "desc": { "zh-TW": "每提升 1 階重構率，全技能傷害與魔力利用效率同步成長。", "en": "Each Reconstruction tier scales skill output and mana efficiency.", "ja": "再構成率1段階ごとにスキル威力と魔力効率が上昇。" } }
+      ],
+      "reconstructions": [
+        { "tier": 1, "pct": 16, "title": { "zh-TW": "初階鏡像", "en": "Initial Mirror", "ja": "初期鏡像" }, "effect": { "zh-TW": "普攻與連斬傷害 +12%", "en": "Normal combo DMG +12%", "ja": "通常連斬ダメージ +12%" } },
+        { "tier": 2, "pct": 33, "title": { "zh-TW": "步法重現", "en": "Stride Echo", "ja": "歩法再現" }, "effect": { "zh-TW": "閃避無敵幀延長且體力消耗 -15%", "en": "Dodge stamina cost -15%", "ja": "回避スタミナ消費 -15%" } },
+        { "tier": 3, "pct": 50, "title": { "zh-TW": "視界疊合", "en": "Converged Sight", "ja": "視界重畳" }, "effect": { "zh-TW": "在自己眼中映現妹妹身影，暴擊率 +8%", "en": "Crit Rate +8%", "ja": "会心率 +8%" } },
+        { "tier": 4, "pct": 66, "title": { "zh-TW": "高效迴路", "en": "Efficient Circuit", "ja": "高効率回路" }, "effect": { "zh-TW": "魔石轉換效率 +18%，吸熱修補加速", "en": "Stone efficiency +18%", "ja": "魔石変換効率 +18%" } },
+        { "tier": 5, "pct": 83, "title": { "zh-TW": "雙子代打", "en": "Consciousness Handoff", "ja": "意識交代" }, "effect": { "zh-TW": "戰技冷卻 -20%，額外觸發一次白影殘影斬", "en": "Skill CD -20% with phantom slash", "ja": "スキルCT -20%＋残影斬撃" } },
+        { "tier": 6, "pct": 100, "title": { "zh-TW": "完全重構・藍白雙影", "en": "100% Reconstruction", "ja": "完全再構成・藍白双影" }, "effect": { "zh-TW": "完全重現對方戰技與身體操控，全攻擊力 +28%", "en": "Full twin mastery, ATK +28%", "ja": "完全再構成達成・全攻撃力 +28%" } }
+      ],
+      "lore": {
+        "zh-TW": "身穿異星高科技貼身皮外套與機能緊身戰衣的銳利青年。與妹妹白影並肩攜惡魔抗衡天界神明，在為保護陌生靈魂受重創墜入次元裂縫後，成為你轉生後的承載之軀。現為無屬性，似乎與白影擁有深不見底的互相模仿與身體接管潛能。",
+        "en": "Sharp-eyed elder brother in sleek alien high-tech tactical wear. Currently elementless, sharing an uncanny mutual mimicry and reconstruction bond with his sister Bai Ying.",
+        "ja": "鋭い眼差しと深藍の髪を持つ兄。現在は無属性だが、妹・白影と互いの能力を模倣・再構成し合う特異な絆を持つ。"
+      }
+    },
+    {
+      "id": "traveler_female",
+      "name": { "zh-TW": "白影", "en": "Bai Ying", "ja": "白影（ハクエイ）" },
+      "title": { "zh-TW": "異界胞妹・無相雙子", "en": "Outworld Younger Sister", "ja": "異界の妹・無相の双子" },
+      "elementId": "none",
+      "classId": "none",
+      "weaponType": "sword",
+      "birthday": { "zh-TW": "未知", "en": "Unknown", "ja": "不明" },
+      "portrait": "images/world3d/baiying_avatar.jpg",
+      "baseStats": { "hp": 1120, "atk": 120, "def": 64, "critRate": 0.14, "stoneEfficiency": 1.08 },
+      "talents": [
+        { "id": "t_na", "name": { "zh-TW": "未消化古劍・瞬斬", "en": "Dragon-Belly Swift Slash", "ja": "龍腹の古剣・瞬斬" }, "desc": { "zh-TW": "以幹練敏捷的劍步揮舞自龍腹取得之劍進行三段疾斬。", "en": "Agile 3-hit combo using the sword recovered from the dragon.", "ja": "龍の腹から得た剣で放つ俊敏な三段斬撃。" } },
+        { "id": "t_es", "name": { "zh-TW": "雙子鏡像・破空閃", "en": "Twin Mirror Flash", "ja": "双子鏡像・破空閃" }, "desc": { "zh-TW": "重現哥哥藍硯的銳利劍勢，瞬間斬出交錯無相劍波。", "en": "Mirrors Lan Yan's fierce strike into a cross-wave slash.", "ja": "兄・藍硯の鋭い剣勢を再現し交差斬撃を放つ。" } },
+        { "id": "t_pass", "name": { "zh-TW": "同源重構共鳴", "en": "Sibling Reconstruction Link", "ja": "同源再構成共鳴" }, "desc": { "zh-TW": "每提升 1 階重構率，全技能傷害與魔力利用效率同步成長。", "en": "Each Reconstruction tier scales skill output and mana efficiency.", "ja": "再構成率1段階ごとにスキル威力と魔力効率が上昇。" } }
+      ],
+      "reconstructions": [
+        { "tier": 1, "pct": 16, "title": { "zh-TW": "初階鏡像", "en": "Initial Mirror", "ja": "初期鏡像" }, "effect": { "zh-TW": "普攻與瞬斬傷害 +12%", "en": "Normal combo DMG +12%", "ja": "通常連斬ダメージ +12%" } },
+        { "tier": 2, "pct": 33, "title": { "zh-TW": "銳鋒重現", "en": "Keen Edge Echo", "ja": "鋭鋒再現" }, "effect": { "zh-TW": "衝刺後下次攻擊暴擊傷害 +25%", "en": "Post-dash Crit DMG +25%", "ja": "ダッシュ後次撃の会心ダメージ +25%" } },
+        { "tier": 3, "pct": 50, "title": { "zh-TW": "視界疊合", "en": "Converged Sight", "ja": "視界重畳" }, "effect": { "zh-TW": "在自己眼中映現哥哥身影，暴擊率 +8%", "en": "Crit Rate +8%", "ja": "会心率 +8%" } },
+        { "tier": 4, "pct": 66, "title": { "zh-TW": "高效迴路", "en": "Efficient Circuit", "ja": "高効率回路" }, "effect": { "zh-TW": "魔石轉換效率 +18%，吸熱修補加速", "en": "Stone efficiency +18%", "ja": "魔石変換効率 +18%" } },
+        { "tier": 5, "pct": 83, "title": { "zh-TW": "雙子代打", "en": "Consciousness Handoff", "ja": "意識交代" }, "effect": { "zh-TW": "戰技冷卻 -20%，額外觸發一次藍硯重斬", "en": "Skill CD -20% with brother phantom strike", "ja": "スキルCT -20%＋兄の残影斬撃" } },
+        { "tier": 6, "pct": 100, "title": { "zh-TW": "完全重構・白藍同調", "en": "100% Reconstruction", "ja": "完全再構成・白藍同調" }, "effect": { "zh-TW": "完全重現對方戰技與身體操控，全攻擊力 +28%", "en": "Full twin mastery, ATK +28%", "ja": "完全再構成達成・全攻撃力 +28%" } }
+      ],
+      "lore": {
+        "zh-TW": "淺冰藍髮、沉著幹練的少女，身著外星高科技純白連體短裙與機能戰靴。與哥哥藍硯在天界對抗發光神明時撕裂次元裂縫。目前為無屬性，與哥哥同樣擁有模仿學習、甚至讓對方意識接管自身軀體的驚人天賦。",
+        "en": "Composed ice-blue-haired younger sister in sleek alabaster alien combat dress. Currently elementless, capable of mirroring and reconstructing Lan Yan's abilities.",
+        "ja": "浅い氷藍の髪を持つ冷静で有能な妹。現在は無属性だが、兄・藍硯の技を模倣・再構成し、意識の交代すら可能な異能を秘める。"
+      }
+    },
+    {
+      "id": "kohaku_hanabi",
+      "name": { "zh-TW": "紅蓮 悸火", "en": "Guren Kika", "ja": "紅蓮 悸火" },
+      "title": { "zh-TW": "失憶的烈炎法師・動量特化者", "en": "Amnesiac Flame Mage", "ja": "記憶喪失の烈炎魔導師" },
+      "elementId": "flame",
+      "classId": "mage",
+      "weaponType": "catalyst",
+      "birthday": { "zh-TW": "未知", "en": "Unknown", "ja": "不明" },
+      "portrait": "images/companions/kohaku_happy.png",
+      "baseStats": { "hp": 1460, "atk": 168, "def": 82, "critRate": 0.18, "stoneEfficiency": 1.25 },
+      "talents": [
+        { "id": "t_na", "name": { "zh-TW": "緋焰法器・花火法彈", "en": "Crimson Catalyst Volley", "ja": "緋炎法器・花火弾" }, "desc": { "zh-TW": "驅動浮游法器凝結烈炎火花，朝遠方目標連續射出三段追蹤烈炎法彈。", "en": "Channels her floating catalyst to launch a 3-stage barrage of blazing flame orbs.", "ja": "浮遊法器から烈炎の火花を紡ぎ、遠距離へ三連の炎弾を放つ。" } },
+        { "id": "t_es", "name": { "zh-TW": "受限動量外放・紅蓮碎星", "en": "Sealed Crimson Meteor", "ja": "制限運動量外放・紅蓮砕星" }, "desc": { "zh-TW": "以法器引導聚氧烈炎與外放動量引爆星火法陣；全盛期足以令巨岩化作滅國隕石。", "en": "Unleashes an oxygen-fed crimson catalyst blast infused with kinetic momentum.", "ja": "法器で聚氧の烈炎と運動量を束ねて星火法陣を爆ぜさせる。" } },
+        { "id": "t_pass", "name": { "zh-TW": "記憶殘響・聚氧燃星", "en": "Amnesiac Flame Resonance", "ja": "記憶の残響・聚氧燃星" }, "desc": { "zh-TW": "每提升 1 階重構率，逐步解封烈炎法術倍率與魔石熱能回饋效率。", "en": "Reconstruction gradually unseals her flame catalyst power and Magic Stone feedback.", "ja": "再構成率の上昇に伴い烈炎法術の威力と魔石変換効率が蘇る。" } }
+      ],
+      "reconstructions": [
+        { "tier": 1, "pct": 16, "title": { "zh-TW": "動量初醒", "en": "Velocity Spark", "ja": "運動量覚醒" }, "effect": { "zh-TW": "自身移速與攻速 +10%", "en": "Move & attack speed +10%", "ja": "移動・攻撃速度 +10%" } },
+        { "tier": 2, "pct": 33, "title": { "zh-TW": "外放記憶", "en": "Projected Impulse", "ja": "外放記憶" }, "effect": { "zh-TW": "技能衝擊範圍擴大，攻擊力 +14%", "en": "Skill AoE expanded, ATK +14%", "ja": "スキル範囲拡大・攻撃力 +14%" } },
+        { "tier": 3, "pct": 50, "title": { "zh-TW": "破音障步", "en": "Supersonic Step", "ja": "音速歩法" }, "effect": { "zh-TW": "暴擊率 +10%", "en": "Crit Rate +10%", "ja": "会心率 +10%" } },
+        { "tier": 4, "pct": 66, "title": { "zh-TW": "高溫摩擦", "en": "Thermal Impact", "ja": "高熱摩擦" }, "effect": { "zh-TW": "魔石轉換效率 +20%", "en": "Stone efficiency +20%", "ja": "魔石変換効率 +20%" } },
+        { "tier": 5, "pct": 83, "title": { "zh-TW": "隕星雛形", "en": "Meteor Fragment", "ja": "隕星雛形" }, "effect": { "zh-TW": "戰技冷卻 -22%，爆發傷害 +22%", "en": "Skill CD -22%, Burst +22%", "ja": "スキルCT -22%・爆発ダメージ +22%" } },
+        { "tier": 6, "pct": 100, "title": { "zh-TW": "紅蓮記憶解封（部分）", "en": "Crimson Unseal (Partial)", "ja": "紅蓮記憶解放（部分）" }, "effect": { "zh-TW": "重現全盛期一角之動量外放，全傷害 +35%", "en": "Unlocks a glimpse of prime momentum, DMG +35%", "ja": "全盛期の一端を再現・全ダメージ +35%" } }
+      ],
+      "lore": {
+        "zh-TW": "極為罕見的「攻擊型特化者」。固有能力為透過魔力注入「動量」：起初僅用於強化自身速度，領悟外放後，只需對巨岩灌注極大動量砸落地面，產生的衝擊、高溫與地震便如隕石般輕易毀滅一整座國家。然而如今她失去記憶、力量嚴重衰弱，僅能使出往昔的一小部分。",
+        "en": "An extraordinarily rare offensive specialist whose unique power injects kinetic momentum. At her prime, a single momentum-charged boulder could devastate an entire nation like a meteor—yet she is currently amnesiac and severely weakened.",
+        "ja": "極希少な攻撃型特化者。魔力で『運動量』を注入する能力を持ち、全盛期は巨岩を隕石のごとく叩きつけ一国を滅ぼし得たが、現在は記憶を失い力の大半が封じられている。"
+      }
+    },
+    { "id": "aria_frost", "name": { "zh-TW": "冰霜劍姬・艾莉雅", "en": "Aria", "ja": "アリア" }, "title": { "zh-TW": "酸蝕制冰魔導劍士", "en": "Cryo-Acid Blade", "ja": "酸蝕制氷剣士" }, "elementId": "acid", "classId": "warrior", "birthday": { "zh-TW": "1 月 19 日", "en": "Jan 19", "ja": "1月19日" }, "baseStats": { "hp": 1240, "atk": 146, "def": 74, "critRate": 0.15, "stoneEfficiency": 1.32 } },
+    { "id": "ren_thunder", "name": { "zh-TW": "雷鳴浪人・蓮", "en": "Ren", "ja": "レン" }, "title": { "zh-TW": "自由電子疾影刺客", "en": "Electro Assassin", "ja": "雷電の暗殺者" }, "elementId": "electro", "classId": "assassin", "birthday": { "zh-TW": "8 月 07 日", "en": "Aug 07", "ja": "8月7日" }, "baseStats": { "hp": 1140, "atk": 156, "def": 62, "critRate": 0.20, "stoneEfficiency": 1.15 } },
+    { "id": "lumina_star", "name": { "zh-TW": "星海聖女・露米娜", "en": "Lumina", "ja": "ルミナ" }, "title": { "zh-TW": "光輻神官", "en": "Radiant Cleric", "ja": "光輻の神官" }, "elementId": "light", "classId": "cleric", "birthday": { "zh-TW": "6 月 21 日", "en": "Jun 21", "ja": "6月21日" }, "baseStats": { "hp": 1340, "atk": 138, "def": 78, "critRate": 0.12, "stoneEfficiency": 1.35 } },
+    { "id": "kaito_wind", "name": { "zh-TW": "疾風遊俠・海斗", "en": "Kaito", "ja": "カイト" }, "title": { "zh-TW": "鑽石碳晶遊俠工匠", "en": "Carbon Artisan Ranger", "ja": "金剛の工匠弓兵" }, "elementId": "diamond", "classId": "archer_artisan", "birthday": { "zh-TW": "3 月 12 日", "en": "Mar 12", "ja": "3月12日" }, "baseStats": { "hp": 1210, "atk": 130, "def": 70, "critRate": 0.14, "stoneEfficiency": 1.18 } },
+    { "id": "mika_flame", "name": { "zh-TW": "熾焰魔導・美佳", "en": "Mika", "ja": "ミカ" }, "title": { "zh-TW": "烈炎聚氧法師", "en": "Oxygen Flame Mage", "ja": "烈炎の魔導師" }, "elementId": "flame", "classId": "mage", "birthday": { "zh-TW": "11 月 03 日", "en": "Nov 03", "ja": "11月3日" }, "baseStats": { "hp": 1090, "atk": 144, "def": 58, "critRate": 0.16, "stoneEfficiency": 1.22 } }
+  ]
+}

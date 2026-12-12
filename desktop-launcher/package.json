@@ -1,0 +1,50 @@
+{
+  "name": "lzhcard-launcher",
+  "version": "1.0.0",
+  "description": "LZHCard Windows 官方電腦啟動器（自動下載、更新、驗證修復並啟動正式服／測試服電腦版主程式）",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win --dir -c.win.signAndEditExecutable=false",
+    "build:win": "electron-builder --win nsis -c.win.signAndEditExecutable=false"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lzhcard.launcher",
+    "productName": "LZHCard Launcher",
+    "asar": true,
+    "directories": {
+      "output": "dist-launcher"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "LZHCard-Launcher-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "LZHCard Launcher",
+      "uninstallDisplayName": "LZHCard Launcher",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

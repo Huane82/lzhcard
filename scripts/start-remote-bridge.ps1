@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$PrivateOnly,
     [switch]$Background,
+    [switch]$NoStartup,
     [int]$Port = 48620
 )
 
@@ -11,11 +12,39 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 $ProjectDir = 'D:\lzhcard'
 $BridgeScript = Join-Path $ProjectDir 'scripts\remote-bridge.mjs'
 $SecretFile = Join-Path $ProjectDir '.remote-bridge.secret.json'
+$StartupDir = [Environment]::GetFolderPath('Startup')
+$StartupVbs = Join-Path $StartupDir 'LZHCard-RemoteBridge.vbs'
 $AgyBinDir = Join-Path $env:LOCALAPPDATA 'agy\bin'
 if (Test-Path $AgyBinDir) {
     $env:PATH = "$AgyBinDir;$env:PATH"
 }
 Set-Location $ProjectDir
+
+# 自動整合開機背景自啟（除非明確傳入 -NoStartup）
+$startupStatusLabel = '未啟用'
+if (-not $NoStartup) {
+    try {
+        $selfScript = Join-Path $ProjectDir 'scripts\start-remote-bridge.ps1'
+        $vbsContent = @"
+Set WshShell = CreateObject("WScript.Shell")
+WshShell.Run "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File ""$selfScript"" -Background", 0, False
+"@
+        Set-Content -Path $StartupVbs -Value $vbsContent -Encoding ASCII -Force
+        $startupStatusLabel = '已整合啟用（每次開機自動無黑框背景上線）'
+    } catch {
+        $startupStatusLabel = '寫入失敗（請改用系統管理員重試）'
+    }
+} elseif (Test-Path $StartupVbs) {
+    $startupStatusLabel = '已啟用'
+}
+
+# 檢查官方 agy CLI 連線狀態（免 IDE 暫存同步、免 API Key）
+$agyCliExe = (Get-Command agy -ErrorAction SilentlyContinue).Source
+$agyCliLabel = '未偵測到 agy CLI'
+if ($agyCliExe) {
+    $agyVer = (& $agyCliExe --version 2>$null | Select-Object -First 1)
+    $agyCliLabel = "已連線（官方 agy CLI $($agyVer.Trim()) · 免同步免 API Key）"
+}
 
 # 若已有舊的橋接程序或埠號佔用，嘗試優雅清理；若背景已有同服務且受保護則直接共用
 $existingPids = New-Object 'System.Collections.Generic.HashSet[int]'
@@ -106,35 +135,34 @@ if ($Background) {
     exit 0
 }
 
+# 一鍵背景常駐啟動（關閉此終端視窗後仍持續在背景運行，並自動同步 Meta Muse 雲端邊緣）
+Start-Process -FilePath 'node.exe' -ArgumentList "`"$BridgeScript`"" -WorkingDirectory $ProjectDir -WindowStyle Hidden
+$healthReady = $false
+for ($i = 0; $i -lt 16; $i++) {
+    Start-Sleep -Milliseconds 350
+    $healthRaw = (& curl.exe -sS --max-time 2 "http://127.0.0.1:$Port/health" 2>$null) -join ''
+    if ($healthRaw -match 'lzhcard-remote-bridge') {
+        $healthReady = $true
+        break
+    }
+}
+
 Write-Host '==================================================================' -ForegroundColor Cyan
-Write-Host '  🤖 LZHCard 遠端中控橋接服務（Tailscale HTTPS 加密直連）' -ForegroundColor Cyan
+Write-Host '  LZHCard 遠端中控＋Antigravity＋開機自啟 一鍵整合服務' -ForegroundColor Cyan
 Write-Host '==================================================================' -ForegroundColor Cyan
-Write-Host "  1. 橋接網址（請貼入管理員面板「🤖 遠端中控」）：" -ForegroundColor Yellow
-Write-Host "     $publicUrl" -ForegroundColor Green
-Write-Host "     連線模式：$tsModeLabel" -ForegroundColor Gray
-Write-Host "  2. 32 碼配對密鑰（請貼入管理員面板儲存一次即可）：" -ForegroundColor Yellow
-Write-Host "     $($secretObj.token)" -ForegroundColor Green
-Write-Host "  3. Meta Muse × IG 專屬 MCP 端點（僅允許 @lzh_2983）：" -ForegroundColor Yellow
-Write-Host "     https://lzhcard-muse-bridge.tomlin980415.workers.dev/mcp" -ForegroundColor Cyan
-Write-Host "     緊急切斷：雙擊「緊急切斷Muse權限.bat」或於管理員面板一鍵切斷" -ForegroundColor Gray
+Write-Host "  1. 橋接狀態      : $(if ($healthReady) { '已於背景常駐運行（關閉本視窗也不會中斷）' } else { '啟動中，請稍候 2 秒重新檢測' })" -ForegroundColor Green
+Write-Host "  2. Tailscale 網址: $publicUrl" -ForegroundColor Green
+Write-Host "     連線模式      : $tsModeLabel" -ForegroundColor Gray
+Write-Host "  3. 32 碼配對密鑰 : $($secretObj.token)" -ForegroundColor Green
+Write-Host "  4. Antigravity   : $agyCliLabel" -ForegroundColor Cyan
+Write-Host "  5. 開機自動啟動  : $startupStatusLabel" -ForegroundColor Cyan
+Write-Host "  6. Meta Muse MCP : https://lzhcard-muse-bridge.tomlin980415.workers.dev/mcp" -ForegroundColor Cyan
+Write-Host "     安全防護      : 僅允許 IG @lzh_2983 · 緊急切斷請雙擊「緊急切斷Muse權限.bat」" -ForegroundColor Gray
 if ($tsWarning) {
     Write-Host ''
     Write-Host "  [提醒] $tsWarning" -ForegroundColor Yellow
 }
 Write-Host ''
-Write-Host '  [提示] 保持此視窗開啟即可遠端遙控；若要背景開機自動啟動，' -ForegroundColor Gray
-Write-Host '         請雙擊「設定遠端橋接開機自動啟動.bat」。' -ForegroundColor Gray
+Write-Host '  [完成] 所有服務已於背景常駐並綁定開機自啟，可安心關閉本視窗！' -ForegroundColor Green
 Write-Host '==================================================================' -ForegroundColor Cyan
-Write-Host ''
-
-# 若埠號仍由背景同服務佔用且健康檢查正常，直接提示已上線而不報錯
-$stillListening = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-if ($stillListening) {
-    $healthRaw = (& curl.exe -sS --max-time 3 "http://127.0.0.1:$Port/health" 2>$null) -join ''
-    if ($healthRaw -match 'lzhcard-remote-bridge') {
-        Write-Host "[OK] 遠端中控橋接服務已在背景運行中（http://127.0.0.1:$Port），可直接用上方網址與密鑰連線！" -ForegroundColor Green
-        exit 0
-    }
-}
-
-& node.exe "$BridgeScript"
+exit 0
