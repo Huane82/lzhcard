@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$BuildLauncher,
     [switch]$BuildGameZip,
+    [switch]$InteractiveGameRelease,
     [ValidateSet('prod', 'staging')]
     [string]$Channel = 'staging',
     [string]$GameVersion = '',
@@ -9,7 +10,28 @@
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::InputEncoding  = [System.Text.Encoding]::UTF8
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+if ($InteractiveGameRelease) {
+    Write-Host '==========================================================' -ForegroundColor Cyan
+    Write-Host '  LZHCard 電腦版遊戲更新封包建置與發布工具' -ForegroundColor Cyan
+    Write-Host '==========================================================' -ForegroundColor Cyan
+    Write-Host ''
+    Write-Host '請選擇要建置的頻道：'
+    Write-Host '  [1] 測試服 (staging) — 預設推薦，先驗證無誤'
+    Write-Host '  [2] 正式服 (prod)    — 僅於測試服驗證完成後使用'
+    Write-Host ''
+    $chChoice = Read-Host '請輸入選項 (1 或 2，預設 1)'
+    $Channel = if ($chChoice -eq '2') { 'prod' } else { 'staging' }
+    Write-Host ''
+    $pubChoice = Read-Host '是否打包完成後直接透過 GitHub CLI 上傳至 GitHub Releases？(y/N)'
+    if ($pubChoice -match '^[yY]$') { $PublishGitHub = $true }
+    $BuildGameZip = $true
+    $OpenOutput = $true
+    Write-Host ''
+    Write-Host "即將執行：頻道=$Channel PublishGitHub=$PublishGitHub" -ForegroundColor Yellow
+}
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 $LauncherDir = Join-Path $RootDir 'desktop-launcher'

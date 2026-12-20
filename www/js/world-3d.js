@@ -16,10 +16,13 @@
         if (MODS.Engine && typeof MODS.Engine.normalizeQuality === 'function') {
             return MODS.Engine.normalizeQuality(q);
         }
-        const s = String(q || 'high').toLowerCase();
+        const s = String(q || '').toLowerCase();
+        if (s === 'ultra' || s === '4k' || s === 'ultra4k') return 'ultra';
         if (s === 'low') return 'low';
         if (s === 'mid' || s === 'medium') return 'medium';
-        return 'high';
+        if (s === 'high') return 'high';
+        const isMob = typeof navigator !== 'undefined' && /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent || '');
+        return isMob ? 'high' : 'ultra';
     }
 
     function getUiLang() {
@@ -73,7 +76,7 @@
     function defaultSave() {
         const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent || '');
         return {
-            schemaVersion: 3,
+            schemaVersion: 4,
             prologueDone: false,
             pickedStarter: false,
             starterCharId: '',
@@ -111,7 +114,7 @@
             pity4: 0,
             pity5: 0,
             totalWishes: 0,
-            quality: isMobile ? 'medium' : 'high',
+            quality: isMobile ? 'high' : 'ultra',
             camSensitivity: 1.0
         };
     }
@@ -193,10 +196,11 @@
             if (raw) {
                 const parsedRaw = JSON.parse(raw);
                 const def = defaultSave();
+                const isMob = typeof navigator !== 'undefined' && /Android|iPhone|iPod|Mobile/i.test(navigator.userAgent || '');
                 const parsed = {
                     ...def,
                     ...parsedRaw,
-                    schemaVersion: 3,
+                    schemaVersion: 4,
                     prologueDone: typeof parsedRaw.prologueDone === 'boolean' ? parsedRaw.prologueDone : Boolean(parsedRaw.pickedStarter),
                     partyIds: Array.isArray(parsedRaw.partyIds) ? parsedRaw.partyIds.slice(0, 4) : [],
                     worldLevel: Math.max(1, Math.min(9, Number(parsedRaw.worldLevel) || 1)),
@@ -217,6 +221,10 @@
                     wishHistory: Array.isArray(parsedRaw.wishHistory) ? parsedRaw.wishHistory.slice(0, 300) : []
                 };
                 if (!parsedRaw.pityStandard5 && parsedRaw.pity5) parsed.pityStandard5 = parsed.pity5;
+                // v19.0 升級遷移：舊存檔（schemaVersion < 4）於桌面端自動無縫升級為「極致 4K」畫質！
+                if ((Number(parsedRaw.schemaVersion) || 0) < 4 && !isMob && (!parsedRaw.quality || parsedRaw.quality === 'high')) {
+                    parsed.quality = 'ultra';
+                }
                 parsed.quality = normalizeQuality(parsed.quality);
                 return sanitizeStarterLock(parsed);
             }
@@ -228,6 +236,8 @@
     let cloudSyncInFlight = false;
 
     let engine = null;
+    let activePrologueEngine = null;
+    let isTeleporting = false;
     let mapData = null;
     let playerRig = null;
     let huanGuide = null;
@@ -251,11 +261,14 @@
     let lastKnownPlayerPos = null;
     let lastKnownPlayerRotY = Math.PI;
     let nearestInteractable = null;
+    let interactionMgr = null;
     let lastPortalTriggerAt = 0;
     let examState = null;
     let examTickTimer = null;
     let landscapeSettleTimers = [];
     let vvResizeHandler = null;
+    let modalViewportBound = false;
+    let modalViewportListener = null;
     let cloudSyncPromise = null;
     let worldTimeStopped = false;
     let gcharSelectedId = '';
@@ -450,10 +463,36 @@
         }
     }
 
+    function bindModalViewportListeners() {
+        if (modalViewportBound) return;
+        modalViewportListener = () => syncForcedLandscapeCss({ deferFallback: false });
+        global.addEventListener('resize', modalViewportListener);
+        global.addEventListener('orientationchange', modalViewportListener);
+        if (global.visualViewport && typeof global.visualViewport.addEventListener === 'function') {
+            global.visualViewport.addEventListener('resize', modalViewportListener);
+        }
+        modalViewportBound = true;
+    }
+
+    function unbindModalViewportListeners() {
+        if (!modalViewportBound || !modalViewportListener) return;
+        global.removeEventListener('resize', modalViewportListener);
+        global.removeEventListener('orientationchange', modalViewportListener);
+        if (global.visualViewport && typeof global.visualViewport.removeEventListener === 'function') {
+            global.visualViewport.removeEventListener('resize', modalViewportListener);
+        }
+        modalViewportListener = null;
+        modalViewportBound = false;
+    }
+
     function readAccurateViewportSize() {
         const vv = global.visualViewport;
-        const w = Math.round((vv && vv.width) ? vv.width : (global.innerWidth || document.documentElement?.clientWidth || 800));
-        const h = Math.round((vv && vv.height) ? vv.height : (global.innerHeight || document.documentElement?.clientHeight || 480));
+        const rawIw = global.innerWidth || document.documentElement?.clientWidth || 800;
+        const rawIh = global.innerHeight || document.documentElement?.clientHeight || 480;
+        const cw = document.documentElement?.clientWidth || rawIw;
+        const ch = document.documentElement?.clientHeight || rawIh;
+        const w = Math.round((vv && vv.width) ? Math.min(vv.width, cw) : Math.min(rawIw, cw));
+        const h = Math.round((vv && vv.height) ? Math.min(vv.height, ch) : Math.min(rawIh, ch));
         return { w: Math.max(240, w), h: Math.max(240, h) };
     }
 
@@ -564,6 +603,9 @@
         if (engine && typeof engine.handleResize === 'function') {
             engine.handleResize();
         }
+        if (activePrologueEngine && typeof activePrologueEngine.handleResize === 'function') {
+            activePrologueEngine.handleResize();
+        }
     }
 
     function updatePortraitOverlayVisibility() {
@@ -576,7 +618,7 @@
         el = document.createElement('div');
         el.id = MODAL_ID;
         el.dataset.lzhFsIgnore = '1';
-        el.className = 'hidden fixed inset-0 z-[84] bg-black flex items-center justify-center overflow-hidden';
+        el.className = 'hidden fixed inset-0 z-[84] bg-black overflow-hidden';
         el.setAttribute('role', 'dialog');
         el.setAttribute('aria-modal', 'true');
         el.innerHTML = `<div id="lzhWorld3dHost" tabindex="-1" class="w-full h-full outline-none"></div>`;
@@ -1309,25 +1351,77 @@
             const wlMult = 1 + (Math.max(1, Number(save.worldLevel) || 1) - 1) * 0.15;
             const rewardCoins = Math.round((ent.type === 'boss' ? 200 : 65) * wlMult);
             const dropIng = ent.type === 'boss' ? 3 : 1;
-            worldStats.coinsEarned += rewardCoins;
-            save.ingredients = (Number(save.ingredients) || 0) + dropIng;
-            if (global.LZHGamification) {
-                global.LZHGamification.addCoins(rewardCoins, `動作討伐 ${ent.name}`);
-                if (ent.type === 'boss') global.LZHGamification.addCurrency('ciyaStones', 25, '擊敗深淵首領');
-            }
-            if (ent.type === 'boss') {
-                grantDungeonQuantumArmorRecognition('深淵首領');
-                if (global.LZHAchievements) global.LZHAchievements.unlock('abyss_slayer');
+            const dropX = ent.mesh ? ent.mesh.position.x : 0;
+            const dropZ = ent.mesh ? ent.mesh.position.z : 0;
+            const dropY = ent.mesh ? ent.mesh.position.y + 0.8 : 0.8;
+
+            // 原神式實體 3D 掉落物：怪物擊倒後噴出發光 3D 道具與稀有度光柱，玩家走近透過右側統一互動清單拾取！
+            if (interactionMgr && typeof interactionMgr.spawnLootDrop === 'function') {
+                interactionMgr.spawnLootDrop({
+                    kind: 'coin',
+                    rarity: ent.type === 'boss' ? 5 : 3,
+                    x: dropX,
+                    y: dropY,
+                    z: dropZ,
+                    label: tr(`拾取 金幣 ×${rewardCoins}`, `Pick up Coins ×${rewardCoins}`, `拾う コイン ×${rewardCoins}`),
+                    onCollect: () => {
+                        worldStats.coinsEarned += rewardCoins;
+                        if (global.LZHGamification) global.LZHGamification.addCoins(rewardCoins, `動作討伐 ${ent.name}`);
+                        if (playerRig && playerRig.triggerPickupAnim) playerRig.triggerPickupAnim();
+                        updateWorldHud();
+                    }
+                });
+                interactionMgr.spawnLootDrop({
+                    kind: 'potion',
+                    rarity: ent.type === 'boss' ? 4 : 3,
+                    x: dropX + 0.35,
+                    y: dropY,
+                    z: dropZ - 0.25,
+                    label: tr(`拾取 星界食材 ×${dropIng}`, `Pick up Ingredients ×${dropIng}`, `拾う 星界食材 ×${dropIng}`),
+                    onCollect: () => {
+                        save.ingredients = (Number(save.ingredients) || 0) + dropIng;
+                        persistSave();
+                        if (playerRig && playerRig.triggerPickupAnim) playerRig.triggerPickupAnim();
+                        updateWorldHud();
+                    }
+                });
+                if (ent.type === 'boss') {
+                    interactionMgr.spawnLootDrop({
+                        kind: 'crystal',
+                        rarity: 5,
+                        x: dropX - 0.35,
+                        y: dropY,
+                        z: dropZ + 0.3,
+                        label: tr('拾取 次亞石 ×25（首領戰利品）', 'Pick up Ciya Stones ×25', '拾う 次亜石 ×25'),
+                        onCollect: () => {
+                            if (global.LZHGamification) global.LZHGamification.addCurrency('ciyaStones', 25, '擊敗深淵首領');
+                            grantDungeonQuantumArmorRecognition('深淵首領');
+                            if (global.LZHAchievements) global.LZHAchievements.unlock('abyss_slayer');
+                            if (playerRig && playerRig.triggerPickupAnim) playerRig.triggerPickupAnim();
+                            persistSave();
+                            updateWorldHud();
+                        }
+                    });
+                }
+            } else {
+                worldStats.coinsEarned += rewardCoins;
+                save.ingredients = (Number(save.ingredients) || 0) + dropIng;
+                if (global.LZHGamification) {
+                    global.LZHGamification.addCoins(rewardCoins, `動作討伐 ${ent.name}`);
+                    if (ent.type === 'boss') global.LZHGamification.addCurrency('ciyaStones', 25, '擊敗深淵首領');
+                }
+                if (ent.type === 'boss') {
+                    grantDungeonQuantumArmorRecognition('深淵首領');
+                    if (global.LZHAchievements) global.LZHAchievements.unlock('abyss_slayer');
+                }
             }
             if (ent.id) {
                 if (!save.worldEntities) save.worldEntities = {};
                 save.worldEntities[ent.id] = { defeatedAt: Date.now(), count: ((save.worldEntities[ent.id]?.count) || 0) + 1 };
             }
             persistSave();
-            spawnFloatingDmg(tr(`食材 +${dropIng}`, `Ing +${dropIng}`, `食材 +${dropIng}`), '#34D399');
-            showWorldNotice(ent.type === 'boss'
-                ? tr(`擊敗 ${ent.name} · 金幣 +${rewardCoins} · 次亞石 +25 · 星界食材 +${dropIng}`, `Defeated ${ent.name} +${rewardCoins} Coins · +25 Ciya · +${dropIng} Ing`, `${ent.name}撃破 ＋${rewardCoins}コイン・食材+${dropIng}`)
-                : tr(`擊敗 ${ent.name} · 金幣 +${rewardCoins} · 星界食材 +${dropIng}`, `Defeated ${ent.name} +${rewardCoins} Coins · +${dropIng} Ing`, `${ent.name}撃破 ＋${rewardCoins}コイン・食材+${dropIng}`));
+            spawnFloatingDmg(tr('掉落戰利品！', 'LOOT DROPPED!', 'ドロップ！'), '#FDE047');
+            showWorldNotice(tr(`擊敗 ${ent.name}！靠近發光掉落物即可拾取戰利品`, `Defeated ${ent.name}! Walk close to glowing drops to pick up.`, `${ent.name}を撃破！近くのドロップアイテムを拾おう`));
             // 16~30 秒後於安全原點重生怪物，確保不重疊建築
             const respawnRef = ent;
             setTimeout(() => {
@@ -1477,20 +1571,26 @@
             const homeZ = typeof ent.homeZ === 'number' ? ent.homeZ : mz;
             const distHome = Math.hypot(mx - homeX, mz - homeZ);
 
-            // 若玩家離開領地或進室內，怪物脫戰並返回安全原點
+            // 若玩家在城鎮隱形安全區內、圖書館內，或離開怪物領地，怪物立刻停止追擊並退回野外原點（絕不進城、不向玩家提示安全區）
             const insideLib = typeof mapData.isInsideLibrary === 'function' && mapData.isInsideLibrary(pPos.x, pPos.z);
-            if (insideLib || distHome > 18.5 || (distPlayer > (ent.aggroRange || 11) + 5.5 && ent.aiState !== 'windup')) {
+            const playerInSafeZone = typeof mapData.isInsideSafeZone === 'function' && mapData.isInsideSafeZone(pPos.x, pPos.z, 0);
+            if (insideLib || playerInSafeZone || distHome > 24.0 || (distPlayer > (ent.aggroRange || 11) + 6.0 && ent.aiState !== 'windup')) {
                 ent.aiState = 'idle';
                 if (ent.teleGroup) ent.teleGroup.visible = false;
                 if (distHome > 0.45 && ent.type === 'slime') {
                     const hx = (homeX - mx) / distHome;
                     const hz = (homeZ - mz) / distHome;
-                    const step = Math.min(distHome, 3.2 * dt);
+                    const step = Math.min(distHome, 3.6 * dt);
                     const safePos = mapData.resolveMonsterCollisions(mx + hx * step, mz + hz * step, ent.radius || 1.05);
                     ent.mesh.position.x = safePos.x;
                     ent.mesh.position.z = safePos.z;
                     ent.baseY = mapData.getTerrainHeightAt(safePos.x, safePos.z);
                     ent.mesh.rotation.y = Math.atan2(hx, hz);
+                    // 脫戰返回過程中自然回復血量
+                    if (ent.hp < ent.maxHp) {
+                        ent.hp = Math.min(ent.maxHp, ent.hp + ent.maxHp * 0.16 * dt);
+                        if (ent.hp >= ent.maxHp && ent.hpGroup) ent.hpGroup.visible = false;
+                    }
                 }
                 continue;
             }
@@ -1606,6 +1706,12 @@
             pr.mesh.rotation.y += dt * 5;
             const dHit = Math.hypot(pr.mesh.position.x - pPos.x, pr.mesh.position.z - pPos.z);
             const yOk = Math.abs(pr.mesh.position.y - (pPos.y + 0.95)) < 1.35;
+            const projInSafeZone = typeof mapData.isInsideSafeZone === 'function' && mapData.isInsideSafeZone(pr.mesh.position.x, pr.mesh.position.z, 0);
+            if (projInSafeZone) {
+                try { engine.scene.remove(pr.mesh); } catch (_) {}
+                enemyProjectiles.splice(i, 1);
+                continue;
+            }
             if (!blocked && dHit <= pr.hitRadius && yOk) {
                 applyPlayerDamage(pr.dmg, pr.attackerName, nowEpoch);
                 try { engine.scene.remove(pr.mesh); } catch (_) {}
@@ -2014,6 +2120,13 @@
         lastByproducts = { dew: dewSum, shards: shardSum };
         if (count >= 10 && global.LZHAchievements) global.LZHAchievements.unlock('wish_master');
         renderSubOverlay();
+        const host = document.getElementById('lzhWorld3dHost');
+        if (host && MODS.Cutscenes && typeof MODS.Cutscenes.playWishAnimation === 'function') {
+            void MODS.Cutscenes.playWishAnimation(host, results, {
+                poolType,
+                byproducts: lastByproducts
+            });
+        }
         return true;
     }
 
@@ -2088,7 +2201,15 @@
         lastByproducts = null;
         pendingWishConvert = null;
         showWishHistory = false;
-        if (huanGuide) huanGuide.visible = (name === 'settings');
+        if (huanGuide) huanGuide.visible = true;
+        if (controller && typeof controller.setPauseMenuMode === 'function') {
+            controller.setPauseMenuMode(name === 'settings');
+        }
+        // 開啟暫停選單時暫時隱藏底部戰鬥 HUD 按鈕，讓右側 4K 實景與 3D 狐安氣泡完全清爽零重疊！
+        for (const hid of ['lzhW3dActionDock', 'lzhW3dJoyZone', 'lzhW3dBottomHpDock']) {
+            const el = document.getElementById(hid);
+            if (el) el.style.visibility = (name === 'settings') ? 'hidden' : '';
+        }
         renderSubOverlay();
     }
 
@@ -2098,12 +2219,19 @@
             MODS.GenshinUI.disposeActiveStage();
         }
         subPanel = '';
-        if (huanGuide) huanGuide.visible = false;
+        if (huanGuide) huanGuide.visible = true;
+        if (controller && typeof controller.setPauseMenuMode === 'function') {
+            controller.setPauseMenuMode(false);
+        }
+        for (const hid of ['lzhW3dActionDock', 'lzhW3dJoyZone', 'lzhW3dBottomHpDock']) {
+            const el = document.getElementById(hid);
+            if (el) el.style.visibility = '';
+        }
         const box = document.getElementById('lzhW3dSubOverlay');
         if (box) {
             box.classList.add('hidden');
-            box.classList.remove('p-0');
-            box.classList.add('p-4');
+            box.classList.remove('p-0', 'bg-transparent');
+            box.classList.add('p-4', 'bg-black/60', 'backdrop-blur-sm');
         }
         focusWorldViewport();
     }
@@ -2260,12 +2388,18 @@
                     const wpObj = MODS.WorldSystems.MAP_WAYPOINTS.find((w) => w.id === wpId);
                     closeSubPanel();
                     if (!wpObj) return;
+                    const destName = (wpObj.name && (wpObj.name[getUiLang()] || wpObj.name['zh-TW'])) || '';
                     if (wpObj.enterLibrary) {
-                        enterLibraryInterior(false);
+                        void performWorldTeleport(-4.6, 6.5, {
+                            destinationName: destName,
+                            onArrived: () => { enterLibraryInterior(false); }
+                        });
                         return;
                     }
-                    if (controller) controller.teleportTo(wpObj.x, wpObj.z);
-                    showWorldNotice(tr(`已傳送至：${wpObj.name['zh-TW']}`, `Teleported to ${wpObj.name.en}`, `${wpObj.name.ja}へワープしました`));
+                    void performWorldTeleport(wpObj.x, wpObj.z, {
+                        destinationName: destName,
+                        noticeText: tr(`已傳送至：${wpObj.name['zh-TW']}`, `Teleported to ${wpObj.name.en}`, `${wpObj.name.ja}へワープしました`)
+                    });
                 };
             }
             const quickCook = document.getElementById('lzhW3dMapQuickCookBtn');
@@ -2754,15 +2888,21 @@
             const descBtn = document.getElementById('lzhSetPreviewDescentBtn');
             if (descBtn) descBtn.onclick = () => { closeSubPanel(); if (MODS.Cutscenes && engine && playerRig) void MODS.Cutscenes.playReEntrySoulDescent(engine, playerRig, document.getElementById('lzhWorld3dHost'), (v) => { worldTimeStopped = Boolean(v); }); };
             const unstuckBtn = document.getElementById('lzhSetUnstuckBtn');
-            if (unstuckBtn) unstuckBtn.onclick = () => { if (controller) controller.teleportTo(0, 4); closeSubPanel(); showWorldNotice(tr('已脫困並傳送回新手村中央廣場', 'Teleported to Village Plaza', '始まりの村広場へ戻りました')); };
+            if (unstuckBtn) unstuckBtn.onclick = () => {
+                closeSubPanel();
+                void performWorldTeleport(0, 10, {
+                    destinationName: tr('新手村中央廣場', 'Starter Village Plaza', '始まりの村・中央広場'),
+                    noticeText: tr('已脫困並傳送回新手村中央廣場', 'Teleported to Village Plaza', '始まりの村広場へ戻りました')
+                });
+            };
             return;
         }
         if (subPanel === 'settings') {
-            box.classList.remove('p-4');
-            box.classList.add('p-0');
+            box.classList.remove('p-4', 'bg-black/60', 'backdrop-blur-sm');
+            box.classList.add('p-0', 'bg-transparent');
         } else {
-            box.classList.remove('p-0');
-            box.classList.add('p-4');
+            box.classList.remove('p-0', 'bg-transparent');
+            box.classList.add('p-4', 'bg-black/60', 'backdrop-blur-sm');
         }
         if (subPanel === 'exam') {
             renderExamHallOverlay(box);
@@ -2943,6 +3083,76 @@
         updateWorldHud();
     }
 
+    async function performWorldTeleport(x, z, opts = {}) {
+        if (isTeleporting || !controller || !engine) return false;
+        isTeleporting = true;
+        const host = document.getElementById('lzhWorld3dHost');
+        const destName = opts.destinationName || tr('目標錨點', 'Destination', '目的地');
+        const prevStopped = worldTimeStopped;
+        worldTimeStopped = true;
+        clearEnemyProjectiles();
+
+        try {
+            if (playerRig && typeof playerRig.spawnSkillBurst === 'function') {
+                playerRig.spawnSkillBurst(0x0A84FF);
+            }
+            const doSyncMove = async (setStatus) => {
+                if (typeof setStatus === 'function') {
+                    setStatus(tr('正在等待目標區地圖與 3D 建築資源載入...', 'Waiting for target area models & terrain...', '移動先マップと建築を読み込み中...'));
+                }
+                if (mapData && typeof mapData.whenReady === 'function') {
+                    await mapData.whenReady(2600);
+                }
+                if (!controller || !engine) return;
+                controller.teleportTo(x, z);
+                if (mapData && typeof mapData.forceSyncArea === 'function') {
+                    mapData.forceSyncArea(x, z);
+                }
+                if (engine && typeof engine.updateShadowFocus === 'function') {
+                    engine.updateShadowFocus(x, z);
+                }
+                // 推進 3 幀 WebGL 預熱，確保目標區域鏡頭、光照與貼圖完全穩定後才淡出過場
+                if (typeof setStatus === 'function') {
+                    setStatus(tr('正在同步視角與光照渲染...', 'Warming up destination shaders...', 'カメラとライティングを同期中...'));
+                }
+                for (let f = 0; f < 3; f++) {
+                    await new Promise((r) => requestAnimationFrame(r));
+                    try {
+                        if (controller && typeof controller.step === 'function') {
+                            controller.step(0.016, performance.now(), { locked: true });
+                        }
+                        if (mapData && typeof mapData.forceSyncArea === 'function') {
+                            mapData.forceSyncArea(x, z);
+                        }
+                        if (engine && typeof engine.renderFrame === 'function') {
+                            engine.renderFrame();
+                        }
+                    } catch (_) {}
+                }
+            };
+
+            if (MODS.Cutscenes && typeof MODS.Cutscenes.playTeleportTransition === 'function' && host) {
+                await MODS.Cutscenes.playTeleportTransition(host, {
+                    destinationName: destName,
+                    minHoldMs: Number(opts.minHoldMs) || 680,
+                    onMidpoint: doSyncMove
+                });
+            } else {
+                await doSyncMove();
+            }
+
+            if (playerRig && typeof playerRig.spawnSkillBurst === 'function') {
+                playerRig.spawnSkillBurst(0x38BDF8);
+            }
+            if (opts.noticeText) showWorldNotice(opts.noticeText);
+            if (typeof opts.onArrived === 'function') opts.onArrived();
+            return true;
+        } finally {
+            worldTimeStopped = prevStopped;
+            isTeleporting = false;
+        }
+    }
+
     function teleportAndChallengeAbyssBoss() {
         if (!mapData || !controller) return;
         const boss = mapData.entities.find((e) => e.type === 'boss');
@@ -2950,8 +3160,10 @@
         boss.alive = true;
         boss.hp = boss.maxHp;
         boss.mesh.visible = true;
-        controller.teleportTo(0, -24.5);
-        startCombat(boss);
+        void performWorldTeleport(0, -62, {
+            destinationName: tr('北境深淵遺跡高台', 'Abyss Ruins Plateau', '北境・深淵遺跡の高台'),
+            onArrived: () => { startCombat(boss); }
+        });
     }
 
     async function bootWorldView(initialFocus = '') {
@@ -3055,7 +3267,73 @@
         engine = createdEngine;
 
         mapData = MODS.MapVillage.buildVillageMap(engine);
-        huanGuide = MODS.CharacterLoader.createHuanGuideMesh(engine.THREE, engine.scene);
+        huanGuide = MODS.CharacterLoader.createHuanGuideMesh(engine.THREE, engine.scene, engine);
+
+        // 全遊戲統一原神式右側靠近拾取與互動清單（涵蓋怪物掉落物、寶箱、NPC、水晶、圖書館與考試廳）
+        interactionMgr = MODS.InteractionSystem
+            ? MODS.InteractionSystem.createInteractionManager({
+                mountEl: host,
+                engine,
+                getTerrainHeight: (x, z) => (mapData ? mapData.getTerrainHeightAt(x, z) : 0),
+                onLootToast: (label) => showWorldNotice(label)
+            })
+            : null;
+
+        if (interactionMgr && mapData && Array.isArray(mapData.entities)) {
+            for (const ent of mapData.entities) {
+                if (ent.type === 'slime' || ent.type === 'boss') continue;
+                const icon = ent.type === 'chest' ? 'chest'
+                    : (ent.type === 'crystal' ? 'crystal'
+                        : (ent.type === 'library_npc' || ent.type === 'library_door' ? 'book' : 'talk'));
+                interactionMgr.register({
+                    id: 'ent_' + (ent.id || Math.random()),
+                    getPos: () => ent.mesh && ent.mesh.position,
+                    radius: ent.type === 'chest' ? 2.9 : 3.6,
+                    priority: ent.type === 'chest' ? 12 : 4,
+                    icon,
+                    rarity: ent.rarity || (ent.type === 'crystal' ? 4 : 3),
+                    label: ent.type === 'chest' ? tr(`開啟 ${ent.name}`, `Open ${ent.name}`, `${ent.name}を開く`) : ent.name,
+                    isEnabled: () => Boolean(ent.alive && !(ent.type === 'chest' && ent.opened) && !combatState && !subPanel && !(global.LZHLibrary && global.LZHLibrary.isOpen && global.LZHLibrary.isOpen())),
+                    onInteract: () => {
+                        if (ent.type === 'chest' && !ent.opened) {
+                            ent.opened = true;
+                            if (typeof ent.setOpenedVisual === 'function') ent.setOpenedVisual();
+                            if (playerRig && playerRig.triggerPickupAnim) playerRig.triggerPickupAnim();
+                            const cPos = ent.mesh.position;
+                            const coins = ent.rarity >= 5 ? 180 : 95;
+                            const stones = ent.rarity >= 5 ? 40 : 20;
+                            interactionMgr.spawnLootDrop({
+                                kind: 'crystal',
+                                rarity: ent.rarity || 4,
+                                x: cPos.x + 0.4,
+                                y: cPos.y + 0.9,
+                                z: cPos.z + 0.3,
+                                label: tr(`拾取 次亞石 ×${stones}`, `Pick up Ciya Stones ×${stones}`, `拾う 次亜石 ×${stones}`),
+                                onCollect: () => {
+                                    if (global.LZHGamification) global.LZHGamification.addCurrency('ciyaStones', stones, `開啟寶箱 ${ent.name}`);
+                                    updateWorldHud();
+                                }
+                            });
+                            interactionMgr.spawnLootDrop({
+                                kind: 'coin',
+                                rarity: 4,
+                                x: cPos.x - 0.4,
+                                y: cPos.y + 0.9,
+                                z: cPos.z - 0.2,
+                                label: tr(`拾取 金幣 ×${coins}`, `Pick up Coins ×${coins}`, `拾う コイン ×${coins}`),
+                                onCollect: () => {
+                                    if (global.LZHGamification) global.LZHGamification.addCoins(coins, `開啟寶箱 ${ent.name}`);
+                                    updateWorldHud();
+                                }
+                            });
+                            showWorldNotice(tr(`已開啟 ${ent.name}！靠近發光戰利品拾取獎勵`, `Opened ${ent.name}! Walk close to loot.`, `${ent.name}を開封！戦利品を拾おう`));
+                            return;
+                        }
+                        handleInteractWithEntity(ent);
+                    }
+                });
+            }
+        }
 
         controller = MODS.Controller.createWorldController({
             engine,
@@ -3069,6 +3347,7 @@
             onSkillHitEntity: handleSkillHitEntity,
             onMagicStoneRepair: triggerMagicStoneRepair,
             onInteractKey: () => {
+                if (interactionMgr && interactionMgr.triggerPrimary()) return true;
                 if (nearestInteractable && handleInteractWithEntity(nearestInteractable)) return true;
                 return false;
             },
@@ -3146,8 +3425,8 @@
                 if (pPos) {
                     const mmDot = document.getElementById('lzhW3dMiniMapPlayer');
                     if (mmDot) {
-                        mmDot.style.left = `${Math.max(10, Math.min(90, 50 + (pPos.x / 52) * 44)).toFixed(1)}%`;
-                        mmDot.style.top = `${Math.max(10, Math.min(90, 50 + (pPos.z / 52) * 44)).toFixed(1)}%`;
+                        mmDot.style.left = `${Math.max(8, Math.min(92, 50 + (pPos.x / 118) * 44)).toFixed(1)}%`;
+                        mmDot.style.top = `${Math.max(8, Math.min(92, 50 + (pPos.z / 118) * 44)).toFixed(1)}%`;
                     }
                 }
 
@@ -3186,14 +3465,13 @@
                     }
                 }
                 nearestInteractable = nearest;
-                if (promptEl) {
+                // 統一由原神式右側靠近互動清單接管所有拾取／NPC／寶箱／掉落物顯示，隱藏舊版底部膠囊鈕
+                if (interactionMgr && pPos) {
                     const blockedNow = Boolean(combatState || subPanel || (global.LZHLibrary && global.LZHLibrary.isOpen && global.LZHLibrary.isOpen()));
-                    if (nearest && !blockedNow) {
-                        promptEl.textContent = nearest.name;
-                        promptEl.classList.remove('hidden');
-                    } else {
-                        promptEl.classList.add('hidden');
-                    }
+                    interactionMgr.update(dt, blockedNow ? null : pPos, now / 1000);
+                }
+                if (promptEl) {
+                    promptEl.classList.add('hidden');
                 }
             }
 
@@ -3236,6 +3514,10 @@
         rigBuildSeq += 1;
         worldBootSeq += 1;
         nearestInteractable = null;
+        if (interactionMgr) {
+            try { interactionMgr.dispose(); } catch (_) {}
+            interactionMgr = null;
+        }
         if (animFrameId) {
             cancelAnimationFrame(animFrameId);
             animFrameId = null;
@@ -3329,9 +3611,14 @@
             bootWorldView(initialFocus);
             return;
         }
+        syncForcedLandscapeCss({ deferFallback: false });
         await MODS.Cutscenes.playFirstTimePrologue(host, {
             forcedCharId: isReplay ? (save.starterCharId || save.equippedCharId || 'traveler_male') : '',
             quality: save.quality || 'medium',
+            onEngineReady: (pe) => {
+                activePrologueEngine = pe || null;
+                if (activePrologueEngine) syncForcedLandscapeCss({ deferFallback: false });
+            },
             onChooseStarter: (picked) => {
                 if (save.pickedStarter && save.starterCharId) return;
                 const other = getOtherStarterId(picked);
@@ -3376,8 +3663,10 @@
         sanitizeStarterLock(save);
         const el = ensureModal();
         el.classList.remove('hidden');
-        el.classList.add('flex');
+        el.classList.add('block');
+        if (document.documentElement) document.documentElement.classList.add('lzh-w3d-open-html');
         if (document.body) document.body.classList.add('lzh-w3d-open');
+        bindModalViewportListeners();
         lockLandscapeIfSupported();
         if (global.LZHTelemetry) global.LZHTelemetry.track('world3d_enter', { focus: initialFocus || 'explore' });
         const installed = !global.LZHOfflineResources || global.LZHOfflineResources.isPackInstalled('world-3d-pack');
@@ -3410,13 +3699,16 @@
 
     function close() {
         disposeThree();
+        unbindModalViewportListeners();
         unlockOrientationIfSupported();
+        if (document.documentElement) document.documentElement.classList.remove('lzh-w3d-open-html');
         if (document.body) document.body.classList.remove('lzh-w3d-open');
         const el = document.getElementById(MODAL_ID);
         if (el) {
             el.classList.add('hidden');
-            el.classList.remove('flex');
+            el.classList.remove('block', 'flex');
         }
+        activePrologueEngine = null;
     }
 
     if (typeof document !== 'undefined') {
@@ -3596,6 +3888,33 @@
             }));
         },
         getPlayerHpState: () => ({ hp: worldStats.hp, maxHp: worldStats.maxHp }),
-        teleportTo: (x, z) => (controller && controller.teleportTo ? controller.teleportTo(x, z) : false)
+        teleportTo: (x, z) => (controller && controller.teleportTo ? controller.teleportTo(x, z) : false),
+        teleportWithAnim: (x, z, name) => performWorldTeleport(x, z, { destinationName: name || '' }),
+        previewWishAnim: (rarity = 5, count = 10) => {
+            const host = document.getElementById('lzhWorld3dHost');
+            if (!host || !MODS.Cutscenes || typeof MODS.Cutscenes.playWishAnimation !== 'function') return false;
+            const charPool = getCharPool();
+            const kika = charPool.find((c) => c.id === 'kohaku_hanabi') || { id: 'kohaku_hanabi', name: '紅蓮 悸火', rarity: 5 };
+            const sample = [];
+            for (let i = 0; i < Math.max(1, Number(count) || 1); i++) {
+                if (i === 0 && rarity >= 5) sample.push({ kind: 'char', item: kika, rarity: 5, isNew: true, dewBonus: 0, shardBonus: 0 });
+                else if (i === 1 && rarity >= 4) sample.push({ kind: 'weapon', item: { id: 'crimson_catalyst_4', name: tr('星焰琉璃法典', 'Starflame Codex', '星焔の法典'), rarity: 4 }, rarity: 4, isNew: true, dewBonus: 0, shardBonus: 2 });
+                else sample.push({ kind: 'weapon', item: { id: 'refine_blade_3', name: tr('祭典精鋼鍛刀', 'Shrine Forged Blade', '祭典精鋼の太刀'), rarity: 3 }, rarity: 3, isNew: false, dewBonus: 15, shardBonus: 0 });
+            }
+            return MODS.Cutscenes.playWishAnimation(host, sample, { poolType: 'limited', byproducts: { dew: 120, shards: 2 } });
+        },
+        getMapInfo: () => ({
+            worldRadius: mapData && mapData.getWorldRadius ? mapData.getWorldRadius() : 118,
+            isMapReady: Boolean(mapData && mapData.isMapReady && mapData.isMapReady()),
+            isInsideSafeZone: (x, z) => Boolean(mapData && mapData.isInsideSafeZone && mapData.isInsideSafeZone(x, z, 0)),
+            monsters: mapData && mapData.entities ? mapData.entities.filter((e) => e.type === 'slime' || e.type === 'boss').map((e) => ({
+                id: e.id,
+                name: e.name,
+                type: e.type,
+                x: Number(e.homeX ?? e.mesh?.position?.x ?? 0),
+                z: Number(e.homeZ ?? e.mesh?.position?.z ?? 0),
+                inSafeZone: Boolean(mapData.isInsideSafeZone && mapData.isInsideSafeZone(e.homeX ?? 0, e.homeZ ?? 0, 0))
+            })) : []
+        })
     };
 })(typeof window !== 'undefined' ? window : globalThis);

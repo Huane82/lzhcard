@@ -1023,24 +1023,66 @@ body.lzh-admin-mode #lzhAdminFullscreenShell {
   box-shadow: none !important;
 }
 
-/* v16.5.0：大世界強制全螢幕橫向防跑版（改採 visualViewport CSS 變數取代 iOS 易飄移之 100vh/100vw，且同步維持圖書館／閱讀器／兌換彈窗方向一致） */
+/* v18.3.0：大世界強制全螢幕橫向防跑版（徹底封閉於 #world3dModal 內，杜絕 844px 旋轉前寬度撐寬 body 造成手機半邊縮放露底） */
+html.lzh-w3d-open-html,
+body.lzh-w3d-open {
+  overflow: hidden !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  height: 100% !important;
+  max-height: 100dvh !important;
+  overscroll-behavior: none !important;
+}
+
 body.lzh-w3d-open #world3dModal {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
-  width: var(--lzh-w3d-w, 100vw) !important;
-  height: var(--lzh-w3d-h, 100dvh) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  display: block !important;
   overflow: hidden !important;
+  contain: layout size style !important;
+  background: #000 !important;
   padding: 0 !important;
+  margin: 0 !important;
+}
+
+body.lzh-w3d-open #lzhWorld3dHost {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
 }
 
 body.lzh-w3d-css-landscape #world3dModal {
   overflow: hidden !important;
   padding: 0 !important;
   display: block !important;
+  contain: layout size style !important;
 }
 
-body.lzh-w3d-css-landscape #lzhWorld3dHost,
+/* 關鍵修復：#lzhWorld3dHost 保持 position:absolute 封閉在 #world3dModal 內部，絕不將 844px 布局寬度外溢至 document 撐爆手機視口 */
+body.lzh-w3d-css-landscape #lzhWorld3dHost {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--lzh-w3d-h, 100dvh) !important;
+  height: var(--lzh-w3d-w, 100vw) !important;
+  max-width: none !important;
+  max-height: none !important;
+  transform: rotate(90deg) translateY(-100%) !important;
+  transform-origin: top left !important;
+}
+
 body.lzh-w3d-css-landscape #lzhLibraryFullscreenModal,
 body.lzh-w3d-css-landscape #lzhBookReaderFullscreenModal,
 body.lzh-w3d-css-landscape #dailyMissionsModal {
@@ -1051,6 +1093,7 @@ body.lzh-w3d-css-landscape #dailyMissionsModal {
   bottom: auto !important;
   width: var(--lzh-w3d-h, 100dvh) !important;
   height: var(--lzh-w3d-w, 100vw) !important;
+  max-width: none !important;
   max-height: var(--lzh-w3d-w, 100vw) !important;
   transform: rotate(90deg) translateY(-100%) !important;
   transform-origin: top left !important;

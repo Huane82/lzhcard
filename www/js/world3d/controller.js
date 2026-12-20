@@ -16,7 +16,7 @@
     const GRAVITY = -28.0;
     const JUMP_IMPULSE = 11.4;
     const PLAYER_RADIUS = 0.56;
-    const WORLD_BOUND = 54;
+    const WORLD_BOUND = 118;
     const IFRAME_MS = 380;
     const STEP_OFFSET = 0.48;
     const MAX_SLOPE_TAN = Math.tan((42 * Math.PI) / 180);
@@ -33,6 +33,7 @@
 
         let playerRig = null;
         let huanGuide = null;
+        let pauseMenuMode = false;
 
         // 位置與物理動量狀態（原神式鏡頭距離範圍 2.8m ~ 11.5m）
         const CAM_DIST_MIN = 2.8;
@@ -259,12 +260,14 @@
             attackQueued = false;
             attackHitChecked = false;
 
-            // 軟鎖定前方 5.2m 內的最近目標（有目標則柔和轉身面向；無目標一樣自由朝面前空揮！）
+            // 僅軟鎖定合理距離內敵人（近戰 3.8m / 法器 10.5m），逼真動作手感絕不超遠距離自動轉頭吸怪
             const pg = playerRig.playerGroup;
+            const isCatalyst = ch && (ch.weaponType === 'catalyst' || ch.customRig === 'guren_kika');
             let bestTarget = null;
-            let bestDist = 5.4;
+            let bestDist = isCatalyst ? 10.5 : 3.85;
             for (const ent of mapData.entities) {
                 if (!ent.alive) continue;
+                if (ent.type !== 'slime' && ent.type !== 'boss') continue;
                 const d = pg.position.distanceTo(ent.mesh.position);
                 if (d < bestDist) {
                     bestDist = d;
@@ -406,21 +409,33 @@
 
                 if (attackTimer > 0) {
                     attackTimer = Math.max(0, attackTimer - dt);
-                    // 揮擊前段觸發命中偵測
+                    // 真實空間近戰碰撞箱＋揮斬扇形角判定（近戰必須真正走近並朝向目標揮劍才有效；法器採前方鎖定射程！）
                     if (!attackHitChecked && attackTimer <= attackDuration * 0.6) {
                         attackHitChecked = true;
+                        const isCatalyst = ch && (ch.weaponType === 'catalyst' || ch.customRig === 'guren_kika');
+                        const maxReach = isCatalyst ? 11.2 : 2.85;
+                        const minCos = isCatalyst ? 0.52 : 0.22; // 近戰前方 ±77° 刀光扇區，背後無效！
+                        const fwdX = Math.sin(pg.rotation.y);
+                        const fwdZ = Math.cos(pg.rotation.y);
                         let hitEnt = null;
-                        let hitDist = 4.6;
+                        let bestSurfaceDist = maxReach;
                         for (const e of mapData.entities) {
                             if (!e.alive) continue;
-                            const d = pg.position.distanceTo(e.mesh.position);
-                            if (d < hitDist) {
-                                hitDist = d;
-                                hitEnt = e;
+                            if (e.type !== 'slime' && e.type !== 'boss') continue;
+                            const dx = e.mesh.position.x - pg.position.x;
+                            const dz = e.mesh.position.z - pg.position.z;
+                            const horizDist = Math.hypot(dx, dz);
+                            const surfaceDist = Math.max(0, horizDist - (e.radius || 0.95));
+                            if (surfaceDist > bestSurfaceDist) continue;
+                            if (horizDist > 0.35) {
+                                const dot = (dx * fwdX + dz * fwdZ) / horizDist;
+                                if (dot < minCos) continue;
                             }
+                            bestSurfaceDist = surfaceDist;
+                            hitEnt = e;
                         }
                         if (hitEnt && typeof onAttackHitEntity === 'function') {
-                            hitstopUntil = nowMs + 50;
+                            hitstopUntil = nowMs + 48;
                             onAttackHitEntity(hitEnt, comboStep);
                         }
                     }
@@ -598,13 +613,31 @@
             camera.lookAt(pg.position.x, lookY, pg.position.z);
             engine.updateShadowFocus(pg.position.x, pg.position.z);
 
-            // 派蒙式嚮導「狐安」僅於設定選單開啟時漂浮在角色肩旁
+            // 派蒙式 51 骨動畫 3D 小狐嚮導「狐安」：
+            // 探索時常駐漂浮於角色右肩後方；開啟暫停選單時立刻飛到畫面右側前景、正對鏡頭伴隨顯示！
             if (huanGuide && huanGuide.visible) {
-                const hx = pg.position.x + Math.cos(yaw) * 1.15 + Math.sin(yaw) * 0.9;
-                const hz = pg.position.z - Math.sin(yaw) * 1.15 + Math.cos(yaw) * 0.9;
-                const hy = pg.position.y + 1.68 + Math.sin(nowMs * 0.0045) * 0.14;
-                huanGuide.position.lerp(new THREE.Vector3(hx, hy, hz), 0.18);
-                huanGuide.lookAt(camera.position.x, hy, camera.position.z);
+                if (pauseMenuMode) {
+                    const camFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+                    const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+                    const targetPos = camera.position.clone()
+                        .addScaledVector(camFwd, 2.45)
+                        .addScaledVector(camRight, 0.52);
+                    targetPos.y -= 0.08 - Math.sin(nowMs * 0.0045) * 0.055;
+                    huanGuide.position.lerp(targetPos, 0.24);
+                    huanGuide.scale.lerp(new THREE.Vector3(0.76, 0.76, 0.76), 0.18);
+                    huanGuide.lookAt(camera.position.x, targetPos.y + 0.06, camera.position.z);
+                    huanGuide.rotateY(-0.34);
+                } else {
+                    const hx = pg.position.x + Math.cos(yaw) * 1.12 + Math.sin(yaw) * 0.72;
+                    const hz = pg.position.z - Math.sin(yaw) * 1.12 + Math.cos(yaw) * 0.72;
+                    const hy = pg.position.y + 1.38 + Math.sin(nowMs * 0.0042) * 0.09;
+                    huanGuide.position.lerp(new THREE.Vector3(hx, hy, hz), 0.14);
+                    huanGuide.scale.lerp(new THREE.Vector3(0.88, 0.88, 0.88), 0.15);
+                    huanGuide.lookAt(camera.position.x, hy, camera.position.z);
+                }
+                if (huanGuide.userData && typeof huanGuide.userData.updateGuide === 'function') {
+                    huanGuide.userData.updateGuide(dt, nowMs / 1000);
+                }
             }
 
             if (typeof onHudTick === 'function') {
@@ -930,13 +963,24 @@
             vz = 0;
             vy = 0;
             isGrounded = true;
-            const y = mapData.getSurfaceHeightAt(x, z, 10);
-            playerRig.playerGroup.position.set(x, y, z);
+            const limit = (mapData && typeof mapData.getWorldRadius === 'function') ? mapData.getWorldRadius() : WORLD_BOUND;
+            const cx = Math.max(-limit, Math.min(limit, Number(x) || 0));
+            const cz = Math.max(-limit, Math.min(limit, Number(z) || 0));
+            const y = mapData.getSurfaceHeightAt(cx, cz, 24);
+            playerRig.playerGroup.position.set(cx, y, cz);
             camPosInitialized = false;
+            if (mapData && typeof mapData.forceSyncArea === 'function') {
+                mapData.forceSyncArea(cx, cz);
+            }
+        }
+
+        function setPauseMenuMode(active) {
+            pauseMenuMode = Boolean(active);
         }
 
         return {
             setRig,
+            setPauseMenuMode,
             setSensitivity,
             setCameraConfig,
             setCamDist,

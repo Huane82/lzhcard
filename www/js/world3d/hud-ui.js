@@ -220,7 +220,7 @@
                 </div>
 
                 <!-- 右下角：純圖示動作操作群（已移除傳送鈕，純動作 RPG 揮砍／法器／戰技／衝刺／跳躍／魔石） -->
-                <div class="absolute bottom-6 right-5 flex items-end gap-3 z-10" style="padding-bottom:env(safe-area-inset-bottom,0px); padding-right:env(safe-area-inset-right,0px);">
+                <div id="lzhW3dActionDock" class="absolute bottom-6 right-5 flex items-end gap-3 z-10" style="padding-bottom:env(safe-area-inset-bottom,0px); padding-right:env(safe-area-inset-right,0px);">
                     <div class="flex flex-col items-end gap-2.5">
                         <div class="flex items-center gap-2.5">
                             <button type="button" id="lzhW3dStoneRepairBtn" title="${tr('吸熱修補魔石／更換備用魔石 (R)', 'Heat-Drain Stone Repair (R)', '魔石吸熱修復 (R)')}"
@@ -403,14 +403,11 @@
                         </div>
                     </div>
 
-                    <!-- 右側開放空間：狐安拉出面板後的靈動浮空登場與氣泡（點擊空白返回大世界） -->
-                    <div id="lzhW3dPauseBackdropClose" class="flex-1 h-full flex items-center justify-start pl-4 sm:pl-8 cursor-pointer">
-                        <div class="lzh-huan-fox-pull hidden sm:flex flex-col items-center justify-center gap-3 w-52 text-center pointer-events-none">
-                            <div class="w-32 h-32 flex items-center justify-center">
-                                <img src="images/companions/fox_pet_happy_cutout.png" onerror="this.src='images/companions/fox_pet_happy.png'" alt="Hu-an" class="w-full h-full object-contain drop-shadow-[0_12px_28px_rgba(10,132,255,0.35)] lzh-kohaku-breathe">
-                            </div>
-                            <div class="px-3.5 py-2.5 rounded-2xl bg-[#0B0E17]/90 backdrop-blur-xl border border-white/15 text-slate-100 text-[11px] font-semibold leading-relaxed shadow-2xl">
-                                <div class="text-[10px] font-extrabold text-[#38BDF8] mb-0.5">${tr('嚮導・狐安', 'Guide · Hu-an', 'ガイド・こあん')}</div>
+                    <!-- 右側透明開放 4K 實景區：51 骨動畫 3D 小狐「狐安」直接於 3D 場景前景靈動漂浮，下方搭配高對比暗曜氣泡（點擊空白返回） -->
+                    <div id="lzhW3dPauseBackdropClose" class="flex-1 h-full flex items-end justify-center pb-14 sm:pb-16 px-6 cursor-pointer">
+                        <div class="lzh-huan-fox-pull hidden sm:flex flex-col items-center justify-end gap-2 max-w-xs text-center pointer-events-none">
+                            <div class="px-4 py-2.5 rounded-2xl backdrop-blur-xl text-slate-100 text-[11.5px] font-semibold leading-relaxed shadow-[0_14px_34px_rgba(0,0,0,0.65)]" style="background:rgba(11,14,23,0.92);border:1px solid rgba(56,189,248,0.35);">
+                                <div class="text-[10px] font-extrabold text-[#38BDF8] mb-0.5">${tr('嚮導・狐安（3D 伴飛）', 'Guide · Hu-an', 'ガイド・こあん')}</div>
                                 <div>${huanText}</div>
                             </div>
                         </div>

@@ -64,17 +64,10 @@ const res = await fetch(best, { headers: { Authorization: `Bearer ${HF_TOKEN}` }
 if (!res.ok) throw new Error(`下載失敗 HTTP ${res.status}`);
 const rawBuf = Buffer.from(await res.arrayBuffer());
 
-// 直接複用 13 骨標準人形自動綁骨流程
-const rigScript = path.join(ROOT, 'scripts', 'rig-twins-glb.mjs');
-const tmpRaw = path.join(ROOT, 'www', 'assets-3d', 'characters', '_tmp_baiying_raw.glb');
-fs.writeFileSync(tmpRaw, rawBuf);
+// 直接匯入 13 骨標準人形自動綁骨函式，記憶體內一次寫入並驗證檔案大小
+import { autoRigAPoseGlb } from './rig-twins-glb.mjs';
 console.log(`[HF 3D] 下載完成 (${(rawBuf.length / 1048576).toFixed(2)} MB)，開始自動綁定 13 骨權重...`);
-if (fs.existsSync(rigScript)) {
-    const { execFileSync } = await import('node:child_process');
-    execFileSync(process.execPath, [rigScript, tmpRaw, OUT_GLB, '1.66'], { stdio: 'inherit' });
-    fs.unlinkSync(tmpRaw);
-} else {
-    fs.renameSync(tmpRaw, OUT_GLB);
-}
-console.log(`[HF 3D] 完成！白影模型已寫入：${OUT_GLB}`);
+const riggedBuf = autoRigAPoseGlb(rawBuf, 1.66);
+fs.writeFileSync(OUT_GLB, riggedBuf);
+console.log(`[HF 3D] 完成！白影 13 骨高精度模型已寫入：${OUT_GLB} (${(riggedBuf.length / 1048576).toFixed(2)} MB)`);
 process.exit(0);

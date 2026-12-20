@@ -87,7 +87,8 @@
         bell: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
         monitor: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
         help: '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-        check: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+        check: '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        transfer: '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>'
     };
 
     // ===== 全螢幕管理員導覽狀態 =====
@@ -469,6 +470,9 @@
     function closeAdminConsole() {
         isAdminModeOpen = false;
         stopRemotePolling();
+        if (global.LZHAdminQuickDrop && typeof global.LZHAdminQuickDrop.close === 'function') {
+            global.LZHAdminQuickDrop.close();
+        }
         if (document.body) document.body.classList.remove('lzh-admin-mode');
         const shell = document.getElementById('lzhAdminFullscreenShell');
         if (shell) shell.innerHTML = '';
@@ -585,6 +589,7 @@
         } else if (activeTab === 'toolkit') {
             if (activeSubView === 'builder') refreshRemoteHubAll().then(() => isAdminModeOpen && renderAdminShell());
             else if (activeSubView === 'analytics') fetchAdminTelemetry().then(() => isAdminModeOpen && renderAdminShell());
+            else if (!activeSubView && !remoteStatus) refreshRemoteHubAll().then(() => isAdminModeOpen && renderAdminShell());
         } else if (activeTab === 'settings') {
             refreshRemoteHubAll().then(() => isAdminModeOpen && renderAdminShell());
             fetchMuseBridgeStatus(false).then(() => isAdminModeOpen && renderAdminShell());
@@ -1782,11 +1787,23 @@
             const isOnline = Boolean(remoteStatus && remoteStatus.ok);
             const buildRunning = Boolean(remoteBuildJob && remoteBuildJob.status === 'running');
             const tsRunning = Boolean(remoteStatus?.testStudio?.running);
+            const qdStats = remoteStatus?.quickDrop;
+            const qdTotal = (Number(qdStats?.fileCount) || 0) + (Number(qdStats?.textCount) || 0);
             return `
                 <div class="max-w-2xl mx-auto space-y-6">
                     <div>
                         <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1 mb-2.5">${trRem('開發與維運工具', 'Build, Testing & Telemetry', '開発・テスト・運用ツール')}</div>
                         <div class="space-y-3">
+                            ${renderAppleGroupCard({
+                                id: 'quick-drop',
+                                icon: SVG.transfer,
+                                iconBg: 'bg-teal-500/12 text-teal-600 dark:text-teal-400',
+                                title: trRem('跨網無損互傳', 'Quick Drop (Lossless)', 'クロスネット無劣化転送'),
+                                desc: trRem('手機與電腦 4G/5G 跨網直傳無損原圖、任意檔案（上限 2GB）、純文字與系統剪貼簿雙向同步', 'Lossless photos, any file up to 2GB, text & Windows clipboard sync over Wi-Fi or 4G/5G', 'Wi-Fi・4G/5G経由で元画像・最大2GB任意ファイル・テキスト＆PCクリップボードを無劣化同期'),
+                                badge: isOnline
+                                    ? (qdTotal > 0 ? trRem(`${qdTotal} 項`, `${qdTotal} items`, `${qdTotal} 件`) : trRem('已連線', 'Online', '接続済'))
+                                    : trRem('未連線', 'Offline', '未接続')
+                            })}
                             ${renderAppleGroupCard({
                                 id: 'world3d-editor',
                                 icon: SVG.globe,
@@ -4564,6 +4581,12 @@
                 if (sub === 'test-hub') {
                     if (global.LZHAdminTestHub && typeof global.LZHAdminTestHub.open === 'function') {
                         global.LZHAdminTestHub.open('sandbox');
+                        return;
+                    }
+                }
+                if (sub === 'quick-drop') {
+                    if (global.LZHAdminQuickDrop && typeof global.LZHAdminQuickDrop.open === 'function') {
+                        global.LZHAdminQuickDrop.open();
                         return;
                     }
                 }

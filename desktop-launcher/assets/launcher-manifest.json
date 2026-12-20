@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-12T12:45:00+08:00",
+  "updatedAt": "2026-12-16T21:10:00+08:00",
   "repo": "Huane82/lzhcard",
   "launcher": {
     "version": "1.0.0",
@@ -50,30 +50,30 @@
         "en": "Staging",
         "ja": "テストサーバー"
       },
-      "version": "18.2.0",
-      "releaseTag": "desktop-staging-v18.2.0",
-      "releaseDate": "2026-12-12",
+      "version": "19.0.0",
+      "releaseTag": "desktop-staging-v19.0.0",
+      "releaseDate": "2026-12-16",
       "exeName": "LZHCard 電腦版.exe",
       "launchArgs": ["--env=staging"],
-      "zipUrl": "https://github.com/Huane82/lzhcard/releases/download/desktop-staging-v18.2.0/LZHCard-Windows-staging-v18.2.0.zip",
+      "zipUrl": "https://github.com/Huane82/lzhcard/releases/download/desktop-staging-v19.0.0/LZHCard-Windows-staging-v19.0.0.zip",
       "fallbackWebUrl": "https://flashcards-5f514--staging-wbsphgxf.web.app/?env=staging",
       "sizeBytes": 0,
       "sha256": "",
       "changelog": {
         "zh-TW": [
-          "v18.1.0 搶先體驗：深曜黑狐安面板、3D 四人列陣隊伍配置、互動世界地圖與星火烹飪系統",
-          "修復自訂頭像還原為帳號原本頭像的雙向同步問題",
-          "全面強化電腦瀏覽器與桌面端鍵盤操控與焦點防護"
+          "v19.0.0 類原神大世界底層重構：全面升級 Ultra 4K 渲染管線（4096 軟陰影、SMAA、體積雲天空與 4K 分塊地貌）",
+          "全角色升級 VRM 101–125 骨動漫模型＋VRMA／AnimationMixer 真實動作機＋SpringBone 物理，同步重製 51 骨動畫小狐狐安、赤炎九尾妖狐惡魔與 31 骨裝甲冒險者",
+          "全遊戲統一原神右側靠近互動清單與實體 3D 掉落物、真實近戰距離與扇形揮劍判定、序章每句嚴格等待點擊並加入明確角色拋入傳送門特寫"
         ],
         "en": [
-          "v18.1.0 Staging Preview: Obsidian Hu-an Menu, 3D 4-Member Party Stage, World Map & Cooking",
-          "Fixed restoring original account avatar across 3D World and Profile",
-          "Hardened PC keyboard/mouse & IME input handling in 3D World"
+          "v19.0.0 Genshin-Class 3D World Overhaul: Ultra 4K pipeline (4096 soft shadows, SMAA, volumetric cloud sky & high-detail terrain)",
+          "Upgraded all playable avatars to 101–125 bone VRM anime models with real AnimationMixer & SpringBone physics, plus 51-bone animated Fox Hu-an, Nine-Tailed Fox Demon & 31-bone armored knights",
+          "Unified right-side Genshin proximity pickup list & 3D bouncing loot drops, true close-range melee hitboxes, strict line-by-line tap dialogue & explicit throw-into-portal cutscene"
         ],
         "ja": [
-          "v18.1.0 先行テスト：ダークこあんパネル、3Dチーム編成、ワールドマップ、料理システム",
-          "元のアカウントアイコンへ正しく復元できるよう双方向同期を修正",
-          "PCブラウザ・デスクトップ版のキーボード／IME操作を全面強化"
+          "v19.0.0 原神級3Dワールド全面刷新：Ultra 4K描画パイプライン（4096ソフトシャドウ・SMAA・雲海空・高精細地形）",
+          "全キャラを101〜125ボーンVRMアニメモデル＋AnimationMixer＋SpringBone物理へ刷新し、51ボーン狐こあん・九尾妖狐・31ボーン騎士冒険者を実装",
+          "全ゲーム統一の右側接近インタラクト＆3Dドロップ、リアル近接距離・扇形当たり判定、全セリフ毎タップ進行と次元門への投擲クローズアップ演出を搭載"
         ]
       }
     }

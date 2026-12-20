@@ -57,6 +57,26 @@ import {
     unblockMuseHandle,
     getMuseStatusForAdmin
 } from './muse-mcp-engine.mjs';
+import {
+    DROP_DIR,
+    FILE_RETENTION_DAYS,
+    initDropVault,
+    getDropState,
+    addDropText,
+    initDropUpload,
+    writeDropUploadChunk,
+    completeDropUpload,
+    abortDropUpload,
+    deleteDropItem,
+    clearDropItems,
+    runDropCleanup,
+    createDropStreamTicket,
+    verifyDropStreamTicket,
+    streamDropFile,
+    readWindowsClipboard,
+    writeWindowsClipboard,
+    openDropInExplorer
+} from './drop-vault.mjs';
 
 const PORT = Number(process.env.LZH_BRIDGE_PORT || 48620);
 const TEST_STUDIO_CONTROL_PORT = Number(process.env.LZH_TEST_STUDIO_CONTROL_PORT || 48622);
@@ -1306,8 +1326,9 @@ function setCorsHeaders(req, res) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-LZH-Bridge-Token');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-LZH-Bridge-Token, X-Drop-Offset');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length, Content-Range, Accept-Ranges, X-LZH-Drop-SHA256');
     res.setHeader('Access-Control-Max-Age', '600');
 }
 
@@ -1434,6 +1455,20 @@ const server = http.createServer(async (req, res) => {
         }
     }
 
+    // 跨網無損互傳：短效簽章票券原檔串流／預覽（支援 <img>、<video> Range 206 與 2GB 零記憶體串流下載）
+    const dropStreamMatch = pathname.match(/^\/api\/drop\/stream\/([a-zA-Z0-9_-]{4,64})$/);
+    if ((req.method === 'GET' || req.method === 'HEAD') && dropStreamMatch) {
+        const fileId = dropStreamMatch[1];
+        const ticket = urlObj.searchParams.get('ticket') || '';
+        const headerToken = String(req.headers['x-lzh-bridge-token'] || '');
+        const authed = (headerToken && verifyToken(headerToken)) || verifyDropStreamTicket(fileId, ticket, BRIDGE_SECRET.token);
+        if (!authed) {
+            return sendJson(res, 401, { ok: false, error: '下載票券無效或已過期，請重新點擊下載' });
+        }
+        const dl = urlObj.searchParams.get('dl') === '1';
+        return streamDropFile(req, res, fileId, { download: dl });
+    }
+
     // 所有 /api/* 端點皆強制核對 32 碼本機配對密鑰
     const token = String(req.headers['x-lzh-bridge-token'] || '');
     if (!verifyToken(token)) {
@@ -1491,6 +1526,14 @@ const server = http.createServer(async (req, res) => {
                 },
                 directEngine: getDirectEngineStatus(),
                 muse: getMuseStatusForAdmin(false),
+                quickDrop: (() => {
+                    try {
+                        const st = getDropState();
+                        return { dropDir: st.dropDir, retentionDays: st.retentionDays, ...st.stats };
+                    } catch (_) {
+                        return { dropDir: DROP_DIR, retentionDays: FILE_RETENTION_DAYS, totalBytes: 0, fileCount: 0, textCount: 0 };
+                    }
+                })(),
                 testStudio: tsStatus,
                 installers: {
                     iosZip: inspectInstallerFile('D:\\lzhcard-ios-ipa.zip'),
@@ -2102,6 +2145,102 @@ const server = http.createServer(async (req, res) => {
             return sendJson(res, 200, { ...result, muse: getMuseStatusForAdmin(false) });
         }
 
+        // 13. 跨網無損互傳（Quick Drop：4MB 原始二進位分塊直傳、2GB 上限、剪貼簿雙向同步、7天自動清理）
+        if (req.method === 'GET' && pathname === '/api/drop/state') {
+            const sinceRev = Number(urlObj.searchParams.get('since') || 0);
+            const state = getDropState();
+            if (sinceRev > 0 && sinceRev === state.revision) {
+                return sendJson(res, 200, { ok: true, unchanged: true, revision: state.revision, stats: state.stats });
+            }
+            return sendJson(res, 200, { ok: true, unchanged: false, ...state });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/text') {
+            const body = await readBodyJson(req, 1024 * 1024);
+            const item = addDropText({
+                text: body?.text,
+                sender: body?.sender || '未知裝置'
+            });
+            let clipboardSynced = false;
+            if (body?.syncClipboard) {
+                try {
+                    await writeWindowsClipboard(item.text);
+                    clipboardSynced = true;
+                } catch (_) {}
+            }
+            return sendJson(res, 200, { ok: true, item, clipboardSynced, revision: getDropState().revision });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/upload/init') {
+            const body = await readBodyJson(req, 65536);
+            const session = initDropUpload({
+                name: body?.name,
+                size: body?.size,
+                mime: body?.mime,
+                sender: body?.sender || '未知裝置'
+            });
+            return sendJson(res, 200, { ok: true, ...session });
+        }
+
+        const dropChunkMatch = pathname.match(/^\/api\/drop\/upload\/([a-zA-Z0-9_-]{6,64})\/chunk$/);
+        if (req.method === 'POST' && dropChunkMatch) {
+            const uploadId = dropChunkMatch[1];
+            const offset = Number(req.headers['x-drop-offset'] ?? urlObj.searchParams.get('offset') ?? 0);
+            const progress = await writeDropUploadChunk(uploadId, offset, req);
+            return sendJson(res, 200, { ok: true, ...progress });
+        }
+
+        const dropCompleteMatch = pathname.match(/^\/api\/drop\/upload\/([a-zA-Z0-9_-]{6,64})\/complete$/);
+        if (req.method === 'POST' && dropCompleteMatch) {
+            const item = await completeDropUpload(dropCompleteMatch[1]);
+            return sendJson(res, 200, { ok: true, item, revision: getDropState().revision });
+        }
+
+        const dropAbortMatch = pathname.match(/^\/api\/drop\/upload\/([a-zA-Z0-9_-]{6,64})$/);
+        if (req.method === 'DELETE' && dropAbortMatch) {
+            return sendJson(res, 200, { ok: true, ...abortDropUpload(dropAbortMatch[1]) });
+        }
+
+        const dropTicketMatch = pathname.match(/^\/api\/drop\/files\/([a-zA-Z0-9_-]{4,64})\/ticket$/);
+        if (req.method === 'POST' && dropTicketMatch) {
+            const ticketInfo = createDropStreamTicket(dropTicketMatch[1], BRIDGE_SECRET.token);
+            return sendJson(res, 200, { ok: true, ...ticketInfo });
+        }
+
+        const dropItemMatch = pathname.match(/^\/api\/drop\/items\/([a-zA-Z0-9_-]{4,64})$/);
+        if (req.method === 'DELETE' && dropItemMatch) {
+            const resDel = deleteDropItem(dropItemMatch[1]);
+            return sendJson(res, 200, { ok: true, ...resDel, revision: getDropState().revision });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/clear') {
+            const body = await readBodyJson(req).catch(() => ({}));
+            const resClr = clearDropItems(body?.scope || 'all');
+            return sendJson(res, 200, { ok: true, ...resClr, revision: getDropState().revision });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/cleanup') {
+            const resClean = runDropCleanup();
+            return sendJson(res, 200, { ok: true, ...resClean, revision: getDropState().revision });
+        }
+
+        if (req.method === 'GET' && pathname === '/api/drop/clipboard') {
+            const clip = await readWindowsClipboard();
+            return sendJson(res, 200, { ok: true, text: clip.text });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/clipboard') {
+            const body = await readBodyJson(req, 1024 * 1024);
+            const clipRes = await writeWindowsClipboard(String(body?.text ?? ''));
+            return sendJson(res, 200, { ok: true, ...clipRes });
+        }
+
+        if (req.method === 'POST' && pathname === '/api/drop/open-folder') {
+            const body = await readBodyJson(req).catch(() => ({}));
+            const openRes = openDropInExplorer(String(body?.fileId || ''));
+            return sendJson(res, 200, { ok: true, ...openRes });
+        }
+
         return sendJson(res, 404, { ok: false, error: `Not Found: ${pathname}` });
     } catch (err) {
         return sendJson(res, err.statusCode || 500, { ok: false, error: err.message || String(err) });
@@ -2131,6 +2270,8 @@ server.listen(PORT, HOST, () => {
     console.log(`  Antigravity: ${conn.configured ? '已載入連線設定（工作串歸併＋ask_question 解析）' : '待同步連線設定'}`);
     const museSt = getMuseStatusForAdmin(false);
     console.log(`  Meta Muse  : ${museSt.enabled ? `已就緒 (${museSt.mcpUrl} · 僅限 @${museSt.allowedIgHandles.join(', @')})` : '已緊急切斷封鎖'}`);
+    initDropVault();
+    console.log(`  無損互傳   : 已就緒 (${DROP_DIR} · 單檔上限 2GB · 保留 ${FILE_RETENTION_DAYS} 天)`);
     console.log(`  測試軟體   : 支援手機端遠端啟動與即時觸控串流 (Control Port ${TEST_STUDIO_CONTROL_PORT})`);
     console.log('==================================================================');
     void probeAgyCliInfo().then(() => fetchAgyUsage(false)).catch(() => {});

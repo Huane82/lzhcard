@@ -14,47 +14,75 @@
         return t * t * (3 - 2 * t);
     }
 
+    const WORLD_SIZE = 280;
+    const WORLD_HALF = 140;
+    const WORLD_PLAYABLE_RADIUS = 118;
+
+    // 城鎮隱形安全區純邏輯範圍（涵蓋新手村廣場、大圖書館、鐵匠鋪、旅館、鐘樓、市集、試煉神殿與周邊農舍；絕不對玩家顯示任何邊界線或提示）
+    const TOWN_SAFE_BOX = { minX: -34, maxX: 39, minZ: -24, maxZ: 27 };
+    const TOWN_SAFE_RADIUS = 34;
+
+    function isInsideSafeZone(x, z, pad = 0) {
+        const p = Number(pad) || 0;
+        if (Math.hypot(x, z) <= TOWN_SAFE_RADIUS + p) return true;
+        return (
+            x >= TOWN_SAFE_BOX.minX - p &&
+            x <= TOWN_SAFE_BOX.maxX + p &&
+            z >= TOWN_SAFE_BOX.minZ - p &&
+            z <= TOWN_SAFE_BOX.maxZ + p
+        );
+    }
+
+    function getStreamCenterX(z) {
+        return 23 + Math.sin(z * 0.045) * 4.5;
+    }
+
     /**
-     * 連續高程地形函數：
-     * - 中央新手村廣場（r <= 18）平坦好走
-     * - 東側 x ≈ 23 下挖為清澈溪谷
-     * - 北側 z < -28 平緩隆起為遺跡觀景與深淵魔王高地
-     * - 四周草原緩坡起伏形成層次遠景
+     * 連續高程地形函數（280m × 280m 四倍大世界）：
+     * - 中央新手村城鎮平緩開闊
+     * - 東側蜿蜒溪谷（z=0 恰好過石拱橋 x=23）
+     * - 北境 z < -54 平緩抬升為深淵古遺跡高台（祭壇位於 z = -74）
+     * - 南原野／東紅楓溪谷／西古石林層次丘陵，外圍 r > 104 自然山脊環抱
      */
     function getTerrainHeightAt(x, z) {
         const r = Math.hypot(x, z);
         let h = 0;
 
-        // 外圍丘陵起伏
-        const outerFactor = smoothstep(18, 34, r);
+        // 外圍丘陵起伏（城鎮外開始起伏）
+        const outerFactor = smoothstep(26, 48, r);
         const hill =
-            Math.sin(x * 0.085) * Math.cos(z * 0.085) * 1.45 +
-            Math.sin(x * 0.16 + 1.1) * Math.sin(z * 0.14 - 0.6) * 0.55;
+            Math.sin(x * 0.052) * Math.cos(z * 0.052) * 2.15 +
+            Math.sin(x * 0.11 + 1.1) * Math.sin(z * 0.095 - 0.6) * 0.85;
         h += hill * outerFactor;
 
-        // 遠景山脊邊界抬升
-        const rimFactor = smoothstep(42, 62, r);
-        h += rimFactor * 5.2;
+        // 遠景山脊邊界抬升（r = 104 .. 138）
+        const rimFactor = smoothstep(104, 138, r);
+        h += rimFactor * 10.5;
 
-        // 北側深淵祭壇平台微微墊高，保留通路平坦
-        if (z < -24 && Math.abs(x) < 16) {
-            const ridge = smoothstep(-24, -32, z) * (1 - smoothstep(9, 16, Math.abs(x)));
-            h = Math.max(h, ridge * 0.85);
+        // 北境深淵古遺跡高台（z < -56, |x| < 24）微幅抬升且平台平整
+        if (z < -54 && Math.abs(x) < 26) {
+            const ridge = smoothstep(-54, -68, z) * (1 - smoothstep(15, 26, Math.abs(x)));
+            h = Math.max(h, ridge * 1.45);
+            if (Math.hypot(x, z + 74) < 12) {
+                const flat = 1 - smoothstep(7, 12, Math.hypot(x, z + 74));
+                h = h * (1 - flat) + 1.45 * flat;
+            }
         }
 
-        // 東側小溪河床（x = 23 ± 4.8），壓低成河道
-        const streamDist = Math.abs(x - (23 + Math.sin(z * 0.07) * 2.2));
-        if (streamDist < 5.0) {
-            const carve = 1 - smoothstep(1.8, 5.0, streamDist);
-            h = h * (1 - carve) - 0.95 * carve;
+        // 東側小溪河床（z=0 時中心恰在 x=23 配合石拱橋）
+        const streamDist = Math.abs(x - getStreamCenterX(z));
+        if (streamDist < 5.4) {
+            const carve = 1 - smoothstep(1.9, 5.4, streamDist);
+            h = h * (1 - carve) - 0.98 * carve;
         }
 
-        // 通往十字大道的路段保持平滑好走
-        if (Math.abs(x) < 3.2 && z > -26 && z < 34) {
-            h *= 0.22;
+        // 四方十字冒險者大道保持平滑好走（延伸至四方野區）
+        if (Math.abs(x) < 3.4 && z > -68 && z < 88) {
+            h *= 0.25;
         }
-        if (Math.abs(z) < 3.2 && x > -34 && x < 16) {
-            h *= 0.22;
+        if (Math.abs(z) < 3.4 && x > -86 && x < 86) {
+            const nearStream = Math.abs(x - 23) < 6.2;
+            if (!nearStream) h *= 0.25;
         }
 
         // 西側「無縫走入式大圖書館」地基與門前廣場（x: -18.6..-5.2, z: 0.6..12.4）完全整平
@@ -76,9 +104,11 @@
 
     function createPainterlyTerrainTexture(THREE) {
         const canvas = document.createElement('canvas');
-        canvas.width = 1024;
-        canvas.height = 1024;
+        // 升級至 2048×2048 高精生物群落大圖，搭配 56×56 平鋪 4K 微細草石法線浮雕，告別糊地！
+        canvas.width = 2048;
+        canvas.height = 2048;
         const ctx = canvas.getContext('2d');
+        ctx.scale(2, 2);
 
         // 1. 基底明亮春日草綠
         ctx.fillStyle = '#5CA858';
@@ -113,17 +143,33 @@
         ctx.globalAlpha = 1;
 
         const worldToPx = (wx, wz) => [
-            ((wx + 70) / 140) * 1024,
-            ((wz + 70) / 140) * 1024
+            ((wx + WORLD_HALF) / WORLD_SIZE) * 1024,
+            ((wz + WORLD_HALF) / WORLD_SIZE) * 1024
         ];
 
-        // 3. 十字冒險者石徑＋黃土路
+        // 2.5 四方荒野生態色層（東岸暖秋谷、西境蒼苔石林、南境明媚草海、北境冷灰深淵高台）
+        const paintBiome = (wx, wz, radPx, color) => {
+            const [bx, by] = worldToPx(wx, wz);
+            const g = ctx.createRadialGradient(bx, by, radPx * 0.15, bx, by, radPx);
+            g.addColorStop(0, color);
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(bx, by, radPx, 0, Math.PI * 2);
+            ctx.fill();
+        };
+        paintBiome(68, 10, 175, 'rgba(186, 152, 86, 0.34)');   // 東岸秋楓溪谷
+        paintBiome(-68, 12, 175, 'rgba(72, 122, 92, 0.32)');   // 西境蒼苔古石林
+        paintBiome(0, 74, 185, 'rgba(128, 204, 102, 0.28)');   // 南境翠風草原
+        paintBiome(0, -74, 160, 'rgba(78, 86, 112, 0.48)');    // 北境深淵高地
+
+        // 3. 十字冒險者石徑＋黃土路（延伸貫通 280m 四方荒野）
         const drawRoad = (x0, z0, x1, z1, widthPx) => {
             const [px0, py0] = worldToPx(x0, z0);
             const [px1, py1] = worldToPx(x1, z1);
             ctx.strokeStyle = '#C9B182';
             ctx.lineCap = 'round';
-            ctx.lineWidth = widthPx + 10;
+            ctx.lineWidth = widthPx + 8;
             ctx.globalAlpha = 0.72;
             ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.stroke();
 
@@ -133,24 +179,24 @@
             ctx.beginPath(); ctx.moveTo(px0, py0); ctx.lineTo(px1, py1); ctx.stroke();
             ctx.globalAlpha = 1;
         };
-        drawRoad(0, -34, 0, 34, 34);
-        drawRoad(-34, 0, 34, 0, 32);
+        drawRoad(0, -72, 0, 88, 20);
+        drawRoad(-86, 0, 86, 0, 19);
 
-        // 4. 中央噴泉石板圓形廣場（暖岩灰褐＋石磚紋理，日光下不刺眼泛白）
+        // 4. 中央噴泉石板圓形廣場
         const [cx, cy] = worldToPx(0, 0);
-        const plazaGrad = ctx.createRadialGradient(cx, cy, 18, cx, cy, 118);
+        const plazaGrad = ctx.createRadialGradient(cx, cy, 10, cx, cy, 62);
         plazaGrad.addColorStop(0, '#B5A68E');
         plazaGrad.addColorStop(0.78, '#A6967C');
         plazaGrad.addColorStop(1, 'rgba(166, 150, 124, 0)');
         ctx.fillStyle = plazaGrad;
         ctx.beginPath();
-        ctx.arc(cx, cy, 118, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 62, 0, Math.PI * 2);
         ctx.fill();
 
         // 石板同心圓細線與放射縫隙
         ctx.strokeStyle = 'rgba(72, 62, 48, 0.42)';
-        ctx.lineWidth = 2.4;
-        for (const rPx of [36, 62, 88]) {
+        ctx.lineWidth = 1.6;
+        for (const rPx of [19, 34, 48]) {
             ctx.beginPath();
             ctx.arc(cx, cy, rPx, 0, Math.PI * 2);
             ctx.stroke();
@@ -158,35 +204,35 @@
         for (let a = 0; a < 16; a++) {
             const ang = (a / 16) * Math.PI * 2;
             ctx.beginPath();
-            ctx.moveTo(cx + Math.cos(ang) * 20, cy + Math.sin(ang) * 20);
-            ctx.lineTo(cx + Math.cos(ang) * 92, cy + Math.sin(ang) * 92);
+            ctx.moveTo(cx + Math.cos(ang) * 11, cy + Math.sin(ang) * 11);
+            ctx.lineTo(cx + Math.cos(ang) * 50, cy + Math.sin(ang) * 50);
             ctx.stroke();
         }
 
-        // 5. 東側小溪沙礫河岸
+        // 5. 東側小溪沙礫河岸（貫穿南北 268m）
         ctx.lineCap = 'round';
         ctx.strokeStyle = '#B7A789';
-        ctx.lineWidth = 58;
+        ctx.lineWidth = 34;
         ctx.globalAlpha = 0.85;
         ctx.beginPath();
-        for (let z = -66; z <= 66; z += 4) {
-            const sx = 23 + Math.sin(z * 0.07) * 2.2;
+        for (let z = -134; z <= 134; z += 5) {
+            const sx = getStreamCenterX(z);
             const [px, py] = worldToPx(sx, z);
-            if (z === -66) ctx.moveTo(px, py);
+            if (z === -134) ctx.moveTo(px, py);
             else ctx.lineTo(px, py);
         }
         ctx.stroke();
         ctx.globalAlpha = 1;
 
-        // 6. 北側遺跡祭壇石圈
-        const [bx, by] = worldToPx(0, -31);
-        const altarGrad = ctx.createRadialGradient(bx, by, 10, bx, by, 68);
+        // 6. 北境深淵古遺跡祭壇石圈（外移至 z = -74）
+        const [bx, by] = worldToPx(0, -74);
+        const altarGrad = ctx.createRadialGradient(bx, by, 8, bx, by, 52);
         altarGrad.addColorStop(0, '#4E566E');
         altarGrad.addColorStop(0.72, '#6A7188');
         altarGrad.addColorStop(1, 'rgba(106, 113, 136, 0)');
         ctx.fillStyle = altarGrad;
         ctx.beginPath();
-        ctx.arc(bx, by, 68, 0, Math.PI * 2);
+        ctx.arc(bx, by, 52, 0, Math.PI * 2);
         ctx.fill();
 
         const tex = new THREE.CanvasTexture(canvas);
@@ -199,7 +245,7 @@
      * 原神式 LOD 草地：遠處完全使用地表草貼圖，僅近處 18~30m 內渲染極輕量 2 交叉面風吹草並隨距離平滑縮回地面
      */
     function createWindGrassLayer(THREE, parentGroup, colliderList) {
-        const MAX_BLADES = 1150;
+        const MAX_BLADES = 2200;
         const h = 0.52;
         const w = 0.09;
 
@@ -285,15 +331,15 @@
         };
 
         for (let attempt = 0; attempt < MAX_BLADES * 3 && placed < MAX_BLADES; attempt++) {
-            const x = (rand() - 0.5) * 96;
-            const z = (rand() - 0.5) * 96;
+            const x = (rand() - 0.5) * 224;
+            const z = (rand() - 0.5) * 224;
             const r = Math.hypot(x, z);
             if (r < 14.5) continue;
-            if (Math.abs(x) < 2.8 && z > -32 && z < 32) continue;
-            if (Math.abs(z) < 2.8 && x > -32 && x < 28) continue;
-            const streamX = 23 + Math.sin(z * 0.07) * 2.2;
-            if (Math.abs(x - streamX) < 4.3) continue;
-            if (Math.hypot(x, z + 31) < 7.5) continue;
+            if (Math.abs(x) < 3.2 && z > -70 && z < 88) continue;
+            if (Math.abs(z) < 3.2 && x > -86 && x < 86) continue;
+            const streamX = getStreamCenterX(z);
+            if (Math.abs(x - streamX) < 4.8) continue;
+            if (Math.hypot(x, z + 74) < 10.5) continue;
             // 排除無縫大圖書館室內外廣場與考試試煉亭範圍（避免草葉穿過室內地板）
             if (x >= -18.2 && x <= -5.2 && z >= 0.8 && z <= 12.2) continue;
             if (x >= 10.8 && x <= 17.6 && z >= -4.6 && z <= 2.2) continue;
@@ -340,13 +386,13 @@
     }
 
     function createAnimatedStream(THREE, scene) {
-        const streamGeo = new THREE.PlaneGeometry(8.5, 132, 16, 64);
+        const streamGeo = new THREE.PlaneGeometry(8.8, 268, 16, 110);
         streamGeo.rotateX(-Math.PI / 2);
         const posAttr = streamGeo.attributes.position;
         for (let i = 0; i < posAttr.count; i++) {
             const lx = posAttr.getX(i);
             const lz = posAttr.getZ(i);
-            posAttr.setX(i, lx + 23 + Math.sin(lz * 0.07) * 2.2);
+            posAttr.setX(i, lx + getStreamCenterX(lz));
         }
         streamGeo.computeVertexNormals();
 
@@ -417,16 +463,18 @@
     }
 
     /**
-     * 確保怪物生成點與移動座標絕對不重疊任何建築物、圖書館、涼亭、遺跡牆或溪流
+     * 確保怪物生成點與移動座標絕對不在城鎮安全區內，亦不重疊任何建築物、圖書館、涼亭、遺跡牆或溪流
      */
     function isPointBlockedForMonster(x, z, radius, colliders, climbables) {
         const r = Math.max(0.6, Number(radius) || 1.0);
+        // 強制排除整座新手村城鎮隱形安全區（怪絕不生在城裡，也不可踏入城鎮）
+        if (isInsideSafeZone(x, z, r + 1.6)) return true;
         // 排除無縫大圖書館室內外與考試涼亭
         if (x >= -19.2 - r && x <= -4.4 + r && z >= 0.0 - r && z <= 13.0 + r) return true;
         if (x >= 10.2 - r && x <= 18.4 + r && z >= -5.2 - r && z <= 2.8 + r) return true;
         // 排除溪流主河道
-        const streamX = 23 + Math.sin(z * 0.07) * 2.2;
-        if (Math.abs(x - streamX) < 3.4 + r) return true;
+        const streamX = getStreamCenterX(z);
+        if (Math.abs(x - streamX) < 3.6 + r) return true;
         // 排除所有建築物與攀爬遺跡碰撞箱
         for (const c of (colliders || [])) {
             if (x >= c.minX - r && x <= c.maxX + r && z >= c.minZ - r && z <= c.maxZ + r) return true;
@@ -439,12 +487,12 @@
 
     function findSafeMonsterSpot(x, z, radius, colliders, climbables) {
         if (!isPointBlockedForMonster(x, z, radius + 0.6, colliders, climbables)) return { x, z };
-        for (let ring = 2; ring <= 14; ring += 2) {
+        for (let ring = 2; ring <= 24; ring += 2) {
             for (let a = 0; a < 16; a++) {
                 const ang = (a / 16) * Math.PI * 2;
                 const nx = x + Math.cos(ang) * ring;
                 const nz = z + Math.sin(ang) * ring;
-                if (Math.abs(nx) > 46 || Math.abs(nz) > 46) continue;
+                if (Math.abs(nx) > 106 || Math.abs(nz) > 106) continue;
                 if (!isPointBlockedForMonster(nx, nz, radius + 0.7, colliders, climbables)) {
                     return { x: nx, z: nz };
                 }
@@ -640,13 +688,24 @@
     }
 
     function buildSlimesAndCrystals(THREE, scene, entities, walkablePlatforms, villageColliders, climbables) {
-        // 所有怪物座標皆嚴格設於寬闊草坪／遺跡空地，再經 findSafeMonsterSpot 雙重驗證絕不重疊建築物！
+        // v18.3.0：12 隻野外元素怪物全面分佈於 280m 四象限荒野（南翠風原野／東紅楓溪谷／西古石林／北深淵外圍），嚴格排除城鎮隱形安全區！
         const monsterDefs = [
-            { name: '風靈晶核史萊姆', kind: 'wind', color: 0x34D399, accent: 0xA7F3D0, x: 5.5, z: 18.5, hp: 95, dmg: 14, ranged: false },
-            { name: '水韻晶核史萊姆', kind: 'water', color: 0x38BDF8, accent: 0xBAE6FD, x: -4.5, z: 24.5, hp: 100, dmg: 14, ranged: false },
-            { name: '烈炎角冠史萊姆', kind: 'fire', color: 0xFB7185, accent: 0xFDBA74, x: 29.0, z: -15.5, hp: 110, dmg: 16, ranged: true },
-            { name: '深淵暗影魔偶', kind: 'sentinel', color: 0xA855F7, accent: 0xF43F5E, x: -20.5, z: -18.5, hp: 145, dmg: 18, ranged: false },
-            { name: '岩甲巨角史萊姆', kind: 'geo', color: 0xFBBF24, accent: 0xFEF08A, x: 17.5, z: -20.5, hp: 120, dmg: 16, ranged: false }
+            // 南境翠風草原（3 隻）
+            { name: '風靈晶核史萊姆', kind: 'wind', color: 0x34D399, accent: 0xA7F3D0, x: -16.0, z: 48.0, hp: 95, dmg: 14, ranged: false },
+            { name: '水韻晶核史萊姆', kind: 'water', color: 0x38BDF8, accent: 0xBAE6FD, x: 14.0, z: 58.0, hp: 100, dmg: 14, ranged: false },
+            { name: '岩甲巨角史萊姆', kind: 'geo', color: 0xFBBF24, accent: 0xFEF08A, x: -34.0, z: 74.0, hp: 125, dmg: 16, ranged: false },
+            // 東岸紅楓溪谷（3 隻）
+            { name: '烈炎角冠史萊姆', kind: 'fire', color: 0xFB7185, accent: 0xFDBA74, x: 56.0, z: 24.0, hp: 110, dmg: 16, ranged: true },
+            { name: '風靈晶核史萊姆', kind: 'wind', color: 0x34D399, accent: 0xA7F3D0, x: 64.0, z: -20.0, hp: 105, dmg: 15, ranged: false },
+            { name: '深淵暗影魔偶', kind: 'sentinel', color: 0xA855F7, accent: 0xF43F5E, x: 78.0, z: 46.0, hp: 155, dmg: 19, ranged: false },
+            // 西境古石林遺跡（3 隻）
+            { name: '水韻晶核史萊姆', kind: 'water', color: 0x38BDF8, accent: 0xBAE6FD, x: -54.0, z: 16.0, hp: 105, dmg: 15, ranged: false },
+            { name: '深淵暗影魔偶', kind: 'sentinel', color: 0xA855F7, accent: 0xF43F5E, x: -68.0, z: -24.0, hp: 150, dmg: 18, ranged: false },
+            { name: '岩甲巨角史萊姆', kind: 'geo', color: 0xFBBF24, accent: 0xFEF08A, x: -78.0, z: 44.0, hp: 130, dmg: 17, ranged: false },
+            // 北境深淵古道（3 隻，拱衛 z=-74 深淵魔王祭壇）
+            { name: '烈炎角冠史萊姆', kind: 'fire', color: 0xFB7185, accent: 0xFDBA74, x: -28.0, z: -46.0, hp: 118, dmg: 17, ranged: true },
+            { name: '岩甲巨角史萊姆', kind: 'geo', color: 0xFBBF24, accent: 0xFEF08A, x: 34.0, z: -48.0, hp: 128, dmg: 17, ranged: false },
+            { name: '深淵暗影魔偶', kind: 'sentinel', color: 0xA855F7, accent: 0xF43F5E, x: -18.0, z: -64.0, hp: 160, dmg: 20, ranged: false }
         ];
 
         for (const s of monsterDefs) {
@@ -696,27 +755,44 @@
             { x: 16, z: -7, name: '星光記憶結晶' },
             { x: 33, z: 6, name: '溪畔靈石結晶' },
             { x: -33, z: -2, name: '風車嶺結晶' },
-            { x: -15, z: -26, name: '遺跡高台結晶', onPlatform: true },
-            { x: 14, z: -25, name: '瞭望石柱結晶', onPlatform: true }
+            { x: -22, z: -62, name: '北境遺跡結晶', onPlatform: true },
+            { x: 22, z: -62, name: '瞭望石柱結晶', onPlatform: true },
+            { x: 4, z: 66, name: '南境翠風結晶' },
+            { x: 64, z: 10, name: '紅楓溪谷結晶' },
+            { x: -64, z: 8, name: '古石林結晶', onPlatform: true }
         ];
         for (const c of crystalCoords) {
-            const crystal = new THREE.Mesh(
-                new THREE.OctahedronGeometry(0.68, 0),
-                new THREE.MeshStandardMaterial({
-                    color: 0x38BDF8,
+            const crystal = new THREE.Group();
+            const spire = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.32, 0),
+                new THREE.MeshPhysicalMaterial({
+                    color: 0x7DD3FC,
                     emissive: 0x0284C7,
-                    emissiveIntensity: 0.52,
-                    roughness: 0.15,
-                    metalness: 0.25
+                    emissiveIntensity: 0.65,
+                    roughness: 0.12,
+                    metalness: 0.15,
+                    clearcoat: 1.0,
+                    transparent: true,
+                    opacity: 0.92
                 })
             );
-            crystal.scale.set(0.75, 1.38, 0.75);
-            crystal.castShadow = true;
-            let baseY = getTerrainHeightAt(c.x, c.z) + 1.15;
+            spire.scale.set(0.68, 1.65, 0.68);
+            spire.castShadow = true;
+            const ring = new THREE.Mesh(
+                new THREE.TorusGeometry(0.42, 0.022, 8, 28),
+                new THREE.MeshBasicMaterial({ color: 0xBAE6FD, transparent: true, opacity: 0.78 })
+            );
+            ring.rotation.x = Math.PI * 0.42;
+            const innerCore = new THREE.Mesh(
+                new THREE.OctahedronGeometry(0.14, 0),
+                new THREE.MeshBasicMaterial({ color: 0xFFFFFF })
+            );
+            crystal.add(spire, innerCore, ring);
+            let baseY = getTerrainHeightAt(c.x, c.z) + 1.05;
             if (c.onPlatform) {
                 for (const p of walkablePlatforms) {
                     if (c.x >= p.minX && c.x <= p.maxX && c.z >= p.minZ && c.z <= p.maxZ) {
-                        baseY = Math.max(baseY, p.topY + 1.05);
+                        baseY = Math.max(baseY, p.topY + 0.95);
                     }
                 }
             }
@@ -740,9 +816,11 @@
         const runeMat = new THREE.MeshStandardMaterial({ color: 0xFB7185, emissive: 0xE11D48, emissiveIntensity: 0.85 });
 
         const walls = [
-            { x: -15, z: -26, w: 6.4, h: 4.8, d: 4.2, rune: true },
-            { x: 14, z: -25, w: 5.4, h: 6.0, d: 5.4, rune: true },
-            { x: -24, z: 18, w: 4.4, h: 4.0, d: 4.4, rune: false }
+            { x: -22, z: -62, w: 6.4, h: 5.2, d: 4.4, rune: true },
+            { x: 22, z: -62, w: 5.8, h: 6.0, d: 5.4, rune: true },
+            { x: -64, z: 8, w: 5.2, h: 4.6, d: 4.8, rune: true },
+            { x: -72, z: -12, w: 4.8, h: 5.8, d: 4.6, rune: false },
+            { x: 56, z: 42, w: 4.6, h: 4.2, d: 4.4, rune: false }
         ];
         for (const cf of walls) {
             const base = getTerrainHeightAt(cf.x, cf.z);
@@ -775,22 +853,23 @@
             walkablePlatforms.push(box);
         }
 
-        // 北側深淵魔王祭壇
-        const altarY = getTerrainHeightAt(0, -31);
+        // 北境深淵魔王祭壇（外擴至 z = -74，完全獨立於城鎮外）
+        const altarZ = -74;
+        const altarY = getTerrainHeightAt(0, altarZ);
         const altar = new THREE.Mesh(
-            new THREE.CylinderGeometry(5.5, 6.2, 0.5, 24),
+            new THREE.CylinderGeometry(6.2, 7.0, 0.5, 24),
             new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78 })
         );
-        altar.position.set(0, altarY + 0.2, -31);
+        altar.position.set(0, altarY + 0.2, altarZ);
         altar.receiveShadow = true;
         scene.add(altar);
 
         const runeRing = new THREE.Mesh(
-            new THREE.TorusGeometry(4.2, 0.12, 8, 40),
+            new THREE.TorusGeometry(4.8, 0.14, 8, 40),
             new THREE.MeshStandardMaterial({ color: 0xF43F5E, emissive: 0xE11D48, emissiveIntensity: 1.0 })
         );
         runeRing.rotation.x = Math.PI / 2;
-        runeRing.position.set(0, altarY + 0.48, -31);
+        runeRing.position.set(0, altarY + 0.48, altarZ);
         scene.add(runeRing);
 
         const bossGroup = new THREE.Group();
@@ -829,7 +908,7 @@
         bossGroup.userData.ring1 = ring1;
         bossGroup.userData.ring2 = ring2;
         const bossHud = createMonsterTelegraphAndHpBar(THREE, bossGroup, 2.35, 5.25);
-        bossGroup.position.set(0, altarY + 0.45, -31);
+        bossGroup.position.set(0, altarY + 0.45, altarZ);
         scene.add(bossGroup);
 
         entities.push({
@@ -840,7 +919,7 @@
             mesh: bossGroup,
             baseY: altarY + 0.45,
             homeX: 0,
-            homeZ: -31,
+            homeZ: altarZ,
             radius: 2.2,
             hp: 260,
             maxHp: 260,
@@ -1199,8 +1278,8 @@
         const entities = [];
         const lodProps = []; // { obj, x, z, maxDistSq, tier }
 
-        // 1. 效能最佳化連續地形網格（80x80 分段，降低 67% 頂點且保留平滑丘陵）
-        const groundGeo = new THREE.PlaneGeometry(140, 140, 80, 80);
+        // 1. 280m × 280m 四倍寬闊連續地形網格（112×112 分段，兼顧四方荒野起伏與流暢幀率）
+        const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE, 112, 112);
         groundGeo.rotateX(-Math.PI / 2);
         const pos = groundGeo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
@@ -1211,11 +1290,32 @@
         groundGeo.computeVertexNormals();
 
         const groundTex = createPainterlyTerrainTexture(THREE);
+        // 4K 微細草葉／石粒高頻平鋪凹凸與粗糙度貼圖（平鋪 56×56，近看 15cm 亦清晰立體！）
+        const microCanvas = document.createElement('canvas');
+        microCanvas.width = 256;
+        microCanvas.height = 256;
+        const mCtx = microCanvas.getContext('2d');
+        mCtx.fillStyle = '#808080';
+        mCtx.fillRect(0, 0, 256, 256);
+        for (let mi = 0; mi < 1600; mi++) {
+            const mx = ((mi * 73) % 256);
+            const my = ((mi * 139) % 256);
+            const v = 96 + ((mi * 29) % 120);
+            mCtx.fillStyle = `rgb(${v},${v},${v})`;
+            mCtx.fillRect(mx, my, 2 + (mi % 3), 4 + (mi % 5));
+        }
+        const microBump = new THREE.CanvasTexture(microCanvas);
+        microBump.wrapS = microBump.wrapT = THREE.RepeatWrapping;
+        microBump.repeat.set(56, 56);
+        microBump.anisotropy = 8;
+
         const groundMat = new THREE.MeshStandardMaterial({
             map: groundTex,
-            roughness: 0.96,
+            bumpMap: microBump,
+            bumpScale: 0.16,
+            roughness: 0.92,
             metalness: 0.0,
-            envMapIntensity: 0.25
+            envMapIntensity: 0.32
         });
         const groundMesh = new THREE.Mesh(groundGeo, groundMat);
         groundMesh.receiveShadow = true;
@@ -1286,7 +1386,38 @@
             { file: 'Rock_Moss_1.glb', x: 17.5, z: -13.5, rot: 0.5, targetH: 1.6 },
             { file: 'Rock_1.glb', x: -28.0, z: 12.0, rot: 1.1, targetH: 1.8 },
             { file: 'Lilypad.glb', x: 22.8, z: 7.5, rot: 0.5, targetH: 0.16, waterY: -0.31 },
-            { file: 'Lilypad.glb', x: 23.6, z: -6.2, rot: 2.1, targetH: 0.16, waterY: -0.31 }
+            { file: 'Lilypad.glb', x: 23.6, z: -6.2, rot: 2.1, targetH: 0.16, waterY: -0.31 },
+
+            // v18.3.0 四方擴充荒野自然林木與岩石地標（南原野／東紅楓溪谷／西古石林／北深淵外圍）
+            { file: 'BirchTree_1.glb', x: -24, z: 54, rot: 0.8, targetH: 8.2 },
+            { file: 'CommonTree_1.glb', x: 18, z: 68, rot: 2.1, targetH: 8.6 },
+            { file: 'BirchTree_3.glb', x: -42, z: 66, rot: 1.4, targetH: 7.9 },
+            { file: 'CommonTree_3.glb', x: 38, z: 78, rot: 0.5, targetH: 8.4 },
+            { file: 'Rock_Moss_1.glb', x: -6, z: 62, rot: 0.9, targetH: 2.3, collide: 1.3 },
+            { file: 'Rock_1.glb', x: 12, z: 82, rot: 2.2, targetH: 2.6, collide: 1.5 },
+            { file: 'Flowers.glb', x: -12, z: 56, rot: 0.7, targetH: 0.65 },
+            { file: 'Flowers.glb', x: 8, z: 64, rot: 1.9, targetH: 0.65 },
+
+            { file: 'BirchTree_Autumn_2.glb', x: 52, z: 12, rot: 0.3, targetH: 8.6 },
+            { file: 'BirchTree_Autumn_2.glb', x: 68, z: -8, rot: 1.7, targetH: 9.0 },
+            { file: 'BirchTree_Autumn_2.glb', x: 76, z: 28, rot: 2.6, targetH: 8.4 },
+            { file: 'CommonTree_1.glb', x: 58, z: -36, rot: 1.1, targetH: 8.2 },
+            { file: 'Rock_Moss_1.glb', x: 62, z: 16, rot: 0.4, targetH: 2.4, collide: 1.4 },
+            { file: 'Rock_1.glb', x: 82, z: -18, rot: 1.8, targetH: 2.8, collide: 1.6 },
+
+            { file: 'PineTree_1.glb', x: -54, z: -8, rot: 0.6, targetH: 9.8 },
+            { file: 'PineTree_1.glb', x: -68, z: 28, rot: 2.0, targetH: 9.6 },
+            { file: 'CommonTree_3.glb', x: -82, z: -18, rot: 1.3, targetH: 8.8 },
+            { file: 'PineTree_1.glb', x: -58, z: -42, rot: 2.7, targetH: 10.2 },
+            { file: 'Rock_Moss_1.glb', x: -52, z: 24, rot: 0.9, targetH: 2.5, collide: 1.4 },
+            { file: 'Rock_1.glb', x: -76, z: 18, rot: 1.6, targetH: 3.1, collide: 1.7 },
+
+            { file: 'PineTree_1.glb', x: -34, z: -56, rot: 0.9, targetH: 10.4 },
+            { file: 'PineTree_1.glb', x: 34, z: -58, rot: 2.1, targetH: 10.4 },
+            { file: 'PineTree_1.glb', x: -24, z: -84, rot: 1.4, targetH: 10.8 },
+            { file: 'PineTree_1.glb', x: 24, z: -84, rot: 0.4, targetH: 10.8 },
+            { file: 'Rock_1.glb', x: -16, z: -78, rot: 1.2, targetH: 3.0, collide: 1.6 },
+            { file: 'Rock_1.glb', x: 16, z: -78, rot: 2.5, targetH: 3.0, collide: 1.6 }
         ];
 
         for (const p of PLACEMENTS) {
@@ -1300,12 +1431,127 @@
             }
         }
 
-        // 3.5 在所有建築碰撞盒註冊完畢後，於安全開闊區生成美化版大世界怪物與記憶結晶（絕不與房屋重疊）
+        // 3.5 在所有建築碰撞盒註冊完畢後，於安全開闊區生成美化版大世界怪物、記憶結晶與荒野寶箱（絕不與房屋重疊）
         buildSlimesAndCrystals(THREE, villageGroup, entities, walkablePlatforms, villageColliders, climbables);
 
+        // 3.6 v19.0.0 荒野 4 座可開啟 3D 寶箱（chest_closed.glb → chest_open.glb）與動畫怪物群（Spider / Wasp）
+        const animatedMonsterMixers = [];
+        const CHEST_SPOTS = [
+            { id: 'chest_south_meadow', name: '翠風草原・冒險者寶箱', x: -16, z: 58, rot: 0.45, rarity: 4 },
+            { id: 'chest_east_creek', name: '紅楓溪谷・秘藏寶箱', x: 56, z: 18, rot: -1.1, rarity: 4 },
+            { id: 'chest_west_stones', name: '古石林・星輝寶箱', x: -58, z: 14, rot: 1.35, rarity: 5 },
+            { id: 'chest_north_ruins', name: '深淵遺跡・珍貴寶箱', x: 18, z: -64, rot: 2.6, rarity: 5 }
+        ];
+        for (const cs of CHEST_SPOTS) {
+            const cy = getTerrainHeightAt(cs.x, cs.z);
+            const chGrp = new THREE.Group();
+            chGrp.position.set(cs.x, cy, cs.z);
+            chGrp.rotation.y = cs.rot;
+            const glowRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.65, 0.92, 24),
+                new THREE.MeshBasicMaterial({ color: cs.rarity >= 5 ? 0xFBBF24 : 0x38BDF8, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+            );
+            glowRing.rotation.x = -Math.PI / 2;
+            glowRing.position.y = 0.04;
+            chGrp.add(glowRing);
+            villageGroup.add(chGrp);
+
+            const chestEnt = {
+                id: cs.id,
+                type: 'chest',
+                name: cs.name,
+                rarity: cs.rarity,
+                mesh: chGrp,
+                glowRing,
+                opened: false,
+                baseY: cy,
+                alive: true,
+                phase: Math.random() * 6,
+                setOpenedVisual: () => {
+                    if (chestEnt.closedNode) chestEnt.closedNode.visible = false;
+                    if (chestEnt.openNode) chestEnt.openNode.visible = true;
+                    glowRing.visible = false;
+                }
+            };
+            entities.push(chestEnt);
+
+            Promise.all([
+                loadGlbCached('assets-3d/props/chest_closed.glb').catch(() => null),
+                loadGlbCached('assets-3d/props/chest_open.glb').catch(() => null)
+            ]).then(([closedRes, openRes]) => {
+                if (disposed) return;
+                const fitChest = (res) => {
+                    if (!res || !res.scene) return null;
+                    const o = res.scene;
+                    o.updateMatrixWorld(true);
+                    const b = new THREE.Box3().setFromObject(o);
+                    const sz = new THREE.Vector3();
+                    b.getSize(sz);
+                    o.scale.multiplyScalar(1.15 / Math.max(0.01, sz.y));
+                    o.updateMatrixWorld(true);
+                    const b2 = new THREE.Box3().setFromObject(o);
+                    const c2 = new THREE.Vector3();
+                    b2.getCenter(c2);
+                    o.position.set(-c2.x, -b2.min.y, -c2.z);
+                    o.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+                    return o;
+                };
+                const cn = fitChest(closedRes);
+                const on = fitChest(openRes);
+                if (cn) { chGrp.add(cn); chestEnt.closedNode = cn; cn.visible = !chestEnt.opened; }
+                if (on) { chGrp.add(on); chestEnt.openNode = on; on.visible = chestEnt.opened; }
+            }).catch(() => {});
+        }
+
+        // 強化部分荒野怪物改載真實 39 骨／29 骨動畫魔獸（深淵毒蛛／烈焰魔蜂），保留原有戰鬥 AI 與安全區邊界！
+        const wildMonsterSkins = [
+            { glb: 'assets-3d/characters/monster_spider.glb', targetH: 1.45, tint: 0x581C87 },
+            { glb: 'assets-3d/characters/monster_wasp.glb', targetH: 1.55, tint: 0xEA580C }
+        ];
+        let wildIdx = 0;
+        for (const ent of entities) {
+            if (ent.type !== 'slime') continue;
+            if (wildIdx % 3 === 1) {
+                const skin = wildMonsterSkins[wildIdx % wildMonsterSkins.length];
+                const targetEnt = ent;
+                loadGlbCached(skin.glb).then((res) => {
+                    if (disposed || !res || !res.scene || !targetEnt.mesh) return;
+                    const mob = res.scene;
+                    mob.updateMatrixWorld(true);
+                    const b0 = new THREE.Box3().setFromObject(mob);
+                    const sz0 = new THREE.Vector3();
+                    b0.getSize(sz0);
+                    mob.scale.multiplyScalar(skin.targetH / Math.max(0.01, sz0.y));
+                    mob.updateMatrixWorld(true);
+                    const b1 = new THREE.Box3().setFromObject(mob);
+                    const c1 = new THREE.Vector3();
+                    b1.getCenter(c1);
+                    mob.position.set(-c1.x, -b1.min.y, -c1.z);
+                    mob.traverse((o) => {
+                        if (!o.isMesh) return;
+                        o.castShadow = true;
+                        o.receiveShadow = true;
+                        if (o.isSkinnedMesh) o.frustumCulled = false;
+                    });
+                    // 隱藏原始簡易幾何身軀，保留血條與紅圈預警
+                    targetEnt.mesh.children.forEach((ch) => {
+                        if (ch !== targetEnt.hpGroup && ch !== targetEnt.teleGroup) ch.visible = false;
+                    });
+                    targetEnt.mesh.add(mob);
+                    if (res.animations && res.animations.length > 0) {
+                        const mx = new THREE.AnimationMixer(mob);
+                        const clip = res.animations.find((a) => /walk|flying|idle/i.test(a.name)) || res.animations[0];
+                        if (clip) mx.clipAction(clip).play();
+                        animatedMonsterMixers.push(mx);
+                    }
+                }).catch(() => {});
+            }
+            wildIdx += 1;
+        }
+
         function resolveMonsterCollisions(nx, nz, radius = 1.0) {
-            let rx = Math.max(-48, Math.min(48, nx));
-            let rz = Math.max(-48, Math.min(48, nz));
+            let rx = Math.max(-114, Math.min(114, nx));
+            let rz = Math.max(-114, Math.min(114, nz));
             const r = Math.max(0.65, Number(radius) || 1.0);
             const pushOut = (box) => {
                 if (rx > box.minX - r && rx < box.maxX + r && rz > box.minZ - r && rz < box.maxZ + r) {
@@ -1320,6 +1566,20 @@
                     else rz = box.minZ - r;
                 }
             };
+            // 強制阻擋怪物進入城鎮隱形安全區（絕不讓怪物踏進城裡或被擊退進城）
+            pushOut({
+                minX: TOWN_SAFE_BOX.minX - 0.8,
+                maxX: TOWN_SAFE_BOX.maxX + 0.8,
+                minZ: TOWN_SAFE_BOX.minZ - 0.8,
+                maxZ: TOWN_SAFE_BOX.maxZ + 0.8
+            });
+            const rFromCenter = Math.hypot(rx, rz);
+            const minSafeR = TOWN_SAFE_RADIUS + r + 0.8;
+            if (rFromCenter < minSafeR) {
+                const ang = rFromCenter > 0.01 ? Math.atan2(rz, rx) : Math.PI / 2;
+                rx = Math.cos(ang) * minSafeR;
+                rz = Math.sin(ang) * minSafeR;
+            }
             pushOut({ minX: -18.8, maxX: -4.8, minZ: 0.4, maxZ: 12.6 }); // 大圖書館外框
             pushOut({ minX: 10.6, maxX: 18.0, minZ: -4.8, maxZ: 2.4 });  // 知識試煉涼亭
             for (const c of villageColliders) pushOut(c);
@@ -1333,11 +1593,12 @@
         grassLayer.applyQuality(engine.getQuality());
         ambientPts.visible = engine.getQuality() === 'high';
 
-        // 5. 背景非同步掛載 CC0 建築與植被，並依體積建立遠景距離剔除 LOD（遠處自動隱藏細節防卡頓）
+        // 5. 背景非同步掛載 CC0 建築與植被，並追蹤完整就緒 Promise 供傳送動畫等待地圖載入完成
         let disposed = false;
+        let placementsReady = false;
         const animatedProps = [];
 
-        Promise.allSettled(
+        const placementsReadyPromise = Promise.allSettled(
             PLACEMENTS.map(async (p) => {
                 const gltf = await loadGlbCached(ASSET_V + p.file);
                 if (disposed || !gltf || !gltf.scene) return;
@@ -1396,7 +1657,48 @@
                     });
                 }
             })
-        );
+        ).finally(() => {
+            placementsReady = true;
+        });
+
+        function whenReady(timeoutMs = 2800) {
+            if (placementsReady) return Promise.resolve(true);
+            return Promise.race([
+                placementsReadyPromise.then(() => true),
+                new Promise((resolve) => setTimeout(() => resolve(placementsReady), Math.max(400, Number(timeoutMs) || 2800)))
+            ]);
+        }
+
+        function syncLodAt(fx, fz) {
+            if (!lodProps.length) return;
+            const q = engine.getQuality();
+            const smallMaxSq = q === 'ultra' ? 68 * 68 : (q === 'high' ? 46 * 46 : (q === 'medium' ? 32 * 32 : 18 * 18));
+            const treeMaxSq = q === 'ultra' ? 132 * 132 : (q === 'high' ? 92 * 92 : (q === 'medium' ? 68 * 68 : 46 * 46));
+            for (let i = 0; i < lodProps.length; i++) {
+                const lp = lodProps[i];
+                const dx = lp.x - fx;
+                const dz = lp.z - fz;
+                const dSq = dx * dx + dz * dz;
+                const lim = lp.tier === 'small' ? smallMaxSq : treeMaxSq;
+                const shouldShow = dSq <= lim;
+                if (lp.obj.visible !== shouldShow) lp.obj.visible = shouldShow;
+            }
+        }
+
+        function forceSyncArea(fx, fz) {
+            const x = Number(fx) || 0;
+            const z = Number(fz) || 0;
+            const y = getSurfaceHeightAt(x, z, 20);
+            if (grassLayer && grassLayer.windUniforms) {
+                grassLayer.windUniforms.uFocusPos.value.set(x, y, z);
+            }
+            if (libCtrl) {
+                const insideNow = isInsideLibraryFootprint(x, z);
+                currentZone = insideNow ? 'library' : 'village';
+                libCtrl.roofGroup.visible = !insideNow;
+            }
+            syncLodAt(x, z);
+        }
 
         function setZone(zone) {
             currentZone = zone === 'library' ? 'library' : 'village';
@@ -1455,20 +1757,7 @@
             // 原神式距離剔除：每 6 幀依畫質與距離自動開關遠處小物件與樹木，大幅降低 Draw Calls
             lodFrameCount = (lodFrameCount + 1) % 6;
             if (lodFrameCount === 0 && focusPos && lodProps.length > 0) {
-                const q = engine.getQuality();
-                const smallMaxSq = q === 'high' ? 34 * 34 : (q === 'medium' ? 24 * 24 : 15 * 15);
-                const treeMaxSq = q === 'high' ? 66 * 66 : (q === 'medium' ? 48 * 48 : 34 * 34);
-                const fx = focusPos.x;
-                const fz = focusPos.z;
-                for (let i = 0; i < lodProps.length; i++) {
-                    const lp = lodProps[i];
-                    const dx = lp.x - fx;
-                    const dz = lp.z - fz;
-                    const dSq = dx * dx + dz * dz;
-                    const lim = lp.tier === 'small' ? smallMaxSq : treeMaxSq;
-                    const shouldShow = dSq <= lim;
-                    if (lp.obj.visible !== shouldShow) lp.obj.visible = shouldShow;
-                }
+                syncLodAt(focusPos.x, focusPos.z);
             }
 
             if (ambientPts.visible) {
@@ -1486,11 +1775,14 @@
                 if (ap.node) ap.node.rotation.z += dt * ap.speed;
                 if (ap.light) ap.light.intensity = ap.baseIntensity + Math.sin(t * 7.5) * 0.35;
             }
+            for (const mx of animatedMonsterMixers) {
+                mx.update(Math.min(0.05, dt || 0.016));
+            }
         }
 
         function applyQuality(q) {
-            grassLayer.applyQuality(q);
-            ambientPts.visible = q === 'high';
+            grassLayer.applyQuality(q === 'ultra' ? 'high' : q);
+            ambientPts.visible = q === 'ultra' || q === 'high';
         }
 
         return {
@@ -1509,6 +1801,11 @@
             getActiveEntities: () => entities,
             getTerrainHeightAt,
             getSurfaceHeightAt,
+            getWorldRadius: () => WORLD_PLAYABLE_RADIUS,
+            isInsideSafeZone,
+            whenReady,
+            forceSyncArea,
+            isMapReady: () => placementsReady,
             resolveMonsterCollisions,
             isPointBlockedForMonster: (x, z, r = 1.0) => isPointBlockedForMonster(x, z, r, villageColliders, climbables),
             update,
@@ -1519,6 +1816,7 @@
 
     MODS.MapVillage = {
         getTerrainHeightAt,
+        isInsideSafeZone,
         buildVillageMap
     };
 })(typeof window !== 'undefined' ? window : globalThis);

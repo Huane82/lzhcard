@@ -762,6 +762,12 @@ function removeBatchItem(index) {
 async function handleRunBatchAiAutoFill() {
     if (!window.parsedBatchList || window.parsedBatchList.length === 0) return;
 
+    // 1. 最優先確認 AI 隱私同意授權（避免先開進度條或彈確認才卡在同意步驟）
+    if (typeof ensureAiPrivacyConsent === 'function') {
+        const consentOk = await ensureAiPrivacyConsent({ feature: 'def_fill' });
+        if (!consentOk) return;
+    }
+
     const incompleteItems = window.parsedBatchList.filter(item => {
         return (typeof isFieldIncomplete === 'function') ? (
             isFieldIncomplete(item.meaning, 'meaning') ||
@@ -789,11 +795,15 @@ async function handleRunBatchAiAutoFill() {
 
     if (btn) btn.disabled = true;
     if (progressContainer) progressContainer.classList.remove('hidden');
+    if (progressBar) progressBar.style.width = '4%';
+    if (progressPercent) progressPercent.innerText = '0%';
+    if (progressText) progressText.innerText = safeT('progressBatchAi', { current: 0, total: (forceOverwrite ? window.parsedBatchList.length : incompleteItems.length) }, `AI 補齊準備中...`);
 
+    let succeeded = false;
     try {
         if (typeof runBatchAiAutoFill === 'function') {
             await runBatchAiAutoFill(window.parsedBatchList, (current, total) => {
-                const pct = Math.round((current / total) * 100);
+                const pct = total > 0 ? Math.round((current / total) * 100) : 100;
                 if (progressText) progressText.innerText = safeT('progressBatchAi', { current, total }, `AI 補齊中... (${current}/${total})`);
                 if (progressBar) progressBar.style.width = `${pct}%`;
                 if (progressPercent) progressPercent.innerText = `${pct}%`;
@@ -802,16 +812,22 @@ async function handleRunBatchAiAutoFill() {
         }
 
         renderBatchPreview();
+        succeeded = true;
 
         if (progressBar) progressBar.style.width = `100%`;
         if (progressPercent) progressPercent.innerText = `100%`;
         if (progressText) progressText.innerText = safeT('progressAiComplete', null, 'AI 自動補齊完成！');
         if (typeof showToast === 'function') showToast(safeT('toastAiBatchSuccess', null, 'AI 批次補充成功！'), 'success');
     } catch (err) {
-        console.error('[Batch Modal AI Fill Error]:', err);
-        if (typeof showToast === 'function') showToast(`AI 補齊失敗：${err.message}`, 'error');
+        if (err && err.code !== 'AI_CONSENT_DECLINED') {
+            console.error('[Batch Modal AI Fill Error]:', err);
+            if (typeof showToast === 'function') showToast(`AI 補齊失敗：${err.message}`, 'error');
+        }
     } finally {
         if (btn) btn.disabled = false;
+        if (!succeeded && progressContainer) {
+            progressContainer.classList.add('hidden');
+        }
     }
 }
 
@@ -1125,7 +1141,13 @@ async function handleQuickAddWords() {
     if (typeof updateCategorySelects === 'function') updateCategorySelects();
     if (typeof updateUI === 'function') updateUI();
 
-    const cardsNeedingAi = addedList.filter(c => !isValidFieldValue(c.meaning, 'meaning'));
+    const cardsNeedingAi = addedList.filter(c => (typeof isFieldIncomplete === 'function') ? (
+        isFieldIncomplete(c.meaning, 'meaning') ||
+        isFieldIncomplete(c.pos, 'pos') ||
+        isFieldIncomplete(c.sentence, 'sentence') ||
+        isFieldIncomplete(c.translation, 'translation') ||
+        isFieldIncomplete(c.phonetic, 'phonetic')
+    ) : !isValidFieldValue(c.meaning, 'meaning'));
 
     if (typeof showToast === 'function') {
         if (dictFilledCount > 0 && cardsNeedingAi.length === 0) {
@@ -1612,6 +1634,16 @@ async function handleBatchDeleteWords() {
  * 🤖 點擊畫面「✨ AI 補齊」觸發的 UI 互動與進度條控制
  */
 async function handleBatchAiFillLibraryWords() {
+    const progressContainer = document.getElementById('libAiProgressContainer')
+                            || document.getElementById('aiProgressContainer');
+    const progressBar = document.getElementById('libAiProgressBar')
+                     || document.getElementById('aiProgressBar');
+    const progressText = document.getElementById('libAiProgressText')
+                     || document.getElementById('aiProgressText');
+    const progressPercent = document.getElementById('libAiProgressPercent')
+                       || document.getElementById('aiProgressPercent');
+
+    let hideDelayTimer = false;
     try {
         const defaultCatName = safeT('defaultCategoryName', null, '預設字庫');
         const activeCats = window.selectedCategories || ['ALL'];
@@ -1629,6 +1661,12 @@ async function handleBatchAiFillLibraryWords() {
         if (targetWords.length === 0) {
             if (typeof showToast === 'function') showToast(safeT('toastNoWordsToFill', null, '當前選取範圍內沒有單字可供補齊！'), 'warning');
             return;
+        }
+
+        // 1. 第一步立刻檢查 AI 資料隱私授權，未同意時先直接跳出同意彈窗（絕不等到進度條啟動才卡住）
+        if (typeof ensureAiPrivacyConsent === 'function') {
+            const consentOk = await ensureAiPrivacyConsent({ feature: 'def_fill' });
+            if (!consentOk) return;
         }
 
         const incompleteWords = targetWords.filter(item => {
@@ -1671,7 +1709,7 @@ async function handleBatchAiFillLibraryWords() {
                 ? await window.lzhChoice(promptChoiceMsg, [
                     { value: '1', label: `1 · 僅補齊缺漏／非母語欄位 (${incompleteWords.length} 筆)` },
                     { value: '2', label: `2 · 強制覆蓋重新解析全選 ${targetWords.length} 筆` }
-                ], { title: '✨ AI 批次補齊模式' })
+                ], { title: 'AI 批次補齊模式' })
                 : '1';
 
             if (!choice) return;
@@ -1705,21 +1743,15 @@ async function handleBatchAiFillLibraryWords() {
             return;
         }
 
-        const progressContainer = document.getElementById('libAiProgressContainer') 
-                                || document.getElementById('aiProgressContainer');
-        const progressBar = document.getElementById('libAiProgressBar') 
-                         || document.getElementById('aiProgressBar');
-        const progressText = document.getElementById('libAiProgressText') 
-                         || document.getElementById('aiProgressText');
-        const progressPercent = document.getElementById('libAiProgressPercent') 
-                           || document.getElementById('aiProgressPercent');
-
         if (progressContainer) progressContainer.classList.remove('hidden');
+        if (progressBar) progressBar.style.width = '4%';
+        if (progressPercent) progressPercent.innerText = '0%';
+        if (progressText) progressText.innerText = safeT('progressBatchAi', { current: 0, total: targetBatch.length }, `AI 自動補充中... (0/${targetBatch.length})`);
 
         let actualUpdated = targetBatch.length;
         if (typeof runBatchAiAutoFill === 'function') {
             const countRes = await runBatchAiAutoFill(targetBatch, (current, total) => {
-                const pct = Math.round((current / total) * 100);
+                const pct = total > 0 ? Math.round((current / total) * 100) : 100;
                 if (progressText) progressText.innerText = safeT('progressBatchAi', { current, total }, `AI 自動補充中... (${current}/${total})`);
                 if (progressBar) progressBar.style.width = `${pct}%`;
                 if (progressPercent) progressPercent.innerText = `${pct}%`;
@@ -1737,6 +1769,7 @@ async function handleBatchAiFillLibraryWords() {
         if (progressText) progressText.innerText = safeT('progressAiComplete', null, 'AI 自動補充完成！');
         if (progressBar) progressBar.style.width = "100%";
         if (progressPercent) progressPercent.innerText = "100%";
+        hideDelayTimer = true;
 
         setTimeout(() => {
             if (progressContainer) progressContainer.classList.add('hidden');
@@ -1744,9 +1777,15 @@ async function handleBatchAiFillLibraryWords() {
 
         if (typeof showToast === 'function') showToast(safeT('toastBatchFillSuccess', { count: actualUpdated }, `成功補齊 ${actualUpdated} / ${targetBatch.length} 筆單字！`), 'success');
     } catch (err) {
-        console.error("[AI Batch Fill Exception]:", err);
-        if (typeof showToast === 'function') {
-            showToast(safeT('toastBatchAiError', { error: err.message }, `AI 補齊過程發生錯誤: ${err.message}`), "error");
+        if (err && err.code !== 'AI_CONSENT_DECLINED') {
+            console.error("[AI Batch Fill Exception]:", err);
+            if (typeof showToast === 'function') {
+                showToast(safeT('toastBatchAiError', { error: err.message }, `AI 補齊過程發生錯誤: ${err.message}`), "error");
+            }
+        }
+    } finally {
+        if (!hideDelayTimer && progressContainer) {
+            progressContainer.classList.add('hidden');
         }
     }
 }
@@ -2080,6 +2119,13 @@ async function runBatchAiFreeParser() {
     }
 
     const feature = hasImages ? 'vision_ocr' : 'def_fill';
+
+    // 最優先檢查 AI 資料隱私授權，避免未同意就直接鎖定按鈕或進入解析流程
+    if (typeof ensureAiPrivacyConsent === 'function') {
+        const consentOk = await ensureAiPrivacyConsent({ feature });
+        if (!consentOk) return;
+    }
+
     if (typeof MembershipEngine !== 'undefined' && typeof MembershipEngine.canConsumeAiQuota === 'function') {
         const q = MembershipEngine.canConsumeAiQuota(feature);
         if (!q.allowed) {

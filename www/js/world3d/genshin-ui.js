@@ -1011,9 +1011,10 @@
             rightHtml = `
                 <div class="space-y-2.5">
                     <div class="text-xs font-bold text-slate-400 px-1">${tr('畫面品質與幀率平衡', 'Graphics Quality', '画質設定')}</div>
-                    ${['high', 'medium', 'low'].map((q) => {
-                        const label = q === 'high' ? tr('高畫質（軟陰影＋泛光）', 'High (Shadows + Bloom)', '高画質（影・ブルーム）')
-                            : (q === 'medium' ? tr('中畫質（60fps 流暢平衡）', 'Medium (Balanced 60fps)', '中画質（60fps推奨）') : tr('低畫質（極致省電）', 'Low (Battery Saver)', '低画質（省電力）'));
+                    ${['ultra', 'high', 'medium', 'low'].map((q) => {
+                        const label = q === 'ultra' ? tr('極致 4K（4096 軟陰影＋SMAA＋分塊地貌）', 'Ultra 4K (4096 Shadows + SMAA + Detail)', 'ウルトラ 4K（4096影・SMAA・高精細）')
+                            : (q === 'high' ? tr('高畫質（2048 軟陰影＋流暢 60fps）', 'High (2048 Shadows + Smooth 60fps)', '高画質（2048影・60fps）')
+                                : (q === 'medium' ? tr('中畫質（均衡省電）', 'Medium (Balanced)', '中画質（バランス）') : tr('低畫質（極致省電）', 'Low (Battery Saver)', '低画質（省電力）')));
                         const active = quality === q;
                         return pillRow(label, `<button type="button" data-w3d-set-quality="${q}" class="px-3.5 py-1 rounded-full text-[11px] font-bold cursor-pointer ${active ? 'bg-[#0A84FF] text-white' : 'bg-white/10 text-slate-300'}">${active ? tr('使用中', 'Active', '適用中') : tr('切換', 'Select', '選択')}</button>`);
                     }).join('')}

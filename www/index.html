@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <script src="js/open-external.js"></script>
-    <script src="js/version.js?v=18.2.0"></script>
+    <script src="js/version.js?v=19.1.0"></script>
     
     <script>
     // 初始化夜間模式 (優先讀取記憶，若無則跟隨系統)
@@ -21,7 +21,9 @@
     {
         "imports": {
             "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/",
+            "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.5/lib/three-vrm.module.min.js",
+            "@pixiv/three-vrm-animation": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm-animation@3.1.5/lib/three-vrm-animation.module.min.js"
         }
     }
     </script>
@@ -148,7 +150,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/apple-theme.css?v=16.5.0">
+    <link rel="stylesheet" href="css/apple-theme.css?v=18.3.0">
     <script>
         tailwind.config = {
             darkMode: 'class',
@@ -509,7 +511,7 @@
                 <div class="min-w-0">
                     <h1 class="font-extrabold text-base sm:text-lg text-slate-900 dark:text-white leading-tight truncate">LZHCard</h1>
                     <div class="flex items-center space-x-1.5 min-w-0">
-                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-black/[0.05] text-slate-700 dark:bg-white/[0.08] dark:text-slate-300 border border-black/[0.08] dark:border-white/[0.1] flex-shrink-0">v18.2.0</span>
+                        <span class="text-[10px] sm:text-xs font-semibold px-1.5 py-0.2 rounded-full bg-black/[0.05] text-slate-700 dark:bg-white/[0.08] dark:text-slate-300 border border-black/[0.08] dark:border-white/[0.1] flex-shrink-0">v19.0.0</span>
                         <span class="text-[11px] text-slate-500 dark:text-slate-400 truncate hidden xs:inline" data-i18n="appSubtitle">小考背單字神器</span>
                     </div>
                 </div>
@@ -1535,25 +1537,6 @@
                         <button type="button" onclick="handleLoadPreset(6, event)" class="py-1.5 px-2 bg-white dark:bg-slate-800 hover:bg-brand-100 dark:hover:bg-slate-700 text-brand-700 dark:text-brand-300 border border-brand-200 dark:border-slate-600 text-xs font-bold rounded-lg transition shadow-2xs">Level 6</button>
                     </div>
                 </div>
-
-                <!-- 內建物理治療：全身肌肉與肌腱解剖字庫一鍵載入區塊（419 條・五大分區・離線可用） -->
-                <div id="batchPtAnatomyPresetBox" class="p-3.5 bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-slate-700 rounded-2xl space-y-2.5">
-                    <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-2 font-bold text-xs text-slate-900 dark:text-white">
-                            <i class="fa-solid fa-stethoscope text-rose-500 text-sm"></i>
-                            <span id="batchPtPresetTitleText">內建物理治療・全身肌肉與肌腱解剖（419 條）</span>
-                        </div>
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('all', event)" class="min-h-[36px] px-3 py-1.5 bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-bold rounded-xl transition cursor-pointer">一鍵載入全套</button>
-                    </div>
-                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('head_neck', event)" class="min-h-[36px] py-1.5 px-2 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition cursor-pointer">頭頸與顏面</button>
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('trunk_core', event)" class="min-h-[36px] py-1.5 px-2 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition cursor-pointer">軀幹與核心</button>
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('upper_limb', event)" class="min-h-[36px] py-1.5 px-2 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition cursor-pointer">上肢肩臂手</button>
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('lower_limb', event)" class="min-h-[36px] py-1.5 px-2 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition cursor-pointer">下肢骨盆腿足</button>
-                        <button type="button" onclick="handleLoadPtAnatomyPreset('tendons_ligaments', event)" class="min-h-[36px] py-1.5 px-2 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-[#007AFF]/10 hover:text-[#007AFF] text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg transition col-span-2 sm:col-span-1 cursor-pointer">重要肌腱韌帶</button>
-                    </div>
-                </div>
-
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1" data-i18n="lblBatchCategory">匯入至此字庫名稱：</label>
@@ -3120,7 +3103,8 @@
     <script src="js/membership.js"></script>
     <script src="js/entitlements.js"></script>
     <script src="js/admin-test-hub.js?v=16.5.0"></script>
-    <script src="js/admin-console.js?v=18.0.0"></script>
+    <script src="js/admin-quick-drop.js?v=19.1.0"></script>
+    <script src="js/admin-console.js?v=19.1.0"></script>
     <script src="js/profile.js?v=18.1.0"></script>
     <script src="js/algorithm.js"></script>
     <script src="js/algorithm_2.js"></script>
@@ -3129,7 +3113,7 @@
     <script src="js/offline-resources.js"></script>
     <script src="js/dictionary-engine.js"></script>
     <script src="js/audio-engine.js"></script>
-    <script src="js/ai.js"></script>
+    <script src="js/ai.js?v=18.3.0"></script>
     <script src="js/reader-popover.js"></script>
     <script src="js/quiz-exam-bank.js"></script>
     <script src="js/quiz.js"></script>
@@ -3143,7 +3127,7 @@
     <script src="js/book-studio.js?v=16.5.0"></script>
     <script src="js/library-system.js?v=16.5.0"></script>
     <script src="js/stats.js"></script>
-    <script src="js/batch.js"></script>
+    <script src="js/batch.js?v=18.3.0"></script>
     <script src="js/settings.js?v=18.1.0"></script>
     <script src="js/system-overlay.js"></script>
     <script src="js/game-engine.js"></script>
@@ -3164,16 +3148,19 @@
     <script src="js/gamification-v15.js?v=18.0.0"></script>
     <script src="js/dialogue-mode.js"></script>
     <script src="js/companion-analytics.js"></script>
-    <script src="js/world3d/world-data.js?v=18.0.0"></script>
-    <script src="js/world3d/engine.js?v=18.0.0"></script>
-    <script src="js/world3d/map-village.js?v=18.2.0"></script>
-    <script src="js/world3d/character-loader.js?v=18.2.0"></script>
-    <script src="js/world3d/controller.js?v=18.1.0"></script>
-    <script src="js/world3d/world-systems.js?v=18.1.0"></script>
-    <script src="js/world3d/hud-ui.js?v=18.2.0"></script>
-    <script src="js/world3d/cutscenes.js?v=18.2.0"></script>
-    <script src="js/world3d/genshin-ui.js?v=18.0.0"></script>
-    <script src="js/world-3d.js?v=18.2.0"></script>
+    <script src="js/world3d/world-data.js?v=19.0.2"></script>
+    <script src="js/world3d/engine.js?v=19.0.2"></script>
+    <script src="js/world3d/dialogue-runner.js?v=19.0.2"></script>
+    <script src="js/world3d/interaction-system.js?v=19.0.2"></script>
+    <script src="js/world3d/vrm-animator.js?v=19.0.2"></script>
+    <script src="js/world3d/map-village.js?v=19.0.2"></script>
+    <script src="js/world3d/character-loader.js?v=19.0.3"></script>
+    <script src="js/world3d/controller.js?v=19.0.2"></script>
+    <script src="js/world3d/world-systems.js?v=19.0.2"></script>
+    <script src="js/world3d/hud-ui.js?v=19.0.2"></script>
+    <script src="js/world3d/cutscenes.js?v=19.0.2"></script>
+    <script src="js/world3d/genshin-ui.js?v=19.0.2"></script>
+    <script src="js/world-3d.js?v=19.0.2"></script>
     <script src="js/interactive-tour.js"></script>
     <script src="js/ui-sync.js"></script>
     <script src="js/guest-weekly-reminder.js"></script>

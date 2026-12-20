@@ -289,12 +289,20 @@ async function fetchViaSharedProxy(promptText, options = {}) {
         bodyPayload.classGroupId = classGroupId;
     }
 
+    const timeoutMs = Math.max(8000, Number(options && options.timeoutMs) || 35000);
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => {
+        try { controller.abort(); } catch (_) {}
+    }, timeoutMs) : null;
+
     try {
         const res = await fetch(SHARED_BACKEND_URL, {
             method: 'POST',
             headers,
-            body: JSON.stringify(bodyPayload)
+            body: JSON.stringify(bodyPayload),
+            ...(controller ? { signal: controller.signal } : {})
         });
+        if (timeoutId) clearTimeout(timeoutId);
 
         if (res.ok) {
             const data = await res.json();
@@ -333,11 +341,15 @@ async function fetchViaSharedProxy(promptText, options = {}) {
             throw new Error(errorMsg);
         }
     } catch (e) {
+        if (timeoutId) clearTimeout(timeoutId);
         if (e && e.code === 'QUOTA_EXCEEDED') throw e;
         console.error('[Shared API Proxy Exception]:', e);
-        const failMessage = e.message === 'Failed to fetch'
-            ? '網路連線失敗或 Worker CORS 跨域遭阻擋'
-            : e.message;
+        const isAbort = e && (e.name === 'AbortError' || String(e.message || '').toLowerCase().includes('aborted'));
+        const failMessage = isAbort
+            ? 'AI 伺服器回應逾時，正在自動縮小批次重試'
+            : (e.message === 'Failed to fetch'
+                ? '網路連線失敗或 Worker CORS 跨域遭阻擋'
+                : e.message);
         throw new Error(failMessage);
     }
 }
@@ -640,7 +652,7 @@ Return ONLY a valid raw JSON object:
 }
 
 /**
- * 🤖 批次 AI 欄位補充核心邏輯
+ * 🤖 批次 AI 欄位補充核心邏輯（v18.3.0：同意彈窗前置 + 本機離線毫秒快查不阻網 + 8 字小批遞迴補掃 100% 填滿）
  */
 async function runBatchAiAutoFill(targetList, progressCallback, forceOverwrite = false) {
     const resolveLiveItem = (item) => {
@@ -650,28 +662,59 @@ async function runBatchAiAutoFill(targetList, progressCallback, forceOverwrite =
         return item;
     };
 
+    const isItemIncomplete = (item) => {
+        if (!item) return false;
+        return (
+            isFieldIncomplete(item.meaning, 'meaning') ||
+            isFieldIncomplete(item.pos, 'pos') ||
+            isFieldIncomplete(item.sentence, 'sentence') ||
+            isFieldIncomplete(item.translation, 'translation') ||
+            isFieldIncomplete(item.phonetic, 'phonetic')
+        );
+    };
+
     const initialLiveList = targetList.map(resolveLiveItem);
-    const targetItems = forceOverwrite ? initialLiveList : initialLiveList.filter(item =>
-        isFieldIncomplete(item.meaning, 'meaning') ||
-        isFieldIncomplete(item.pos, 'pos') ||
-        isFieldIncomplete(item.sentence, 'sentence') ||
-        isFieldIncomplete(item.translation, 'translation') ||
-        isFieldIncomplete(item.phonetic, 'phonetic')
-    );
+    const targetItems = forceOverwrite ? initialLiveList : initialLiveList.filter(isItemIncomplete);
 
     const total = targetItems.length;
     if (total === 0) return 0;
+
+    // 1. 最優先確認 AI 隱私授權（若尚未同意，在開始進度與任何解析前先彈出授權視窗）
+    if (!hasAiPrivacyConsent()) {
+        const consentOk = await ensureAiPrivacyConsent({ feature: 'def_fill' });
+        if (!consentOk) {
+            const declineErr = new Error('AI_PRIVACY_CONSENT_DECLINED');
+            declineErr.code = 'AI_CONSENT_DECLINED';
+            throw declineErr;
+        }
+    }
 
     const { targetLang, targetName, nativeName } = getLanguageConfig();
     const phoneticRule = targetLang === 'ja'
         ? 'MUST provide Pure Hiragana reading ONLY (純平假名讀音, e.g. はじめ; NEVER use Romaji or IPA).'
         : 'MUST provide IPA pronunciation guide for the corrected word (DO NOT LEAVE EMPTY).';
 
-    const batchSize = 20;
+    const batchSize = 8;
     let completedCount = 0;
     let successUpdatedCount = 0;
     let lastBatchError = '';
+    let quotaStopped = false;
     const updatedKeys = new Set();
+    const completedKeys = new Set();
+
+    const markProgressItem = (item) => {
+        const key = item.id || item;
+        if (!completedKeys.has(key)) {
+            completedKeys.add(key);
+            completedCount = Math.min(total, completedKeys.size);
+        }
+    };
+
+    const reportProgress = () => {
+        if (progressCallback) {
+            try { progressCallback(Math.min(total, completedCount), total); } catch (_) {}
+        }
+    };
 
     const normalizeWord = str => (str || '').toLowerCase().replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9faf]/g, '');
 
@@ -681,13 +724,14 @@ Target Language: ${targetName}
 User Native Language: ${nativeName}
 
 CRITICAL RULES (STRICT COMPLIANCE REQUIRED):
-1. "index": MUST keep the exact integer "index" from the input item so each result maps back 1-to-1.
-2. "word": Automatically correct any common spelling typos in the input term (e.g., "enviroment" -> "environment"). If the term is already valid (including Japanese words, phrases, or idioms), keep it unchanged.
-3. "phonetic": ${phoneticRule}
-4. "pos": MUST provide part of speech strictly in ${nativeName}.
-5. "meaning": MUST provide clear definition strictly in ${nativeName}.
-6. "sentence": MUST provide a complete example sentence strictly in ${targetName} (DO NOT LEAVE EMPTY).
-7. "translation": MUST provide translation of sentence strictly in ${nativeName} (DO NOT LEAVE EMPTY).
+1. Return EVERY SINGLE input item 1-to-1 (${cleanInputs.length} items total, NEVER omit any item).
+2. "index": MUST keep the exact integer "index" from the input item.
+3. "word": Automatically correct obvious spelling typos in the input term (e.g., "enviroment" -> "environment"). If valid, keep unchanged.
+4. "phonetic": ${phoneticRule}
+5. "pos": MUST provide concise part of speech strictly in ${nativeName} (DO NOT LEAVE EMPTY).
+6. "meaning": MUST provide clear, concise definition strictly in ${nativeName} (DO NOT LEAVE EMPTY).
+7. "sentence": MUST provide one natural example sentence strictly in ${targetName} (DO NOT LEAVE EMPTY).
+8. "translation": MUST provide accurate translation of sentence strictly in ${nativeName} (DO NOT LEAVE EMPTY).
 
 Return ONLY a valid JSON array with no markdown or extra text:
 [
@@ -704,27 +748,36 @@ Return ONLY a valid JSON array with no markdown or extra text:
 
     const applyResultsToChunk = (chunk, results) => {
         let chunkMatched = 0;
+        const matchedIndices = new Set();
         results.forEach((resItem, resIdx) => {
             if (!resItem || typeof resItem !== 'object') return;
 
             let matched = null;
+            let matchedIdx = -1;
             const parsedIndex = (resItem.index !== undefined && resItem.index !== null && resItem.index !== '')
                 ? Number(resItem.index)
                 : NaN;
 
-            if (!Number.isNaN(parsedIndex) && chunk[parsedIndex]) {
+            if (!Number.isNaN(parsedIndex) && chunk[parsedIndex] && !matchedIndices.has(parsedIndex)) {
                 matched = chunk[parsedIndex];
+                matchedIdx = parsedIndex;
             }
 
             const cleanRes = normalizeWord(resItem.word || '');
             if (!matched && cleanRes) {
-                matched = chunk.find(p => p && p.word && normalizeWord(p.word) === cleanRes);
+                const foundIdx = chunk.findIndex((p, idx) => !matchedIndices.has(idx) && p && p.word && normalizeWord(p.word) === cleanRes);
+                if (foundIdx !== -1) {
+                    matched = chunk[foundIdx];
+                    matchedIdx = foundIdx;
+                }
             }
-            if (!matched && results.length === chunk.length && chunk[resIdx]) {
+            if (!matched && results.length === chunk.length && chunk[resIdx] && !matchedIndices.has(resIdx)) {
                 matched = chunk[resIdx];
+                matchedIdx = resIdx;
             }
 
             if (matched) {
+                if (matchedIdx >= 0) matchedIndices.add(matchedIdx);
                 const target = resolveLiveItem(matched);
                 const sanitizedRes = sanitizeWordAndPos(resItem.word || target.word, resItem.pos || '', resItem.meaning || '');
                 const correctedWord = (sanitizedRes.word || String(resItem.word || target.word)).trim();
@@ -734,10 +787,18 @@ Return ONLY a valid JSON array with no markdown or extra text:
                 }
 
                 if ((forceOverwrite || isFieldIncomplete(target.pos, 'pos')) && sanitizedRes.pos) target.pos = sanitizedRes.pos;
-                if ((forceOverwrite || isFieldIncomplete(target.phonetic, 'phonetic')) && resItem.phonetic) target.phonetic = String(resItem.phonetic).trim();
-                if ((forceOverwrite || isFieldIncomplete(target.meaning, 'meaning')) && sanitizedRes.meaning) target.meaning = sanitizedRes.meaning;
-                if ((forceOverwrite || isFieldIncomplete(target.sentence, 'sentence')) && resItem.sentence) target.sentence = String(resItem.sentence).trim();
-                if ((forceOverwrite || isFieldIncomplete(target.translation, 'translation')) && resItem.translation) target.translation = String(resItem.translation).trim();
+                if ((forceOverwrite || isFieldIncomplete(target.phonetic, 'phonetic')) && resItem.phonetic && !isFieldIncomplete(resItem.phonetic, 'phonetic')) {
+                    target.phonetic = String(resItem.phonetic).trim();
+                }
+                if ((forceOverwrite || isFieldIncomplete(target.meaning, 'meaning')) && sanitizedRes.meaning && !isFieldIncomplete(sanitizedRes.meaning, 'meaning')) {
+                    target.meaning = sanitizedRes.meaning;
+                }
+                if ((forceOverwrite || isFieldIncomplete(target.sentence, 'sentence')) && resItem.sentence && !isFieldIncomplete(resItem.sentence, 'sentence')) {
+                    target.sentence = String(resItem.sentence).trim();
+                }
+                if ((forceOverwrite || isFieldIncomplete(target.translation, 'translation')) && resItem.translation && !isFieldIncomplete(resItem.translation, 'translation')) {
+                    target.translation = String(resItem.translation).trim();
+                }
 
                 target.updatedAt = Date.now();
                 const trackKey = target.id || target;
@@ -745,13 +806,17 @@ Return ONLY a valid JSON array with no markdown or extra text:
                     updatedKeys.add(trackKey);
                     successUpdatedCount++;
                 }
+                if (!isItemIncomplete(target)) {
+                    markProgressItem(target);
+                }
                 chunkMatched++;
             }
         });
         return chunkMatched;
     };
 
-    const executeChunkWithRetry = async (chunk, allowSplit = true) => {
+    const executeChunkWithRetry = async (chunk, splitDepth = 0) => {
+        if (!chunk || chunk.length === 0 || quotaStopped) return;
         const cleanChunkInputs = chunk.map((item, idx) => {
             const live = resolveLiveItem(item);
             const sanitized = sanitizeWordAndPos(live.word || '', '', '');
@@ -767,7 +832,7 @@ Return ONLY a valid JSON array with no markdown or extra text:
         while (!parsedArray && attempt < maxAttempts) {
             attempt++;
             try {
-                const rawResponse = await callGeminiApi(prompt, { feature: 'def_fill' });
+                const rawResponse = await callGeminiApi(prompt, { feature: 'def_fill', timeoutMs: 32000, skipPrivacyPrompt: true });
                 const parsed = safeParseJSON(rawResponse);
                 if (Array.isArray(parsed) && parsed.length > 0) {
                     parsedArray = parsed;
@@ -776,14 +841,15 @@ Return ONLY a valid JSON array with no markdown or extra text:
                     console.warn(`[AI Batch Parse Retry] 第 ${attempt} 次解析未取得有效陣列，原始前 120 字:`, String(rawResponse || '').slice(0, 120));
                 }
             } catch (err) {
-                lastBatchError = err.message;
-                if (err.code === 'QUOTA_EXCEEDED' || (err.message && (err.message.includes('API Key') || err.message.includes('限流') || err.message.includes('配額')))) {
+                lastBatchError = err.message || String(err);
+                if (err.code === 'QUOTA_EXCEEDED' || (err.message && (err.message.includes('API Key') || err.message.includes('配額')))) {
+                    quotaStopped = true;
                     throw err;
                 }
             }
 
             if (!parsedArray && attempt < maxAttempts) {
-                await new Promise(r => setTimeout(r, 1500));
+                await new Promise(r => setTimeout(r, 1100));
             }
         }
 
@@ -791,52 +857,82 @@ Return ONLY a valid JSON array with no markdown or extra text:
             applyResultsToChunk(chunk, parsedArray);
             if (typeof saveStorage === 'function') saveStorage();
             if (typeof renderWordList === 'function') renderWordList(false);
+            reportProgress();
+
+            // 檢查本批中是否仍有沒填滿或被 AI 漏掉的單字 → 若有且可再拆分，立即小批補滿
+            const stillMissing = chunk.map(resolveLiveItem).filter(isItemIncomplete);
+            if (stillMissing.length > 0 && stillMissing.length < chunk.length && splitDepth < 2 && !quotaStopped) {
+                await new Promise(r => setTimeout(r, 450));
+                await executeChunkWithRetry(stillMissing, splitDepth + 1);
+            }
             return;
         }
 
-        if (allowSplit && chunk.length > 5) {
-            console.warn(`[AI Batch Split] 批次解析失敗 (${lastBatchError})，自動拆分為 5 字小批重試...`);
+        // 整批解析失敗時自動遞迴對半拆批重試（8 -> 4 -> 2 -> 1），避免整批漏填
+        if (chunk.length > 1 && splitDepth < 3 && !quotaStopped) {
             const mid = Math.ceil(chunk.length / 2);
-            await executeChunkWithRetry(chunk.slice(0, mid), false);
-            await executeChunkWithRetry(chunk.slice(mid), false);
+            console.warn(`[AI Batch Split] 批次(${chunk.length}字)失敗 (${lastBatchError})，自動拆分 ${mid}+${chunk.length - mid} 重試...`);
+            await executeChunkWithRetry(chunk.slice(0, mid), splitDepth + 1);
+            if (!quotaStopped) {
+                await new Promise(r => setTimeout(r, 450));
+                await executeChunkWithRetry(chunk.slice(mid), splitDepth + 1);
+            }
             return;
         }
 
         console.error(`[AI Batch Error] 子批次處理失敗 (${lastBatchError}):`, cleanChunkInputs);
-        if (successUpdatedCount === 0 && completedCount === 0) {
-            throw new Error(lastBatchError || '連線至 AI 伺服器失敗');
-        }
+        chunk.forEach(item => markProgressItem(resolveLiveItem(item)));
+        reportProgress();
     };
 
-    // v15.4.3：批次自動填入前先過三層免費辭典（24,000+ 本機高頻＋片語＋社群＋開源 API），命中直接秒填 0 AI 額度
+    // 2. 純本機離線辭典毫秒預填（0 網路請求、0 AI 額度，絕不卡住進度條！）
+    //    僅當五欄（釋義／詞性／音標／例句／翻譯）全部補滿才免送 AI；凡仍缺任一欄一律續交 AI 補齊！
     let remainingItems = targetItems;
-    if (typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookup === 'function') {
-        const localHits = [];
+    if (!forceOverwrite && typeof window !== 'undefined' && window.LZHDictionary && typeof window.LZHDictionary.lookupSync === 'function') {
+        try {
+            if (typeof window.LZHDictionary.loadAllPacks === 'function') {
+                await Promise.race([
+                    window.LZHDictionary.loadAllPacks(false),
+                    new Promise(r => setTimeout(r, 3500))
+                ]).catch(() => {});
+            }
+        } catch (_) {}
+
+        const fullyFilledByDict = [];
         const needAi = [];
         for (const item of targetItems) {
-            const hit = await window.LZHDictionary.lookup(item.word, targetLang || 'auto', { wantExample: true });
+            const live = resolveLiveItem(item);
+            const hit = window.LZHDictionary.lookupSync(live.word, targetLang || 'auto');
             if (hit && hit.meaning) {
-                if (forceOverwrite || isFieldIncomplete(item.meaning, 'meaning')) item.meaning = hit.meaning;
-                if (forceOverwrite || isFieldIncomplete(item.pos, 'pos')) item.pos = hit.pos || item.pos;
-                if (forceOverwrite || isFieldIncomplete(item.phonetic, 'phonetic')) item.phonetic = hit.phonetic || item.phonetic;
-                if (hit.sentence && (forceOverwrite || isFieldIncomplete(item.sentence, 'sentence'))) item.sentence = hit.sentence;
-                if (hit.translation && (forceOverwrite || isFieldIncomplete(item.translation, 'translation'))) item.translation = hit.translation;
-                item.updatedAt = Date.now();
-                updatedKeys.add(item.id || item);
-                successUpdatedCount += 1;
-                completedCount += 1;
-                localHits.push(item);
+                let touched = false;
+                if (isFieldIncomplete(live.meaning, 'meaning') && !isFieldIncomplete(hit.meaning, 'meaning')) { live.meaning = hit.meaning; touched = true; }
+                if (isFieldIncomplete(live.pos, 'pos') && hit.pos && !isFieldIncomplete(hit.pos, 'pos')) { live.pos = hit.pos; touched = true; }
+                if (isFieldIncomplete(live.phonetic, 'phonetic') && hit.phonetic && !isFieldIncomplete(hit.phonetic, 'phonetic')) { live.phonetic = hit.phonetic; touched = true; }
+                if (hit.sentence && isFieldIncomplete(live.sentence, 'sentence') && !isFieldIncomplete(hit.sentence, 'sentence')) { live.sentence = hit.sentence; touched = true; }
+                if (hit.translation && isFieldIncomplete(live.translation, 'translation') && !isFieldIncomplete(hit.translation, 'translation')) { live.translation = hit.translation; touched = true; }
+                if (touched) {
+                    live.updatedAt = Date.now();
+                    const tk = live.id || live;
+                    if (!updatedKeys.has(tk)) {
+                        updatedKeys.add(tk);
+                        successUpdatedCount += 1;
+                    }
+                }
+            }
+            if (!isItemIncomplete(live)) {
+                markProgressItem(live);
+                fullyFilledByDict.push(live);
             } else {
-                needAi.push(item);
+                needAi.push(live);
             }
         }
-        if (localHits.length > 0) {
+        if (fullyFilledByDict.length > 0) {
             if (typeof saveStorage === 'function') saveStorage();
             if (typeof renderWordList === 'function') renderWordList(false);
-            if (progressCallback) progressCallback(completedCount, total);
+            reportProgress();
             if (typeof showToast === 'function') {
                 showToast(
-                    `✨ 已由內建免費字庫秒填 ${localHits.length} 個單字・未消耗 AI 額度（免會員免費使用）${needAi.length > 0 ? `；其餘 ${needAi.length} 字由 AI 補齊` : ''}`,
+                    `已由本機離線辭典秒補 ${fullyFilledByDict.length} 個完整單字（0 額度）${needAi.length > 0 ? `；其餘 ${needAi.length} 字交由 AI 補齊缺漏欄位` : ''}`,
                     'success'
                 );
             }
@@ -844,63 +940,72 @@ Return ONLY a valid JSON array with no markdown or extra text:
         remainingItems = needAi;
     }
 
+    reportProgress();
+
+    // 3. 雲端 AI 8 字小批依序補齊（每批即時落盤與刷新進度條）
     for (let i = 0; i < remainingItems.length; i += batchSize) {
+        if (quotaStopped) break;
         const chunk = remainingItems.slice(i, i + batchSize);
         try {
-            await executeChunkWithRetry(chunk, true);
+            await executeChunkWithRetry(chunk, 0);
         } catch (chunkErr) {
             lastBatchError = chunkErr.message || String(chunkErr);
-            if (successUpdatedCount > 0 && chunkErr && chunkErr.code === 'QUOTA_EXCEEDED') {
-                if (typeof showToast === 'function') {
-                    showToast(`✨ 內建免費字庫已完成 ${successUpdatedCount} 字（0 額度）；其餘自訂生字需 AI 額度或會員方案。`, 'info');
+            if (chunkErr && chunkErr.code === 'QUOTA_EXCEEDED') {
+                quotaStopped = true;
+                if (successUpdatedCount > 0 && typeof showToast === 'function') {
+                    showToast(`已完成 ${successUpdatedCount} 字；其餘單字因 AI 額度達上限已暫停。`, 'info');
                 }
+                if (successUpdatedCount === 0) throw chunkErr;
                 break;
             }
-            throw chunkErr;
+            if (successUpdatedCount === 0 && i === 0) throw chunkErr;
         }
 
-        completedCount += chunk.length;
-        if (progressCallback) {
-            progressCallback(completedCount, total);
-        }
+        chunk.forEach(item => markProgressItem(resolveLiveItem(item)));
+        reportProgress();
 
-        if (i + batchSize < remainingItems.length) {
-            await new Promise(resolve => setTimeout(resolve, 1000));
+        if (i + batchSize < remainingItems.length && !quotaStopped) {
+            await new Promise(resolve => setTimeout(resolve, 650));
         }
     }
 
-    const currentLiveItems = targetItems.map(resolveLiveItem);
-    const missedItems = currentLiveItems.filter(item =>
-        !updatedKeys.has(item.id || item) ||
-        isFieldIncomplete(item.meaning, 'meaning') ||
-        isFieldIncomplete(item.pos, 'pos') ||
-        isFieldIncomplete(item.sentence, 'sentence') ||
-        isFieldIncomplete(item.translation, 'translation') ||
-        isFieldIncomplete(item.phonetic, 'phonetic')
-    );
-
-    if (missedItems.length > 0 && missedItems.length < total) {
-        console.log(`[AI Batch Sweep] 偵測到 ${missedItems.length} 筆漏網單字，啟動 5 字小批自動補掃...`);
-        const sweepSize = 5;
-        for (let j = 0; j < missedItems.length; j += sweepSize) {
-            const sweepChunk = missedItems.slice(j, j + sweepSize);
-            try {
-                await executeChunkWithRetry(sweepChunk, false);
-                await new Promise(resolve => setTimeout(resolve, 800));
-            } catch (sweepErr) {
-                lastBatchError = sweepErr.message;
-                console.warn('[AI Batch Sweep Warning]:', sweepErr);
-                if (sweepErr.code === 'QUOTA_EXCEEDED') break;
+    // 4. 漏網最終 4 字小批補掃（移除原先 missedItems.length < total 誤跳條件，確保 100% 盡力填滿）
+    if (!quotaStopped) {
+        const currentLiveItems = targetItems.map(resolveLiveItem);
+        const missedItems = currentLiveItems.filter(isItemIncomplete);
+        if (missedItems.length > 0) {
+            console.log(`[AI Batch Sweep] 偵測到 ${missedItems.length} 筆仍有缺漏欄位，啟動 4 字小批最終補掃...`);
+            const sweepSize = 4;
+            for (let j = 0; j < missedItems.length; j += sweepSize) {
+                if (quotaStopped) break;
+                const sweepChunk = missedItems.slice(j, j + sweepSize);
+                try {
+                    await executeChunkWithRetry(sweepChunk, 2);
+                    if (j + sweepSize < missedItems.length) {
+                        await new Promise(resolve => setTimeout(resolve, 550));
+                    }
+                } catch (sweepErr) {
+                    lastBatchError = sweepErr.message || String(sweepErr);
+                    console.warn('[AI Batch Sweep Warning]:', sweepErr);
+                    if (sweepErr && sweepErr.code === 'QUOTA_EXCEEDED') {
+                        quotaStopped = true;
+                        break;
+                    }
+                }
             }
         }
     }
+
+    if (typeof saveStorage === 'function') saveStorage();
+    if (typeof renderWordList === 'function') renderWordList(false);
 
     if (successUpdatedCount === 0) {
         throw new Error(lastBatchError || "AI 未能成功解析任何單字，請稍後再試");
     }
 
-    if (successUpdatedCount < total && lastBatchError && typeof showToast === 'function') {
-        showToast(`部分單字未完成 (${successUpdatedCount}/${total})，原因：${lastBatchError}`, 'warning');
+    const stillIncompleteAfterAll = targetItems.map(resolveLiveItem).filter(isItemIncomplete).length;
+    if (stillIncompleteAfterAll > 0 && lastBatchError && typeof showToast === 'function') {
+        showToast(`已補齊 ${total - stillIncompleteAfterAll}/${total} 筆，尚有 ${stillIncompleteAfterAll} 筆未完整（${lastBatchError}）`, 'warning');
     }
 
     return successUpdatedCount;

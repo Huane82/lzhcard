@@ -243,7 +243,7 @@
     }
 
     // =========================================================================
-    // 2. 互動全螢幕世界地圖與 5 大傳送錨點（徹底取代右上角傳送按鈕）
+    // 2. 互動全螢幕世界地圖與 8 大傳送錨點（對應 280m×280m 四方大世界，不暴露安全區界線）
     // =========================================================================
 
     const MAP_WAYPOINTS = [
@@ -252,17 +252,17 @@
             x: 0,
             z: 14,
             mapX: 50,
-            mapY: 66,
+            mapY: 56,
             color: '#0A84FF',
             name: { 'zh-TW': '新手村中央廣場', en: 'Starter Village Plaza', ja: '始まりの村・中央広場' },
-            desc: { 'zh-TW': '冒險者聚落的核心地標，微風與晨鐘交織的起點。', en: 'Heart of the beginner village and safe waypoint.', ja: '冒険者たちが集う始まりの拠点。' }
+            desc: { 'zh-TW': '冒險者聚落的核心地標，微風與晨鐘交織的起點。', en: 'Heart of the beginner village and central hub.', ja: '冒険者たちが集う始まりの拠点。' }
         },
         {
             id: 'wp_library',
             x: -17,
             z: 5,
-            mapX: 28,
-            mapY: 54,
+            mapX: 41,
+            mapY: 52,
             color: '#38BDF8',
             enterLibrary: true,
             name: { 'zh-TW': '冒險者大圖書館', en: 'Grand Library', ja: '冒険者大図書館' },
@@ -272,8 +272,8 @@
             id: 'wp_cooking',
             x: 11,
             z: 8,
-            mapX: 68,
-            mapY: 58,
+            mapX: 58,
+            mapY: 54,
             color: '#F59E0B',
             openCooking: true,
             name: { 'zh-TW': '星火營火烹飪點', en: 'Starfire Cooking Camp', ja: '星火のキャンプ場' },
@@ -283,29 +283,59 @@
             id: 'wp_sanctum',
             x: -11,
             z: -14,
-            mapX: 35,
-            mapY: 32,
+            mapX: 44,
+            mapY: 43,
             color: '#A78BFA',
             openAscension: true,
             name: { 'zh-TW': '狐安試煉神殿', en: 'Hu-an Ascension Sanctum', ja: 'こあん試練の神殿' },
             desc: { 'zh-TW': '嚮導「狐安」動用神秘權能開啟的世界等級突破考場。', en: 'Mystical sanctum where Examiner Hu-an hosts World Level exams.', ja: '試験官こあんが世界ランク突破試験を開く神殿。' }
         },
         {
+            id: 'wp_south_meadow',
+            x: 0,
+            z: 62,
+            mapX: 50,
+            mapY: 80,
+            color: '#34D399',
+            name: { 'zh-TW': '南境翠風原野', en: 'South Emerald Meadow', ja: '南境・翠風の原野' },
+            desc: { 'zh-TW': '陽光灑落的南側開闊草原，風靈與水韻元素魔物常於此徘徊。', en: 'Sunlit southern wilds inhabited by elemental slimes.', ja: '陽光あふれる南の草原。元素スライムが出没する。' }
+        },
+        {
+            id: 'wp_east_valley',
+            x: 62,
+            z: 4,
+            mapX: 79,
+            mapY: 52,
+            color: '#FB923C',
+            name: { 'zh-TW': '東岸紅楓溪谷', en: 'East Autumn Valley', ja: '東岸・紅楓の渓谷' },
+            desc: { 'zh-TW': '越過清溪與風車嶺後的金秋林谷，暗藏高階魔偶與烈炎魔物。', en: 'Autumn birch valley across the creek, guarded by flame & shadow foes.', ja: '小川と風車を超えた紅葉の渓谷。強敵が潜む。' }
+        },
+        {
+            id: 'wp_west_forest',
+            x: -64,
+            z: 14,
+            mapX: 21,
+            mapY: 57,
+            color: '#2DD4BF',
+            name: { 'zh-TW': '西境古石林遺跡', en: 'West Stone Forest', ja: '西境・古石林遺跡' },
+            desc: { 'zh-TW': '佇立著可攀爬巨石碑與松林的古老西境，散布著稀世記憶結晶。', en: 'Ancient western monolith woods dotted with memory crystals.', ja: '巨大な石碑と松林が連なる西の古遺跡。' }
+        },
+        {
             id: 'wp_abyss',
             x: 0,
-            z: -24.5,
+            z: -62,
             mapX: 50,
-            mapY: 18,
+            mapY: 19,
             color: '#FB7185',
-            name: { 'zh-TW': '深淵遺跡高台', en: 'Abyss Ruins Plateau', ja: '深淵遺跡の高台' },
-            desc: { 'zh-TW': '北境高聳古遺跡，盤踞著蘊含高濃度魔石碎片的深淵魔王。', en: 'Northern plateau guarded by the Abyss Boss.', ja: '深淵ボスが待ち受ける北の古遺跡。' }
+            name: { 'zh-TW': '北境深淵遺跡高台', en: 'Abyss Ruins Plateau', ja: '北境・深淵遺跡の高台' },
+            desc: { 'zh-TW': '北境高聳古遺跡，前方祭壇盤踞著蘊含高濃度魔石碎片的深淵魔王。', en: 'Northern plateau guarded by the Abyss Boss.', ja: '深淵ボスが待ち受ける北の古遺跡。' }
         }
     ];
 
     function renderWorldMapHtml(ctx) {
         const { playerPos, selectedWpId, worldLevel } = ctx;
-        const px = playerPos ? Math.max(8, Math.min(92, 50 + (playerPos.x / 52) * 44)) : 50;
-        const py = playerPos ? Math.max(8, Math.min(92, 50 + (playerPos.z / 52) * 44)) : 66;
+        const px = playerPos ? Math.max(6, Math.min(94, 50 + (playerPos.x / 118) * 44)) : 50;
+        const py = playerPos ? Math.max(6, Math.min(94, 50 + (playerPos.z / 118) * 44)) : 56;
         const selWp = MAP_WAYPOINTS.find((w) => w.id === selectedWpId) || MAP_WAYPOINTS[0];
         const pick = (o) => (o && (o[getUiLang()] || o['zh-TW'])) || '';
 
@@ -323,16 +353,16 @@
                 </header>
 
                 <div class="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
-                    <!-- 左側互動星圖畫布 -->
+                    <!-- 左側互動星圖畫布（僅呈現純粹地貌、道路與傳送錨點，絕不標示安全區） -->
                     <div class="flex-1 relative overflow-hidden bg-[#0D1322] p-4 flex items-center justify-center">
                         <div class="relative w-full h-full max-w-3xl max-h-[540px] rounded-3xl border border-white/15 overflow-hidden shadow-2xl"
-                            style="background:radial-gradient(circle at 50% 58%, #162440 0%, #0E1729 58%, #090E1A 100%);">
-                            <!-- 拓撲地形等高線與道路向量 -->
+                            style="background:radial-gradient(circle at 50% 52%, #162440 0%, #0E1729 58%, #090E1A 100%);">
+                            <!-- 拓撲地形等高線、十字古道與東側溪流向量 -->
                             <svg class="absolute inset-0 w-full h-full opacity-45 pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
-                                <ellipse cx="50" cy="64" rx="28" ry="20" fill="none" stroke="#38BDF8" stroke-width="0.3" stroke-dasharray="1.5 1.5"/>
-                                <ellipse cx="50" cy="20" rx="22" ry="12" fill="none" stroke="#FB7185" stroke-width="0.35"/>
-                                <path d="M50 66 L50 18 M50 66 L28 54 M50 66 L68 58 M50 45 L35 32" stroke="rgba(255,255,255,0.22)" stroke-width="0.6" fill="none"/>
-                                <circle cx="50" cy="66" r="7" fill="rgba(10,132,255,0.12)" stroke="rgba(10,132,255,0.4)" stroke-width="0.3"/>
+                                <ellipse cx="50" cy="52" rx="42" ry="38" fill="none" stroke="#475569" stroke-width="0.28" stroke-dasharray="1.8 1.8"/>
+                                <ellipse cx="50" cy="19" rx="20" ry="10" fill="none" stroke="#FB7185" stroke-width="0.35"/>
+                                <path d="M50 84 L50 16 M18 52 L82 52" stroke="rgba(255,255,255,0.22)" stroke-width="0.55" fill="none"/>
+                                <path d="M60 4 Q64 26 59 50 T62 96" stroke="rgba(56,189,248,0.45)" stroke-width="1.2" fill="none"/>
                             </svg>
 
                             <!-- 玩家目前所在藍點 -->
