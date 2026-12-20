@@ -1324,6 +1324,7 @@ function setCorsHeaders(req, res) {
     const origin = String(req.headers.origin || '');
     if (origin && ALLOWED_ORIGIN_RE.test(origin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Private-Network', 'true');
         res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PATCH, DELETE, OPTIONS');
